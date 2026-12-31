@@ -5,7 +5,7 @@ import hmac
 import hashlib
 import json
 import sqlite3
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
@@ -360,6 +360,37 @@ class FinanceRepository:
                                 (newest,)).fetchall()
         return FxRates(date.fromisoformat(newest),
                        {r["currency"]: Decimal(r["rate"]) for r in rows})
+
+    def fx_rates(self, currency: str) -> list[tuple[date, Decimal]]:
+        """Every stored ECB day of one currency, oldest first."""
+        with self.connection() as conn:
+            rows = conn.execute("SELECT date, rate FROM fx_rate WHERE currency=? ORDER BY date",
+                                (currency,)).fetchall()
+        return [(date.fromisoformat(r["date"]), Decimal(r["rate"])) for r in rows]
+
+    def fx_days(self) -> set[date]:
+        with self.connection() as conn:
+            rows = conn.execute("SELECT DISTINCT date FROM fx_rate").fetchall()
+        return {date.fromisoformat(r["date"]) for r in rows}
+
+    def oldest_fx_date(self) -> date | None:
+        with self.connection() as conn:
+            return _d(conn.execute("SELECT MIN(date) AS d FROM fx_rate").fetchone()["d"])
+
+    # --- market quotes ------------------------------------------------------------
+    def store_market_rates(self, currency: str, source: str,
+                           rows: Sequence[tuple[date, Decimal]]) -> int:
+        """Add days; a stored day is never changed. Returns how many were added."""
+        with self.connection() as conn, db.write_tx(conn):
+            return sum(conn.execute(
+                "INSERT OR IGNORE INTO market_rate(date,currency,source,rate) VALUES(?,?,?,?)",
+                (day.isoformat(), currency, source, str(rate))).rowcount for day, rate in rows)
+
+    def market_rates(self, currency: str, source: str) -> list[tuple[date, Decimal]]:
+        with self.connection() as conn:
+            rows = conn.execute("SELECT date, rate FROM market_rate WHERE currency=? AND source=?"
+                                " ORDER BY date", (currency, source)).fetchall()
+        return [(date.fromisoformat(r["date"]), Decimal(r["rate"])) for r in rows]
 
     # --- Enable Banking authorization state and session ---------------------------
     def create_oauth_state(self, state_hash: str, workspace_id: str, connection_id: str,

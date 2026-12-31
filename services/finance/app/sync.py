@@ -22,7 +22,8 @@ from datetime import date, datetime, timedelta, timezone
 
 from . import domain
 from .connectors.base import Connector, ConnectorError, ErrorKind, RawMovement
-from .connectors.ecb import refresh_rates
+from .connectors.dolarapi import DolarApiRates, refresh_market_rates
+from .connectors.ecb import backfill_rates, refresh_rates
 from .receivables.matcher import Matcher
 from .receivables.pending import PendingQueue
 from .store.receivables_repo import ReceivablesRepository
@@ -60,11 +61,13 @@ def fingerprint(m: RawMovement, ordinal: int) -> str:
 
 class SyncEngine:
     def __init__(self, repo: FinanceRepository, connectors: Mapping[str, Connector], *,
-                 ecb=None, clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+                 ecb=None, market: DolarApiRates | None = None,
+                 clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
                  lookback_days: int = 30) -> None:
         self._repo = repo
         self._connectors = connectors
         self._ecb = ecb
+        self._market = market
         self._clock = clock
         self._lookback = timedelta(days=lookback_days)
 
@@ -76,6 +79,9 @@ class SyncEngine:
             return report
         if self._ecb is not None:
             refresh_rates(self._repo, self._ecb)  # never raises; old rates simply stay
+            backfill_rates(self._repo, self._ecb, self._clock().date())  # never raises
+        if self._market is not None:
+            refresh_market_rates(self._repo, self._market)  # never raises
         accounts = self._repo.list_accounts(workspace_id)
         for connection in self._repo.list_connections(workspace_id):
             report.results.append(self._sync_connection(connection, accounts))
@@ -184,6 +190,10 @@ def _default_ecb():
     return EcbRates()
 
 
+def _default_market() -> DolarApiRates:
+    return DolarApiRates()
+
+
 def main() -> int:
     """One sync pass for the configured workspace; non-zero exit if any connection failed."""
     from .config import Settings
@@ -196,7 +206,7 @@ def main() -> int:
     repo = FinanceRepository(settings.db_path, pepper=settings.pepper)
     engine = SyncEngine(repo, build_connectors(repo, settings.workspace_id, settings.secrets_dir,
                                            eb_access_cap=settings.eb_access_cap),
-                        ecb=_default_ecb())
+                        ecb=_default_ecb(), market=_default_market())
     started = datetime.now(timezone.utc)
     report = engine.run(settings.workspace_id)
     for result in report.results:  # statuses only: no ids of people, no amounts

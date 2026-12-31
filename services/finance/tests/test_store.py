@@ -12,7 +12,7 @@ from tests.support import (
 )
 
 # Reference data that is intentionally global (no tenant).
-GLOBAL_TABLES = {"fx_rate"}
+GLOBAL_TABLES = {"fx_rate", "market_rate"}
 
 
 @pytest.fixture

@@ -4,10 +4,13 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
+import httpx
 import pytest
 
 from app import domain
 from app.connectors.base import ConnectorError, ErrorKind
+from app.connectors.dolarapi import SOURCE, DolarApiRates
+from app.connectors.ecb import EcbRates
 from app.sync import SyncEngine
 from tests.support import (
     T0, FakeConnector, count_rows, make_account, make_repo, raw_balance, raw_move, raw_execute,
@@ -201,11 +204,36 @@ class _Ecb:
             raise ConnectorError(ErrorKind.UNAVAILABLE)
         return date(2026, 10, 9), {"USD": Decimal("1.08")}
 
+    def fetch_history(self):
+        day, rates = self.fetch()
+        return [(date(2026, 7, 14), rates), (day, rates)]
+
 
 def test_rates_are_refreshed_and_a_failing_feed_never_fails_the_run(repo):
     ok = _Ecb(True)
     _run(repo, FakeConnector(balances={"A1": [raw_balance()]}), ecb=ok)
-    assert ok.called == 1 and repo.latest_fx_rates().per_eur["USD"] == Decimal("1.08")
+    assert ok.called == 2 and repo.latest_fx_rates().per_eur["USD"] == Decimal("1.08")
     broken = _Ecb(False)
     report = _run(repo, FakeConnector(balances={"A1": [raw_balance()]}), ecb=broken)
     assert not report.any_failed
+
+
+def _feed(status, content=b""):
+    return httpx.MockTransport(lambda r: httpx.Response(status, content=content))
+
+
+def test_sync_succeeds_when_both_feeds_fail(repo):
+    report = SyncEngine(repo, {"conn-1": FakeConnector(balances={"A1": [raw_balance()]})},
+                        ecb=EcbRates(transport=_feed(503)),
+                        market=DolarApiRates(transport=_feed(503)),
+                        clock=lambda: NOW).run("ws-1")
+    assert not report.any_failed and [r.status for r in report.results] == ["OK"]
+    assert count_rows(repo, "balance_observation") == 1
+    assert count_rows(repo, "fx_rate") == 0 and count_rows(repo, "market_rate") == 0
+
+
+def test_the_run_stores_the_parallel_rate(repo):
+    body = b'[{"fuente":"paralelo","promedio":100.25,"fecha":"2026-10-09"}]'
+    SyncEngine(repo, {}, market=DolarApiRates(transport=_feed(200, body)),
+               clock=lambda: NOW).run("ws-1")
+    assert repo.market_rates("VES", SOURCE) == [(date(2026, 10, 9), Decimal("100.25"))]

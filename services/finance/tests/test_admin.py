@@ -204,6 +204,7 @@ def test_the_timer_entrypoint_exits_zero_when_clean_and_nonzero_on_a_missing_sec
     for key, value in env.items():
         monkeypatch.setenv(key, value)
     monkeypatch.setattr("app.sync._default_ecb", lambda: None)
+    monkeypatch.setattr("app.sync._default_market", lambda: None)
     assert sync_main() == 0  # nothing configured, nothing failed
     _bootstrap_secretless(env)
     assert sync_main() == 1  # a connection exists but its secret is gone
@@ -221,6 +222,7 @@ def test_the_timer_entrypoint_runs_the_matcher_even_when_a_connection_failed(env
     for key, value in env.items():
         monkeypatch.setenv(key, value)
     monkeypatch.setattr("app.sync._default_ecb", lambda: None)
+    monkeypatch.setattr("app.sync._default_market", lambda: None)
     _bootstrap_secretless(env)
     with caplog.at_level(logging.INFO, logger="finance.matcher"):
         assert sync_main() == 1

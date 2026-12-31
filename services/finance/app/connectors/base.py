@@ -7,6 +7,8 @@ from datetime import date, datetime
 from enum import Enum
 from typing import Protocol
 
+import httpx
+
 from .. import domain
 
 MAX_TEXT = 500
@@ -28,6 +30,25 @@ class ConnectorError(Exception):
     def __init__(self, kind: ErrorKind) -> None:
         super().__init__(kind.value)
         self.kind = kind
+
+
+MAX_PUBLIC_FEED_BYTES = 5_000_000
+
+
+def get_capped(client: httpx.Client, url: str) -> bytes:
+    """GET a public feed, giving up on a body larger than any real one."""
+    body = bytearray()
+    try:
+        with client.stream("GET", url) as response:
+            if response.status_code != 200:
+                raise ConnectorError(ErrorKind.UNAVAILABLE)
+            for chunk in response.iter_bytes():
+                body += chunk
+                if len(body) > MAX_PUBLIC_FEED_BYTES:
+                    raise ConnectorError(ErrorKind.MALFORMED)
+    except httpx.HTTPError:
+        raise ConnectorError(ErrorKind.UNAVAILABLE) from None
+    return bytes(body)
 
 
 def sanitize_text(value: object, limit: int = MAX_TEXT) -> str:

@@ -1,13 +1,16 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import httpx
 import pytest
 
 from app.connectors.base import ConnectorError, ErrorKind
-from app.connectors.ecb import ECB_DAILY_URL, EcbRates, parse_daily_xml, refresh_rates
+from app.connectors.ecb import (
+    ECB_DAILY_URL, ECB_HISTORY_URL, EcbRates, backfill_rates, parse_daily_xml, parse_history_xml,
+    refresh_rates,
+)
 from tests.support import make_repo
 
 SAMPLE = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -94,3 +97,88 @@ def test_a_conflicting_rate_for_a_stored_day_is_rejected_without_raising(tmp_pat
     fetcher = EcbRates(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=SAMPLE)))
     assert refresh_rates(repo, fetcher) is False
     assert repo.latest_fx_rates().per_eur["USD"] == Decimal("1.05")
+
+
+# --- the 90-day history -------------------------------------------------------------
+TODAY = date(2026, 10, 10)
+
+
+def _history(*days: tuple[str, str]) -> bytes:
+    cubes = "".join(f'<Cube time="{d}"><Cube currency="USD" rate="{r}"/></Cube>' for d, r in days)
+    return ('<gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" '
+            'xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">'
+            f"<Cube>{cubes}</Cube></gesmes:Envelope>").encode()
+
+
+OLD = (TODAY - timedelta(days=88)).isoformat()
+HISTORY = _history(("2026-10-09", "1.10"), ("2026-10-08", "1.09"), (OLD, "1.02"))
+
+
+def _history_fetcher(body=HISTORY, seen=None):
+    def handler(request):
+        if seen is not None:
+            seen.append(str(request.url))
+        return httpx.Response(200, content=body)
+    return EcbRates(transport=httpx.MockTransport(handler))
+
+
+def test_parses_the_history_oldest_first():
+    assert parse_history_xml(HISTORY) == [
+        (date.fromisoformat(OLD), {"USD": Decimal("1.02")}),
+        (date(2026, 10, 8), {"USD": Decimal("1.09")}),
+        (date(2026, 10, 9), {"USD": Decimal("1.10")}),
+    ]
+
+
+@pytest.mark.parametrize("payload", [
+    b"not xml at all",
+    b"<a/>",
+    _history(),
+    _history(("soon", "1.1")),
+    _history(("2026-10-09", "NaN")),
+    _history(("2026-10-09", "Infinity")),
+    _history(("2026-10-09", "0")),
+    _history(("2026-10-09", "1.1"), ("2026-10-09", "1.2")),                  # a day twice
+    HISTORY.replace(b"<gesmes:Envelope",
+                    b'<!DOCTYPE gesmes:Envelope [<!ENTITY a "a">]><gesmes:Envelope', 1),
+    HISTORY.decode().encode("utf-16"),
+    b'<?xml version="1.0" encoding="nope"?><a/>',
+])
+def test_a_bad_history_is_malformed(payload):
+    with pytest.raises(ConnectorError) as raised:
+        parse_history_xml(payload)
+    assert raised.value.kind is ErrorKind.MALFORMED
+
+
+def test_ecb_backfill_runs_once_and_keeps_existing_days(tmp_path):
+    repo = make_repo(tmp_path)
+    repo.store_fx_rates(date(2026, 10, 9), {"USD": Decimal("1.05")})
+    assert repo.oldest_fx_date() == date(2026, 10, 9)
+    seen = []
+    fetcher = _history_fetcher(seen=seen)
+    assert backfill_rates(repo, fetcher, TODAY) == 2
+    assert seen == [ECB_HISTORY_URL]
+    assert ECB_HISTORY_URL == "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml"
+    assert repo.fx_rates("USD") == [(date.fromisoformat(OLD), Decimal("1.02")),
+                                    (date(2026, 10, 8), Decimal("1.09")),
+                                    (date(2026, 10, 9), Decimal("1.05"))]     # kept
+    assert repo.oldest_fx_date() == date.fromisoformat(OLD)
+    assert backfill_rates(repo, fetcher, TODAY) == 0
+    assert len(seen) == 1                                                     # no request
+
+
+def test_backfill_runs_on_an_empty_store_and_skips_days_after_today(tmp_path):
+    repo = make_repo(tmp_path)
+    assert repo.oldest_fx_date() is None
+    body = _history(("2026-10-11", "1.5"), ("2026-10-09", "1.1"))
+    assert backfill_rates(repo, _history_fetcher(body), TODAY) == 1
+    assert repo.latest_fx_rates().date == date(2026, 10, 9)
+
+
+def test_a_failed_backfill_stores_nothing_and_never_raises(tmp_path):
+    repo = make_repo(tmp_path)
+    for response in (httpx.Response(500), httpx.Response(200, content=b"junk"),
+                     httpx.Response(200, content=b" " * 6_000_000)):
+        fetcher = EcbRates(transport=httpx.MockTransport(lambda r, resp=response: resp))
+        assert backfill_rates(repo, fetcher, TODAY) == 0
+    assert repo.oldest_fx_date() is None
