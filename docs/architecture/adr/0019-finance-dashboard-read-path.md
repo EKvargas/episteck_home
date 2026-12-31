@@ -16,9 +16,9 @@ in a rootless container of the user `svc-home-hub`.
 ## Decision
 1. **A listener with one route.** The node's system nginx listens on `127.0.0.1:9941`
    (`deploy/gateway/nginx-finance-dashboard.conf`) and passes `GET /dashboard` to
-   `127.0.0.1:9935/dashboard`. Every other path and method is 404. nginx itself answers two
-   kinds of request before that: 413 to a body over 1 KB and 405 to `TRACE`. Neither reaches
-   Finance.
+   `127.0.0.1:9935/dashboard`. Every other path and method is 404. nginx itself answers some
+   requests before that, for example 413 to a body over 1 KB, 405 to `TRACE` and `CONNECT`,
+   400 to a malformed one. None of them reaches Finance.
 2. **One header travels.** Only `X-Episteck-Delegation` is forwarded. Cookies, other request
    headers, the request body and the query string are not. Finance still decides access,
    through Home, as in ADR-0015; this path grants nothing by itself.

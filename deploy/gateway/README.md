@@ -190,8 +190,8 @@ not). On rollback, restore the previous boot file and restart episteck-gateway-n
 `nginx-finance-dashboard.conf` belongs to the node's **system** nginx (`www-data`), not
 to the gateway instance above. It serves `GET /dashboard` on `127.0.0.1:9941` from
 `127.0.0.1:9935/dashboard` and answers 404 to every other path and method. nginx itself
-answers two kinds of request earlier: 413 to a body over 1 KB and 405 to `TRACE`. Neither
-reaches Finance. Not yet installed.
+answers some requests earlier, for example 413 to a body over 1 KB, 405 to `TRACE` and
+`CONNECT`, 400 to a malformed one. None of them reaches Finance. Not yet installed.
 
 Install it with [the Finance page's runbook](../../docs/runbooks/finance-hub.md): the nft rule
 first (stage 2), so that the listener is never open to other local users, then the listener

@@ -157,7 +157,8 @@ set -euo pipefail
 cd "/var/lib/episteck/finance-path/$1"
 sh deploy/gateway/render-nft.sh deploy/gateway/episteck-gateway.nft rendered.nft
 { echo "table inet episteck_gateway"; echo "delete table inet episteck_gateway"; cat rendered.nft; } > boot.nft
-nft --check -f boot.nft && echo "nft check OK"
+nft --check -f boot.nft || { echo "STOP: nft refuses the file"; exit 1; }
+echo "nft check OK"
 rules() { grep -vE '^[[:space:]]*(#|$)' "$1"; }
 diff <(rules /etc/episteck/nft/episteck-gateway.nft) <(rules boot.nft) || true
 SH
@@ -182,7 +183,8 @@ BOOT=/etc/episteck/nft/episteck-gateway.nft
 BK=/var/backups/episteck/finance-path-${1:0:7}-$(date -u +%Y%m%dT%H%M%SZ)
 install -d -m 700 "$BK"
 cp -p "$BOOT" "$BK/episteck-gateway.nft"
-cmp "$BOOT" "$BK/episteck-gateway.nft" && echo "backup OK: $BK"
+cmp "$BOOT" "$BK/episteck-gateway.nft" || { echo "STOP: backup differs"; exit 1; }
+echo "backup OK: $BK"
 install -m 0644 "/var/lib/episteck/finance-path/$1/boot.nft" "$BOOT"
 systemctl restart episteck-gateway-nft.service
 echo "nft rules: $(nft list table inet episteck_gateway | grep -c 'tcp dport')"
@@ -245,7 +247,7 @@ From the laptop, the port must not answer on the node's public address (`HOST_PU
 curl -s --connect-timeout 5 -o /dev/null http://HOST_PUBLIC_IP:9941/dashboard; echo "exit $?"   # 28 or 7
 ```
 
-**Rollback:** 9c, then 9d.
+**Rollback:** 9c. The nft rule stays: without the listener it lets nobody in, and this stage needs it on the next try. 9d follows only if the rollout is abandoned.
 
 ## 4. Build the Hub image and test it, not live `[! OK]`
 
@@ -363,9 +365,31 @@ Then check that nothing stayed behind:
 $SSH "sudo -n find /tmp -maxdepth 1 -name 'finance-parse.*' | wc -l"   # 0
 ```
 
-Above `0` (the connection dropped in the middle): remove those directories, they hold a copy of the database.
+Above `0` (the connection dropped in the middle): remove those directories, they hold a copy of the real database `[! OK]`:
 
-**Rollback:** nothing runs on the image. `HUB "podman rmi localhost/episteck-home-hub:$SHA"` and delete `/home/svc-home-hub/build/$SHA`.
+```bash
+NODE <<'SH'
+set -eu
+for dir in /tmp/finance-parse.??????; do
+  id=${dir#/tmp/finance-parse.}
+  [ -n "$id" ] && [ -d "$dir" ] || continue
+  rm -rf -- "/tmp/finance-parse.$id"
+done
+echo "left: $(find /tmp -maxdepth 1 -name 'finance-parse.*' | wc -l)"   # 0
+SH
+```
+
+**Rollback:** nothing runs on the image. Remove it and its build directory:
+
+```bash
+HUB "podman rmi localhost/episteck-home-hub:$SHA"
+NODE "$SHA" <<'SH'
+set -eu
+[[ "${1:-}" =~ ^[0-9a-f]{40}$ ]] || { echo "STOP: no commit given, nothing removed"; exit 1; }
+rm -rf -- "/home/svc-home-hub/build/$1"
+[ ! -e "/home/svc-home-hub/build/$1" ] && echo "removed"
+SH
+```
 
 ## 5. Switch the Hub `[! OK]`
 
@@ -453,6 +477,7 @@ HUB "systemctl --user cat svc-home-hub.service | grep -c -- '--env HOME_HUB_FINA
 
 ```bash
 HUB "systemctl --user restart svc-home-hub.service"
+sleep 5   # the Hub needs some seconds to answer
 ROLL home-hub verify
 ```
 
@@ -463,17 +488,17 @@ ROLL home-hub verify
 
 ## 8. The owner's check, on their phone
 
-**8a.** The page opens: `Finanzas` is between Inicio and Memoria, the six labels of the menu fit, `Resumen` shows its three cards and the first open question without scrolling, and each tab opens.
+**8a.** The page opens: `Finanzas` is between Inicio and Memoria, the six labels of the menu fit, `Resumen` shows its three cards and the first line of "Por resolver con Olin" without scrolling (a bank that sends no data comes before the questions), and each tab opens.
 
 **8b.** Five figures, page against chat. The owner answers yes or no. **No figure goes into this repo, a commit or a chat with the agent.**
 
 | # | On the page | Ask Olin | Question to the owner |
 | --- | --- | --- | --- |
-| 1 | `Cuentas`, the total | "¿cuánto tengo en total, en euros?" | Is Olin's figure the one after "En tus cuentas hay", and is the total what is left without the money you keep for others? Without that sentence: are both the same? |
+| 1 | `Cuentas`, the total | "¿cuánto tengo en total, en euros?" | Is Olin's figure the one after "En tus cuentas hay", and is the total what is left without the money that the same sentence names (the pots, and what people paid you ahead)? Without that sentence: are both the same? |
 | 2 | `Deudas`, "Te deben" | "¿quién me debe y cuánto?" | Are they the same people, with the same amounts in the same currencies? |
 | 3 | `Deudas`, "Tú debes" | "¿cuánto debo?" | Is it the same, per currency? |
 | 4 | `Gastos`, `Este mes` | "¿cuánto gasté este mes?" | Olin answers per currency, the page in euros. If everything was in euros, are both the same? If not, is the page Olin's euros plus the rest at a believable rate? |
-| 5 | `Cuentas`, one account of your choice | "¿cuánto hay en <cuenta>?" | Is it the same amount, in the account's own currency? |
+| 5 | `Cuentas`, one account of your choice | "¿cuánto hay en <cuenta>?" | Is it the same amount, in the account's own currency? The page writes the type of an account in Spanish ("ahorro"), Olin may write it as `SAVINGS`. |
 
 The page rounds to whole euros where it writes `≈`. Ask both within some minutes and not around 06:20 or 18:20 UTC, when the banks are read.
 
@@ -502,9 +527,11 @@ HUB "rmdir /home/svc-home-hub/.config/containers/systemd/svc-home-hub.container.
 HUB "systemctl --user daemon-reload"
 HUB "systemctl --user restart svc-home-hub.service"
 HUB "systemctl --user cat svc-home-hub.service | grep -c HOME_HUB_FINANCE_PERSON_IDS"   # 0
+sleep 5   # the Hub needs some seconds to answer
+ROLL home-hub verify
 ```
 
-**Verify:** `0`, `ROLL home-hub verify` is `PASS`, and the menu has no `Finanzas`. A page that is already open on a phone keeps what it shows until it is loaded again.
+**Verify:** `0`, `verify: PASS`, and the menu has no `Finanzas`. A page that is already open on a phone keeps what it shows until it is loaded again.
 
 **9b. The previous Hub:**
 
@@ -553,7 +580,7 @@ SH
 
 In a docs branch, after the owner's yes (or after a rollback). Dates, commits, image ids and checks only: no figures, names, person ids or addresses.
 
-1. `docs/architecture/STATUS.md`, section "Olin Finance I2": the rows "The Hub's Finance page" and "Rollout record of the Finance page".
+1. `docs/architecture/STATUS.md`, section "Olin Finance I2": the rows "The Hub's Finance page" and "Rollout record of the Finance page", and in the row "`GET /dashboard`" the words "reachable only by nginx until the page's path exists".
 2. `docs/architecture/ROADMAP.md`: the heading and first line of "The Hub's Finance page".
 3. The status line of this file.
 4. What says "not deployed" or "not probed" today: the status of ADR-0019, "Finance dashboard path" in `deploy/gateway/README.md`, and the Finance entry and the VERIFY LIVE gate in `deploy/home-hub/README.md`.
