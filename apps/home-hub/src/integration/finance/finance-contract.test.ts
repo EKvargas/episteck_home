@@ -405,3 +405,13 @@ test('a refusal names the field of our contract, with list positions as N and no
   assert.ok(parseFinanceDashboard(fullDashboard(), (field) => fields.push(field)));
   assert.deepEqual(fields, []);
 });
+
+test('an empty or blank text fact of an open item is null, and the page stays', () => {
+  for (const blank of ['', '  ']) {
+    const facts = (kind: string, sent: unknown) => (itemOf(kind, sent) as any).facts;
+    assert.equal(facts('EXPLAIN_INCOMING', { sender: blank }).sender, null);
+    assert.equal(facts('PREVIOUS_UNPAID', { exchange_ref: blank }).exchangeRef, null);
+    assert.equal(facts('REVIEW_OPENING', { counterparty: blank }).counterparty, null);
+    assert.equal(facts('CONNECTION', { name: blank }).name, null);
+  }
+});

@@ -54,14 +54,14 @@ test('an advanced pot says nothing here', () => {
 test('money that could not be subtracted says what is missing', () => {
   assert.equal(note(held({ reason: 'unknown_balance', amountMinor: null })),
     'Incluye dinero de otros: falta decir cuánto hay en Pote P');
-  assert.equal(note(held({ reason: 'unknown_place' })), 'Incluye dinero de otros: falta decir dónde está Pote P');
+  assert.equal(note(held({ reason: 'unknown_place', place: null })), 'Incluye dinero de otros: falta decir dónde está Pote P');
   assert.equal(note(held({ reason: 'other' })), 'Incluye dinero de otros: Pote P');
 });
 
 test('one sentence per case, in order, without a final period', () => {
   assert.equal(
     note(
-      held({ label: 'Pote R', reason: 'unknown_place' }),
+      held({ label: 'Pote R', reason: 'unknown_place', place: null }),
       held({ label: 'Pote Q', reason: 'unknown_balance', amountMinor: null }),
       held({ reason: 'no_rate', currency: 'GBP', amountMinor: 8000, eurMinor: null }),
       held({ reason: 'cash_abroad' }),
@@ -230,4 +230,31 @@ test('where the money of a pot is', () => {
   assert.equal(placeText(null, -100), 'Falta decir dónde está');
   assert.equal(placeText(null, null), 'Falta decir dónde está');
   assert.equal(placeText(null, 0), null);
+});
+
+test('an empty sender from Finance leaves no gap', () => {
+  const sentence = (facts: object) => {
+    const body = { ...fullDashboard(), open_items: [{ code: 'P1', kind: 'EXPLAIN_INCOMING', facts }] };
+    return openItemText(parseFinanceDashboard(body)!.openItems[0]);
+  };
+  for (const sender of ['', '  ']) {
+    assert.equal(sentence({ amount: '310.00', currency: 'USD', sender }), `Entraron 310${NB}$. ¿De quién son?`);
+    assert.equal(sentence({ sender }), 'Entró un pago. ¿De quién es?');
+  }
+});
+
+test('cash abroad without an amount has no sentence', () => {
+  assert.equal(note(held({ reason: 'cash_abroad', amountMinor: null })), null);
+});
+
+test('money without a rate and without an amount has no sentence', () => {
+  assert.equal(note(held({ reason: 'no_rate', amountMinor: null })), null);
+});
+
+test('a known place outside the total is not asked for', () => {
+  const elsewhere = held({ label: 'Pote Q', reason: 'unknown_place', place: 'Banco Uno' });
+  const nowhere = held({ reason: 'unknown_place', place: null });
+  assert.equal(note(elsewhere), null);
+  assert.equal(note(nowhere), 'Incluye dinero de otros: falta decir dónde está Pote P');
+  assert.equal(note(elsewhere, nowhere), 'Incluye dinero de otros: falta decir dónde está Pote P');
 });

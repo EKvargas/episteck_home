@@ -360,6 +360,9 @@ function fact<T>(value: unknown, read: Read<T>): T | null {
   }
 }
 
+/** A text fact that names something: empty or blank text names nothing. */
+const filled: Read<string> = (v) => (text(v).trim() ? text(v) : refuse());
+
 const openItem = record((o): OpenItem => {
   const kind = field(o, 'kind', text);
   const code = field(o, 'code', nullable(text));
@@ -373,7 +376,7 @@ const openItem = record((o): OpenItem => {
           on: fact(f.on, day),
           currency: unit,
           amountMinor: unit === null ? null : fact(f.amount, minorOf(unit)),
-          sender: fact(f.sender, text),
+          sender: fact(f.sender, filled),
         },
       };
     }
@@ -382,17 +385,17 @@ const openItem = record((o): OpenItem => {
     case 'PREVIOUS_UNPAID':
       return {
         kind, code,
-        facts: { exchangeRef: fact(f.exchange_ref, text), on: fact(f.on, day), usdMinor: fact(f.usd, minorOf('USD')) },
+        facts: { exchangeRef: fact(f.exchange_ref, filled), on: fact(f.on, day), usdMinor: fact(f.usd, minorOf('USD')) },
       };
     case 'REVIEW_OPENING':
-      return { kind, code, facts: { counterparty: fact(f.counterparty, text), isPot: fact(f.is_pot, bool) } };
+      return { kind, code, facts: { counterparty: fact(f.counterparty, filled), isPot: fact(f.is_pot, bool) } };
     case 'CONFIRM':
       return { kind, code, facts: { command: fact(f.command, text) } };
     case 'CONNECTION':
       return {
         kind, code,
         facts: {
-          name: fact(f.name, text),
+          name: fact(f.name, filled),
           status: fact(f.status, connectionStatus),
           lastSuccessOn: fact(f.last_success_on, day),
         },

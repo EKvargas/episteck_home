@@ -94,8 +94,10 @@ export function heldNote(have: FinanceDashboard['have']): string | null {
   const abroad = because('cash_abroad');
   const unpriced = because('no_rate');
   const noBalance = because('unknown_balance');
-  const noPlace = because('unknown_place');
-  const rest = kept.filter((row) => ![...abroad, ...unpriced, ...noBalance, ...noPlace].includes(row));
+  const unplaced = because('unknown_place');
+  // With a place, the money sits in an account outside the total: nothing is missing.
+  const noPlace = unplaced.filter((row) => row.place === null);
+  const rest = kept.filter((row) => ![...abroad, ...unpriced, ...noBalance, ...unplaced].includes(row));
 
   const sentences: string[] = [];
   const left = sums(subtracted);
@@ -103,10 +105,10 @@ export function heldNote(have: FinanceDashboard['have']): string | null {
     const whose = subtracted.some((row) => row.kind === 'PREPAYMENT') ? 'para otros' : 'en potes';
     sentences.push(`Sin contar ${left} que guardas ${whose}`);
   }
-  if (abroad.length) sentences.push(`Aparte: ${sums(abroad)} en efectivo de ${labels(abroad)}`);
-  if (unpriced.length) {
-    sentences.push(`Incluye ${sums(unpriced)} de ${labels(unpriced)}: no hay tasa para descontarlos`);
-  }
+  const cash = sums(abroad);
+  if (cash) sentences.push(`Aparte: ${cash} en efectivo de ${labels(abroad)}`);
+  const unvalued = sums(unpriced);
+  if (unvalued) sentences.push(`Incluye ${unvalued} de ${labels(unpriced)}: no hay tasa para descontarlos`);
   const others = 'Incluye dinero de otros: ';
   if (noBalance.length) sentences.push(`${others}falta decir cuánto hay en ${labels(noBalance)}`);
   if (noPlace.length) sentences.push(`${others}falta decir dónde está ${labels(noPlace)}`);
