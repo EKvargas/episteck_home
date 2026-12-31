@@ -7,7 +7,8 @@ import { newRun, signIn } from './nutrition-support';
 test.skip(process.env.CAPTURE_REVIEW !== '1', 'set CAPTURE_REVIEW=1 to capture review screenshots');
 test.use({ reducedMotion: 'reduce' });
 
-const OUT = join(process.cwd(), '.impeccable', 'review');
+// CAPTURE_REVIEW_DIR puts them somewhere else, for example outside the repository.
+const OUT = process.env.CAPTURE_REVIEW_DIR || join(process.cwd(), '.impeccable', 'review');
 const THEME_KEY = 'olin.appearance.theme.v1';
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
@@ -16,7 +17,7 @@ const OTHER_THEMES = ['ambient-future', 'editorial-ledger'];
 
 async function shoot(
   page: Page,
-  o: { scenario: string; path: string; file: string; viewport: { width: number; height: number }; full?: boolean; theme?: string; ready?: string },
+  o: { scenario: string; path: string; file: string; viewport: { width: number; height: number }; full?: boolean; tall?: boolean; theme?: string; ready?: string },
 ) {
   mkdirSync(OUT, { recursive: true });
   await page.setViewportSize(o.viewport);
@@ -28,6 +29,11 @@ async function shoot(
   if (o.ready) await expect(page.getByTestId(o.ready)).toBeVisible();
   await page.waitForLoadState('networkidle');
   await expect(page.getByRole('note', { name: 'Demo mock data' })).toHaveCount(0);
+  if (o.tall) {
+    // A screen as tall as the page: in a full-page picture the fixed menu would cover the middle of it.
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: o.viewport.width, height });
+  }
   await page.screenshot({ path: join(OUT, o.file), fullPage: o.full ?? false });
 }
 
@@ -72,3 +78,15 @@ test('perfil-mobile.png: Perfil', async ({ page }) => {
 test('ayuda-mobile.png: ayuda', async ({ page }) => {
   await shoot(page, { scenario: 'today-pregnancy', path: '/app/nutrition/ayuda', file: 'ayuda-mobile.png', viewport: PHONE, full: true });
 });
+
+const ALL_THEMES = ['warm-household', 'ambient-future', 'premium-hardware', 'editorial-ledger', 'colorful-canvas', 'organic-calm'];
+for (const theme of ALL_THEMES) {
+  for (const viewport of [PHONE, { width: 1280, height: 800 }]) {
+    for (const tab of ['resumen', 'deudas', 'potes', 'gastos', 'cuentas']) {
+      const file = `finanzas-${tab}-${theme}-${viewport.width}.png`;
+      test(file, async ({ page }) => {
+        await shoot(page, { scenario: 'fin-full', path: `/app/finance?tab=${tab}`, file, viewport, tall: true, theme, ready: 'finance-tabs' });
+      });
+    }
+  }
+}

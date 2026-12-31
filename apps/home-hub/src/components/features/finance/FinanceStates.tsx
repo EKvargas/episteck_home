@@ -67,6 +67,7 @@ export function FinanceState({ kind, signInHref }: { kind: FinanceStateKind; sig
   return (
     <div lang="es" className={styles.page} data-testid="finance-state" data-kind={kind}>
       <FinanceHeader />
+      {kind === 'LOADING' && <div className={styles.tabsPlace} aria-hidden="true" />}
       <StateBody kind={kind} signInHref={signInHref} />
     </div>
   );

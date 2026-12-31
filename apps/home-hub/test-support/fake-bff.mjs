@@ -24,6 +24,14 @@ const fixture = {
   rawUpstreamResponse: 'RAW_UPSTREAM_SENTINEL',
 };
 
+/** The other person signed in: a caregiver of PSN-00001, so a link to that person is a valid one for them. */
+const otherViewer = {
+  ...fixture,
+  viewer: { ...fixture.viewer, personId: 'PSN-00007', displayName: 'Synthetic Care Context' },
+  personContexts: [...fixture.personContexts].reverse(),
+  careRelationships: [{ subjectPersonId: 'PSN-00001', relationshipType: 'CAREGIVER' }],
+};
+
 const lastCookieHeaders = new Map();
 const mints = new Map();
 const bootstraps = new Map();
@@ -49,7 +57,8 @@ createServer((request, response) => {
     response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ cookie: lastCookieHeaders.get(run) ?? null }));
     return;
   }
-  if (request.url === '/delegation?audience=svc-nutrition' && request.method === 'POST') {
+  const audience = /^\/delegation\?audience=(svc-nutrition|svc-finance)$/.exec(request.url ?? '')?.[1];
+  if (audience && request.method === 'POST') {
     const cookie = request.headers.cookie ?? '';
     if (!cookie.includes('episteck_home_session=authenticated')) {
       response.writeHead(401, { 'content-type': 'application/json' }).end('{"detail":"no active session"}');
@@ -63,8 +72,8 @@ createServer((request, response) => {
       return;
     }
     response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({
-      delegation: `DELEGATION_SENTINEL.${scenarioOf(cookie)}.${run}`,
-      audience: 'svc-nutrition',
+      delegation: `DELEGATION_SENTINEL.${scenarioOf(cookie)}.${run}.${audience}`,
+      audience,
       expires_at: Math.floor(Date.now() / 1000) + 60,
     }));
     return;
@@ -95,7 +104,7 @@ createServer((request, response) => {
   } else {
     const payload = cookie.includes('authenticated-self-only')
       ? { ...fixture, personContexts: fixture.personContexts.slice(0, 1), careRelationships: [] }
-      : fixture;
+      : cookie.includes('authenticated-other-viewer') ? otherViewer : fixture;
     response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(payload));
   }
 }).listen(3323, '127.0.0.1');

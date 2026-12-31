@@ -1,6 +1,7 @@
 'use client';
 import { useRef, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useAppContext } from '@/components/providers/AppProvider';
 import type { FinanceDashboard } from '@/integration/finance/finance-contract';
 import { AccountsTab } from './AccountsTab';
 import { DebtsTab } from './DebtsTab';
@@ -13,6 +14,13 @@ import styles from './finance.module.css';
 
 const neverChanges = () => () => {};
 const readerTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** The switcher of the other pages may be on somebody else. These finances are the viewer's all the same. */
+function WhoseFinances() {
+  const { viewer, activeContext, presentationContext } = useAppContext();
+  if (activeContext.personId === viewer.id) return null;
+  return <p className={styles.whose}>Estas son tus finanzas, no las de {presentationContext.name}.</p>;
+}
 
 /**
  * The finance page over one payload. The open tab lives in the URL, so Back and a reload work; changing it
@@ -63,6 +71,7 @@ export function FinanceTabs({ data, initialTab, updatedAt }: {
   return (
     <div lang="es" className={styles.page} data-testid="finance-tabs">
       <FinanceHeader updated={timeZone && updatedText(updatedAt, data.today, timeZone)} />
+      <WhoseFinances />
       <div role="tablist" aria-label="Finanzas" className={styles.tabs} onKeyDown={onKeyDown}>
         {FINANCE_TABS.map(({ id, label }) => (
           <button

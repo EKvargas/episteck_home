@@ -7,6 +7,8 @@
 }
 
 .page {
+  /* The muted text of the theme, a little stronger: the cards let the ground through, and on the graphite one it read at 4.4:1. */
+  --finance-muted: color-mix(in srgb, var(--olin-text-muted) 85%, var(--olin-text-main));
   width: 100%;
   max-width: 42rem;
   min-width: 0;
@@ -25,6 +27,9 @@
 .header h1 { font: 700 clamp(1.5rem, 4vw, 2rem)/1.2 var(--olin-font-headline); }
 .header p { font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 
+/* Close to the title and to the tabs, so that it takes little from the cards on a phone. */
+.page .whose { margin-block: -0.625rem -0.875rem; font-size: 0.875rem; line-height: 1.3; }
+
 .tabs { display: flex; justify-content: space-between; gap: 0.25rem; border-bottom: 1px solid var(--olin-surface-border); }
 .tabs button {
   min-width: 44px;
@@ -36,6 +41,8 @@
   font-weight: 500;
 }
 .tabs button[aria-selected='true'] { border-color: var(--olin-accent); font-weight: 700; }
+/* As high as the tabs that will be there. */
+.tabsPlace { height: 45px; border-bottom: 1px solid var(--olin-surface-border); }
 @media (max-width: 374px) { .tabs button { font-size: 0.9375rem; } }
 @media (min-width: 480px) { .tabs { justify-content: flex-start; gap: 1.5rem; } }
 
@@ -58,7 +65,7 @@
   box-shadow: var(--olin-shadow-elevation);
 }
 .title { font: 700 1.2rem/1.25 var(--olin-font-headline); color: var(--olin-text-main); overflow-wrap: anywhere; }
-.muted { color: var(--olin-text-muted); font-size: 0.875rem; line-height: 1.45; }
+.muted { color: var(--finance-muted); font-size: 0.875rem; line-height: 1.45; }
 .caution { color: var(--olin-status-caution); font-weight: 600; }
 .total, .figure { font-family: var(--olin-font-headline); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .total { font-size: clamp(2.3rem, 10vw, 3rem); line-height: 1.05; letter-spacing: -0.02em; }
@@ -109,7 +116,7 @@
 }
 .rows b { font-weight: 600; overflow-wrap: anywhere; }
 .rows small { font-size: 0.8125rem; line-height: 1.4; }
-.rows small:not(.caution) { color: var(--olin-text-muted); }
+.rows small:not(.caution) { color: var(--finance-muted); }
 .rows small:only-of-type { grid-column: 1 / -1; }
 .bar { grid-column: 1 / -1; height: 6px; margin-block: 0.15rem; border-radius: 4px; background: var(--olin-badge-bg); }
 .bar i { display: block; height: 100%; border-radius: inherit; background: var(--series); }
@@ -173,7 +180,7 @@
 .page [data-tone='own'] { --series: var(--olin-chart-1); }
 .page [data-tone='other'] { --series: var(--olin-chart-2); }
 
-.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; color: var(--olin-text-muted); font-size: 0.8125rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; color: var(--finance-muted); font-size: 0.8125rem; }
 .legend li::before {
   content: '';
   display: inline-block;
@@ -186,7 +193,7 @@
 
 .chart { position: relative; }
 .chart svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
-.chart text { fill: var(--olin-text-muted); font: 500 13px var(--olin-font-body); font-variant-numeric: tabular-nums; }
+.chart text { fill: var(--finance-muted); font: 500 13px var(--olin-font-body); font-variant-numeric: tabular-nums; }
 .chart .strong { fill: var(--olin-text-main); font-weight: 700; }
 .axis { stroke: var(--olin-surface-border); }
 .crosshair { stroke: var(--olin-text-muted); stroke-dasharray: 3 3; }

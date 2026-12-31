@@ -20,6 +20,7 @@ const PROBES = [
   ['@/integration/nutrition/profile.server', 'readNutritionProfile'],
   ['@/integration/nutrition/diary.server', 'readDiaryToday'],
   ['@/integration/nutrition/period.server', 'readDiaryPeriod'],
+  ['@/integration/finance/finance.server', 'readFinanceDashboard'],
 ];
 
 for (const [modulePath, exportName] of PROBES) {
