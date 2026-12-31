@@ -72,12 +72,12 @@ Requires plan 1 (`…-1-ledger.md`). Plan 3 consumes the JSON below.
 
 - `have.total_eur_minor` and `have.in_accounts_eur_minor` are `null` when no account can be valued.
 - `accounts[].status`: `FRESH`, `STALE`, `REAUTH_DUE`, `REAUTH_REQUIRED` or `NO_DATA`.
-- `held` and `pots` can have two rows for one pot, one per currency; an active fund always has a USD row. `held[].amount_minor` and `held[].eur_minor` are negative for an advanced pot. A zero amount has no `reason`; its `eur_minor` is `null` in a currency without a rate.
+- `held` and `pots` can have two rows for one pot, one per currency; an active fund always has a USD row. `held[].amount_minor`, `held[].eur_minor` and `pots[].balance_minor` are negative for an advanced pot. A zero amount has `subtracted: true` and no `reason`, and may have no `place`; its `eur_minor` is `null` in a currency without a rate.
 - `place` is an account name as in `accounts[].name`, the literal `CASH_ABROAD`, or `null`.
-- A pot move of kind `START` keeps its sign and may be negative; every other kind is positive.
+- A pot move of kind `START` keeps its sign and may be negative or zero; every other kind is positive.
 - `exchanges.oldest_on` is `null` when nothing of the row comes from the ledger. An opening balance gives an amount with `count: 0`, and `oldest_on` is the day it was stated.
 - `monthly` and the amounts in `facts` are text only, in the currency named beside them (`monthly`: the row's `currency`; `facts.usd`: USD). `LINK_FUNDING.amount` is in EUR and has no currency field.
-- `CONNECTION` `facts.status`: `REAUTH_REQUIRED`, `FAILING`, `REAUTH_DUE` or `STALE`.
+- `CONNECTION` `facts.status`: `REAUTH_REQUIRED`, `FAILING`, `REAUTH_DUE` or `STALE`. `last_success_on` is `null` for a bank that never answered. Any other fact can be `null` too.
 - `incomplete_reasons`: `in_progress`, `history_starts_late`, `account_stale`, `hidden_accounts`, `exchanges_without_split`.
 
 ## File Structure
@@ -244,7 +244,7 @@ def test_a_stale_account_marks_its_days_incomplete(env): ...
 Rules:
 - One debt row per label, currency and direction: a person with an exchange debt and a debt outside it is one row whose `total` is the sum and whose parts stay visible. A debt in each direction gives two rows, never netted. Rows are ordered by EUR value, highest first. What is owed to the partner comes from the open exchanges, grouped by their partner.
 - A pot never appears in `debts`, and an exchange kept in a pot is not in `i_owe`.
-- Pot moves are the last 10 effective ledger entries of the fund, newest first: `IN` for `PAYMENT`, `OUT` for `CHARGE`, `START` for `OPENING`, amounts positive. `ref` is `W<n>` for a pot move, `C<n>` for a line of an exchange, else `E<n>`; `what` is the move's description, or the line's note.
+- Pot moves are the last 10 effective ledger entries of the fund, newest first: `IN` for `PAYMENT`, `OUT` for `CHARGE`, `START` for `OPENING`; amounts positive, except that `START` keeps its sign. `ref` is `W<n>` for a pot move, `C<n>` for a line of an exchange, else `E<n>`; `what` is the move's description, or the line's note.
 - `own` is VES ÷ USD from the exchange's VES amount and the sum of its current lines, 2 decimals; exchanges without a VES amount are left out; last 12, oldest first. `market` is the quote of the delivery day or up to 3 days before. `diff_pct = (own − market) / market × 100`, 1 decimal, signed. `average_diff_pct` is the mean over this calendar month's exchanges that have a quote.
 - Open items are those with `requires_answer`, oldest first, with these facts and nothing else (never options, labels or movement ids), then one item per connection that needs attention.
 

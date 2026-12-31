@@ -151,14 +151,25 @@ Copy, exactly:
 
 | Case | Text |
 |---|---|
-| Held, all subtracted | `Sin contar 1.480 $ que guardas en potes` |
+| Held, all subtracted | `Sin contar 1.480 $ que guardas en potes`; with a person's credit among them, `… que guardas para otros`. Zero rows are ignored: with nothing else held there is no note. Two currencies: `1.480 $ y 50 €` |
+| Held, `cash_abroad` | `Aparte: 200 $ en efectivo de Pote P` (they are not in the total) |
+| Held, `no_rate` | `Incluye 80 GBP de Pote P: no hay tasa para descontarlos` |
+| Held, `advanced` | nothing here; Potes shows it |
+| Total `null` | `Todavía no hay saldos en euros.` instead of the figure, and no trend |
 | Held, some not subtracted | `Incluye dinero de otros: falta decir cuánto hay en Pote P` or `… dónde está Pote P` |
 | `EXPLAIN_INCOMING` | `Entraron 310 $ de <sender>. ¿De quién son?` |
 | `LINK_FUNDING` | `Pagaste 250 € a tu socio el 14 nov. ¿De qué cambio?` |
 | `PREVIOUS_UNPAID` | `¿Ya pagaste el cambio C8?` |
 | `REVIEW_OPENING` | pot: `Falta decir cuánto hay en Pote P.`; person: `Falta confirmar el saldo inicial de Familiar A.` |
 | `CONFIRM` | `Tienes una propuesta sin confirmar.` |
-| `CONNECTION` | `Vuelve a conectar Banco Uno. Sin datos desde el 2 dic.` |
+| `CONNECTION`, `REAUTH_REQUIRED` | `Vuelve a conectar Banco Uno. Sin datos desde el 2 dic.` |
+| `CONNECTION`, `FAILING` or `STALE` | `Banco Uno no manda datos desde el 2 dic.` |
+| `CONNECTION`, `REAUTH_DUE` | `El permiso de Banco Uno caduca pronto.` |
+| `CONNECTION`, `last_success_on: null` | the sentence about the date becomes `Todavía no ha mandado datos.` |
+| `debts.to_fix` | `Falta fijar en euros la parte de Familiar A en el cambio C9.` |
+| Exchanges with `count: 0` | `saldo inicial` instead of the number of exchanges |
+| `place` | `En Banco Uno`; `CASH_ABROAD`: `En efectivo`; `null`: `Falta decir dónde está`, or nothing when the balance is zero |
+| A fact that is `null` | the sentence without that part, never `null` or an empty gap |
 | `OTHER` | `Olin tiene una pregunta para ti.` |
 | Any item with a code, small | `Responde a Olin con P7` |
 | `history_starts_late` | `Faltan datos: una cuenta empieza más tarde.` |
@@ -168,6 +179,8 @@ Copy, exactly:
 | `in_progress` | nothing |
 | Pace | lead `250 € menos que en noviembre`, rest `al mismo día`; equal: `Igual que en noviembre` |
 | Rate | lead `0,5 % por debajo del paralelo` / `por encima`, rest `en promedio este mes`; under 0,05 %: `Igual que el paralelo` |
+
+Incomplete trend points are common (on real data about half of the days, because banks skip weekends and some syncs): the line stays whole and only gets lighter there, with one sentence under the chart, `Más claro: ese día faltaba el saldo de algún banco.` It is not an error state.
 
 Chart tokens: `#c4643c` / `#3f6fa8` in the light themes, `#d9734a` / `#4f86c6` in `ambient-future` and `premium-hardware`. These pairs passed the colour-blind, lightness and contrast checks on 2026-12-30.
 
