@@ -9,6 +9,7 @@ import logging
 import socket
 import threading
 import time
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
@@ -36,6 +37,12 @@ TOOLS = {
     "finance_setup_counterparty": {"label", "kind", "aliases", "pay_currency", "settles_to"},
     "finance_record_opening": {"counterparty", "amount", "currency", "basis", "note"},
     "finance_reverse": {"ref", "reason"},
+    "finance_keep_in_pot": {"exchange_ref", "pot", "new_pot", "place", "kept_on"},
+    "finance_pay_from_pot": {"pot", "amount", "currency", "description", "paid_on", "payment"},
+    "finance_set_pot_place": {"pot", "place"},
+    "finance_record_debt": {"who", "direction", "amount", "currency", "started_on",
+                            "monthly_amount", "ends_on", "note", "payments"},
+    "finance_debt_entry": {"debt_ref", "kind", "amount", "on", "note", "payment"},
 }
 
 
@@ -168,6 +175,13 @@ ARGS = {
     "finance_record_opening": {"counterparty": "Familiar A", "amount": "5", "currency": "USD",
                                "basis": "APPROXIMATE", "note": "n"},
     "finance_reverse": {"ref": "R1", "reason": "x"},
+    "finance_keep_in_pot": {"exchange_ref": "C1", "pot": "Fondo F"},
+    "finance_pay_from_pot": {"pot": "Fondo F", "amount": "5", "currency": "USD",
+                             "description": "x"},
+    "finance_set_pot_place": {"pot": "Fondo F", "place": "CASH_ABROAD"},
+    "finance_record_debt": {"who": "Familiar A", "direction": "owed_to_me", "amount": "5",
+                            "currency": "USD"},
+    "finance_debt_entry": {"debt_ref": "D1", "kind": "payment", "amount": "5"},
 }
 SCENARIOS = {
     "no_header": (lambda: FakeAuthorizer(), False, False),
@@ -386,3 +400,222 @@ def test_tool_typeddicts_come_from_typing_extensions():
                  if re.search(r"^from typing import [^\n]*\bTypedDict\b",
                               p.read_text(encoding="utf-8"), re.M)]
     assert offenders == []
+
+
+# --- pots and other debts ----------------------------------------------------------------
+KEEP = {"exchange_ref": "C1", "pot": "Pote P", "new_pot": True, "place": "CASH_ABROAD",
+        "kept_on": "2026-11-15"}
+PAY = {"pot": "Pote P", "amount": "50", "currency": "USD", "description": "Regalo",
+       "paid_on": "2026-11-17",
+       "payment": {"date": "2026-11-16", "amount": "40", "account": "Bank Two",
+                   "text": "transfer"}}
+PLACE = {"pot": "Pote P", "place": "Banco Uno"}
+DEBT = {"who": "Familiar A", "direction": "owed_to_me", "amount": "500", "currency": "USD",
+        "started_on": "2026-11-10", "monthly_amount": "50", "ends_on": "2027-11-10",
+        "note": "nota", "payments": [{"date": "2026-11-13", "amount": "500",
+                                      "account": "Bank Two", "text": "transfer"}]}
+ENTRY = {"debt_ref": "D1", "kind": "payment", "amount": "120", "on": "2026-11-19",
+         "note": "parte", "payment": {"date": "2026-11-18", "amount": "120",
+                                      "account": "Bank Two", "text": "transfer"}}
+# (MCP tool, REST command type, arguments, ref of the recorded fact), in the order they apply
+HOUSEHOLD = (("finance_keep_in_pot", "keep_in_pot", KEEP, "W1"),
+             ("finance_pay_from_pot", "pay_from_pot", PAY, "W2"),
+             ("finance_set_pot_place", "pot_place", PLACE, None),
+             ("finance_record_debt", "other_debt", DEBT, "D1"),
+             ("finance_debt_entry", "other_debt_entry", ENTRY, "D1-1"))
+
+
+def _household_env(tmp_path):
+    """One open exchange C1, in USD only so that it can be kept, and the three bank payments
+    that the arguments above name."""
+    env = Env(tmp_path)
+    env.yes(env.svc.propose_exchange(DELEG, "300", [{"payer": "Familiar A", "usd": "300"}],
+                                     EVIDENCE))
+    with env.repo.tx() as c:
+        for mid, amount, day in (("gift", -4000, 16), ("lent", -50000, 13), ("back", 12000, 18)):
+            env.move(c, mid, amount, date(2026, 11, day), "USD", "acc-usd", iban=None)
+    return env
+
+
+def _check_echo(tool, echo):
+    """Every argument of the request reached the service: the echo shows it."""
+    if tool == "finance_keep_in_pot":
+        assert (echo["exchange_ref"], echo["pot"], echo["new_pot"], echo["place"],
+                echo["kept_on"]) == ("C1", "Pote P", True, "CASH_ABROAD", "2026-11-15")
+    elif tool == "finance_pay_from_pot":
+        assert (echo["amount"], echo["currency"], echo["description"], echo["paid_on"]) == (
+            "50.00", "USD", "Regalo", "2026-11-17")
+        assert (echo["payment"]["date"], echo["payment"]["amount"]) == ("2026-11-16", "40.00")
+        assert echo["other_balances"] == []
+    elif tool == "finance_set_pot_place":
+        assert (echo["pot"], echo["place_before"]) == ("Pote P", "CASH_ABROAD")
+        assert "Banco Uno" in echo["place"]
+    elif tool == "finance_record_debt":
+        assert (echo["counterparty"], echo["direction"], echo["amount"], echo["currency"],
+                echo["started_on"], echo["monthly"], echo["ends_on"], echo["note"]) == (
+            "Familiar A", "OWED_TO_ME", "500.00", "USD", "2026-11-10", "50.00", "2027-11-10",
+            "nota")
+        assert [p["date"] for p in echo["payments"]] == ["2026-11-13"]
+    else:
+        assert (echo["debt_ref"], echo["kind"], echo["amount"], echo["on"], echo["note"],
+                echo["left_after"]) == ("D1", "PAYMENT", "120.00", "2026-11-19", "parte",
+                                        "380.00")
+        assert echo["payment"]["date"] == "2026-11-18"
+
+
+def _check_recorded(tool, read):
+    """The fact read back through the reads: ``read(tool, args)``."""
+    if tool == "finance_keep_in_pot":
+        [row] = read("finance_exchanges", {"status": "POT"})["exchanges"]
+        assert (row["exchange_ref"], row["status"], row["pot_ref"], row["pot"]) == (
+            "C1", "POT", "W1", "Pote P")
+    elif tool == "finance_pay_from_pot":
+        move = read("finance_explain", {"ref": "W2"})
+        assert (move["move_kind"], move["amount"], move["description"], move["live"]) == (
+            "PAYOUT", "50.00", "Regalo", True)
+    elif tool == "finance_set_pot_place":
+        [held] = [r for r in read("finance_receivables", {})["held_for_others"]
+                  if r["counterparty"] == "Pote P"]
+        assert held["account"] == "Banco Uno"
+    else:
+        [row] = read("finance_receivables", {})["other_debts"]
+        left = "500.00" if tool == "finance_record_debt" else "380.00"
+        assert (row["ref"], row["counterparty"], row["left"]) == ("D1", "Familiar A", left)
+
+
+def test_pots_and_other_debts_round_trip_over_mcp(tmp_path):
+    env = _household_env(tmp_path)
+    url = _serve(_mcp(env, tmp_path))
+    h = {HEADER: DELEG}
+
+    def read(tool, args):
+        return _call(url, h, tool, args)
+
+    for tool, _, args, ref in HOUSEHOLD:
+        out = _call(url, h, tool, args)
+        assert out.get("status") == "confirmation_required", (tool, out)
+        _check_echo(tool, out["echo"])
+        done = _call(url, h, "finance_resolve_pending", {"code": out["code"], "choice": "yes"})
+        assert done["ok"] is True and done.get("ref") == ref, (tool, done)
+        _check_recorded(tool, read)
+    for root, ref in (("gift", "W2"), ("lent", "D1"), ("back", "D1-1")):
+        with env.repo.read() as c:
+            assert env.repo.movement_link(c, root) == ref
+
+
+def test_rest_commands_map_pots_and_other_debts(tmp_path):
+    env = _household_env(tmp_path)
+    client = _rest(tmp_path, env)
+    h = {HEADER: DELEG}
+    paths = {"finance_exchanges": "/exchanges", "finance_receivables": "/receivables"}
+
+    def read(tool, args):
+        if tool == "finance_explain":  # no REST route: the service is what both adapt
+            return env.svc.explain(DELEG, args["ref"])
+        return client.get(paths[tool], params=args, headers=h).json()
+
+    for tool, kind, args, ref in HOUSEHOLD:
+        keyed = {**h, "Idempotency-Key": f"key-{kind}"}
+        r = client.post(f"/commands/{kind}", json=args, headers=keyed)
+        out = r.json()
+        assert r.status_code == 200 and out["status"] == "confirmation_required", (kind, out)
+        _check_echo(tool, out["echo"])
+        assert client.post(f"/commands/{kind}", json=args, headers=keyed).json() == out
+        done = client.post(f"/pending/{out['code']}/resolve", json={"choice": "yes"},
+                           headers=h).json()
+        assert done["ok"] is True and done.get("ref") == ref, (kind, done)
+        _check_recorded(tool, read)
+
+
+@pytest.mark.parametrize("kind, args", [(kind, args) for _, kind, args, _ in HOUSEHOLD])
+def test_rest_shape_errors_of_pot_and_debt_commands_are_named(tmp_path, kind, args):
+    env = Env(tmp_path)
+    client = _rest(tmp_path, env)
+    h = {HEADER: DELEG}
+    r = client.post(f"/commands/{kind}", json={**args, "actor": "x"}, headers=h)
+    assert (r.status_code, r.json()["field"], r.json()["detail"]) == (
+        400, "actor", {"reason": "unknown_key"})
+    first = next(iter(args))
+    r = client.post(f"/commands/{kind}", json={k: v for k, v in args.items() if k != first},
+                    headers=h)
+    assert (r.status_code, r.json()["field"], r.json()["detail"]) == (
+        400, first, {"reason": "required"})
+    assert count_rows(env.base, "pending_item") == 0
+
+
+@pytest.mark.parametrize("kind, args, field", [
+    ("keep_in_pot", {**KEEP, "new_pot": "yes"}, "new_pot"),
+    ("keep_in_pot", {**KEEP, "exchange_ref": 1}, "exchange_ref"),
+    ("pay_from_pot", {**PAY, "pot": "Fondo F", "amount": 50}, "amount"),
+    ("pay_from_pot", {**PAY, "pot": "Fondo F", "payment": "x"}, "payment"),
+    ("other_debt", {**DEBT, "payments": {}}, "payments"),
+    ("other_debt", {**DEBT, "payments": ["x"]}, "payments[0]"),
+    ("other_debt_entry", {**ENTRY, "debt_ref": 1}, "debt_ref"),
+])
+def test_rest_wrong_types_of_pot_and_debt_commands_are_named(tmp_path, kind, args, field):
+    env = _env_with_debts(tmp_path)
+    before = env.facts()
+    r = _rest(tmp_path, env).post(f"/commands/{kind}", json=args, headers={HEADER: DELEG})
+    assert (r.status_code, r.json()["error"], r.json()["field"]) == (
+        400, "validation_error", field), r.json()
+    assert env.facts() == before
+
+
+@pytest.mark.parametrize("tool, args, field", [
+    ("finance_pay_from_pot", {**PAY, "pot": "Fondo F", "payment": {"dat": "x"}}, "payment.dat"),
+    ("finance_record_debt", {**DEBT, "payments": [{"dat": "x"}]}, "payments[0].dat"),
+    ("finance_debt_entry", {**ENTRY, "payment": {"dat": "x"}}, "payment.dat"),
+])
+def test_unknown_payment_key_is_refused_by_name(tmp_path, tool, args, field):
+    env = Env(tmp_path)
+    env.yes(env.svc.propose_debt(DELEG, "Familiar A", "owed_to_me", "500", "USD", "2026-11-10"))
+    before = env.facts()
+    url = _serve(_mcp(env, tmp_path))
+    out = _call(url, {HEADER: DELEG}, tool, args)
+    assert (out["ok"], out["error"], out.get("field"), out.get("detail")) == (
+        False, "validation_error", field, {"reason": "unknown_key"}), out
+    assert env.facts() == before
+
+
+def test_docstrings_tell_what_pots_and_other_debts_changed(tmp_path):
+    env = Env(tmp_path)
+    mcp = _mcp(env, tmp_path)
+    tools = {name: asyncio.run(mcp.get_tool(name)) for name in TOOLS}
+    doc = {name: " ".join(t.description.split()) for name, t in tools.items()}
+    for name, words in {
+            "finance_receivables": ("other_debts", "D<n>"),
+            "finance_exchanges": ("POT", "pot_ref"),
+            "finance_explain": ("W<n>", "D<n>", "D<n>-<k>"),
+            "finance_reverse": ("W<n>", "D<n>", "D<n>-<k>", "questions"),
+            "finance_resolve_pending": ("'other'", "'same'", "possible_duplicate",
+                                        "duplicate_of"),
+            "finance_record_receipt": ("finance_debt_entry",),
+            "finance_record_opening": ("finance_record_debt",),
+            "finance_keep_in_pot": ("Not ", "today"),
+            "finance_pay_from_pot": ("Not ", "today", "bank payment"),
+            "finance_set_pot_place": ("Not ",),
+            "finance_record_debt": ("Never for an exchange", "today", "bank payment"),
+            "finance_debt_entry": ("Not ", "today", "bank payment")}.items():
+        for word in words:
+            assert word in doc[name], (name, word)
+    for name in ("finance_pay_from_pot", "finance_record_debt", "finance_debt_entry"):
+        blob = str(tools[name].parameters)
+        for key in ("date", "amount", "account", "text"):
+            assert f"'{key}'" in blob, (name, key)
+    assert tools["finance_keep_in_pot"].parameters["properties"]["new_pot"]["default"] is False
+    # an exchange debt and a debt D<n> are written off by different tools, and a loan whose
+    # bank payment left the owner's spending goes back to it when nothing was paid back
+    for words in ("Exchange debts and starting balances only.",
+                  "nothing paid back, finance_reverse of D<n>, so that its payment counts as "
+                  "spending again",
+                  "part paid back, finance_debt_entry CORRECTION 0, and the gift is in no summary",
+                  "One the owner owes: CORRECTION 0."):
+        assert words in doc["finance_forgive"], words
+    for name in ("finance_record_debt", "finance_debt_entry"):
+        assert "money that came in, only once posted" in doc[name], name
+    assert all(len(text) < 600 for text in doc.values()), {n: len(t) for n, t in doc.items()}
+    # the comments of Payment do not reach the schema: the text says what it takes
+    for name in ("finance_pay_from_pot", "finance_record_debt", "finance_debt_entry"):
+        assert "date and amount (required, no sign)" in doc[name], name
+        assert "account and text only narrow the search" in doc[name], name
+    assert "lines[].payer in finance_record_exchange" in doc["finance_pay_from_pot"]

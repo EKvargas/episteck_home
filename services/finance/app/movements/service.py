@@ -7,6 +7,7 @@ the receivables layer; nothing is ever written.
 """
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
@@ -19,7 +20,7 @@ from ..service import AccessDenied, ViewGrant, authorize_view
 from ..store.receivables_repo import ReceivablesRepository
 from ..store.repo import FinanceRepository
 from .accounts import account_rows
-from .help import help_items
+from .help import help_items, person_named
 from .interpret import family_senders, interpret
 from .model import (
     DEFAULT_LIMIT, DEFAULT_LOOKBACK_DAYS, MAX_LIMIT, MAX_MONTHS_BACK, MAX_RANGE_DAYS,
@@ -28,6 +29,8 @@ from .model import (
 from .summary import summarize
 from .text import matches
 from .views import movement_line
+
+logger = logging.getLogger("finance.movements")
 
 OWNER_ROLE = "OWNER"
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -94,12 +97,14 @@ def _utc_now() -> datetime:
 
 class MovementsService:
     def __init__(self, repo: FinanceRepository, authorizer: Authorizer, workspace_id: str, *,
-                 description_rules: bool = False,
+                 description_rules: bool = False, default_help: str | None = None,
                  clock: Callable[[], datetime] = _utc_now) -> None:
         self._repo = repo
         self._authorizer = authorizer
         self._ws = workspace_id
         self._rules = description_rules
+        self._default_help = default_help
+        self._default_help_warned = False
         self._clock = clock
         self._rx = ReceivablesRepository(repo)
 
@@ -233,4 +238,13 @@ class MovementsService:
         senders = family_senders(rx.current_incoming(conn, ws, usd), facts, key_of)
         interp = interpret(rows, {a.id: a for a in visible}, facts, key_of, senders,
                            today)
-        return (interp, rows, help_items(rx, conn, ws, facts), rx.history_from(conn, ws))
+        self._warn_unknown_default(facts)
+        helps = help_items(rx, conn, ws, facts, self._default_help)
+        return (interp, rows, helps, rx.history_from(conn, ws))
+
+    def _warn_unknown_default(self, facts) -> None:
+        """Once per service, and without the configured name: it is private."""
+        if (self._default_help and not self._default_help_warned
+                and person_named(facts, self._default_help) is None):
+            self._default_help_warned = True
+            logger.warning("default help person matches no person; nameless lines stay own")

@@ -68,7 +68,8 @@ def build_movements_service(settings: Settings | None = None) -> MovementsServic
     settings = settings or Settings.from_env()
     repo = FinanceRepository(settings.db_path, pepper=settings.pepper)
     return MovementsService(repo, _build_authorizer(), settings.workspace_id,
-                            description_rules=settings.description_rules)
+                            description_rules=settings.description_rules,
+                            default_help=settings.default_help_person)
 
 
 def build_callback(settings: Settings | None = None) -> Callable[..., bool]:

@@ -21,13 +21,17 @@ DOCS = {
     "finance_movements": (
         "Search bank movements of the visible accounts by text, amount, account, direction "
         "(in or out) and dates (YYYY-MM-DD, default the last 90 days). Each line says what it "
-        "is for Finance. Accounts without descriptions are found by amount and date only. "
+        "is for Finance: ref W<n> is a payment from a pot, not the owner's spending; "
+        "OTHER_DEBT (ref D<n> or D<n>-<k>) belongs to a debt outside the exchanges. Accounts "
+        "without descriptions are found by amount and date only. "
         "Every figure you state must come from this tool's result."),
     "finance_summary": (
         "Own income, own spending (family help included and broken down by person) and net "
         "per currency for a month (YYYY-MM, default this month) or a year (YYYY), with what "
-        "was set aside and whether the data is complete. Every figure you state must come "
-        "from this tool's result."),
+        "was set aside and whether the data is complete. The owner's part of exchanges kept "
+        "in a pot counts in spending, in USD. Bank payments tied to a pot or to a debt "
+        "outside the exchanges (D<n>, D<n>-<k>) are set aside (fund, other_debt), not own "
+        "income or spending. Every figure you state must come from this tool's result."),
 }
 
 
@@ -45,6 +49,7 @@ def test_mcp_tools_have_exactly_these_parameters(tmp_path):
         tool = asyncio.run(mcp.get_tool(name))
         assert set(tool.parameters.get("properties", {})) == params
         assert " ".join(tool.description.split()) == DOCS[name]
+        assert len(tool.description) < 600
 
 
 def test_mcp_refusal_is_typed(tmp_path):

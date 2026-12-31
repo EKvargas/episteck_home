@@ -1,7 +1,7 @@
 """Read views: exchanges, a receivables view for one counterparty, pending items, history.
 
-Rows name facts by ref (``C<n>``, ``F<n>``, ``R<n>``, ``E<n>``, ``P<n>``) with dates and
-current-line totals, never by id, IBAN or hash. Option values that hold an id (``CP:``,
+Rows name facts by ref (``C<n>``, ``F<n>``, ``R<n>``, ``E<n>``, ``W<n>``, ``D<n>``, ``P<n>``) with
+dates and current-line totals, never by id, IBAN or hash. Option values that hold an id (``CP:``,
 ``M:``) are shown as a stable opaque token derived from the value (``choice_token``), never
 by position, so a refreshed question cannot turn a tap into another option (R44).
 """
@@ -11,6 +11,7 @@ import re
 from collections.abc import Callable
 
 from ..money import format_minor, parse_amount
+from ..store.household_repo import HouseholdRepository
 from ..store.receivables_repo import ReceivablesRepository
 from .commands import Ctx, allocation_rows, ignored_movements, item_ref
 from .fx import implied_rate, rate_text
@@ -19,13 +20,15 @@ from .model import (
     OWNER, Counterparty, CounterpartyKind, EntryKind, Exchange, LedgerEntry, PendingItem,
     PendingKind,
 )
+from .other_debts import debt_row, entry_rows
 from .proposals import ANY_KIND, counterparty, day, movement_echo, text
 from .text import normalize_alias
 
 PRIVATE_OPTIONS = ("CP:", "M:")
 # text_key is a dedupe key ("fund_low:<counterparty id>:E<n>"): shown as its first part only
 HIDDEN_PAYLOAD = frozenset({"movement_id", "labels", "exact", "text_key"})
-_REF = re.compile(r"([CFREP])(\d{1,9})", re.IGNORECASE | re.ASCII)
+_REF = re.compile(r"([CDFREWP])(\d{1,9})", re.IGNORECASE | re.ASCII)
+_ENTRY_REF = re.compile(r"(D\d{1,9})-(\d{1,9})", re.IGNORECASE | re.ASCII)  # of a debt
 
 
 def names(ctx: Ctx, conn) -> dict[str, str]:
@@ -52,15 +55,23 @@ def for_counterparty(view: dict, cp: Counterparty) -> dict:
     owed, held = mine(view["owed_to_you"]), mine(view["held_for_others"])
     partner = cp.kind is CounterpartyKind.EXCHANGE_PARTNER
     return {**view, "counterparty": cp.label, "owed_to_you": owed, "held_for_others": held,
-            "to_fix": mine(view["to_fix"]),
+            "to_fix": mine(view["to_fix"]), "other_debts": mine(view["other_debts"]),
             "owed_to_partner": view["owed_to_partner"] if partner else None,
             "subtotals": {"owed_to_you": _subtotals(owed), "held_for_others": _subtotals(held)}}
+
+
+def _pot(ctx: Ctx, conn, ex: Exchange, labels: dict[str, str]) -> tuple[str | None, str | None]:
+    """(``W<n>``, pot label) of an exchange kept in a pot, else ``(None, None)``."""
+    ref = ctx.repo.exchange_pot_ref(conn, ex.id)
+    move = HouseholdRepository(ctx.repo).pot_move_by_ref(conn, ctx.ws, ref) if ref else None
+    return (ref, labels.get(move.pot_id, "?")) if move else (None, None)
 
 
 def exchange_row(ctx: Ctx, conn, ex: Exchange, labels: dict[str, str]) -> dict:
     repo = ctx.repo
     current = repo.current_lines(conn, ex.id)
     funding = repo.live_funding_for_exchange(conn, ex.id)
+    pot_ref, pot = _pot(ctx, conn, ex, labels)
     eur: dict[str, int] = {}
     rate = None
     if funding is not None:
@@ -71,10 +82,11 @@ def exchange_row(ctx: Ctx, conn, ex: Exchange, labels: dict[str, str]) -> dict:
         rate = rate_text(implied_rate(funding.eur_minor, usd))
     return {
         "exchange_ref": f"C{ex.number}", "delivered_on": ex.delivered_on.isoformat(),
-        "status": "PAID" if funding else "OPEN",
+        "status": "PAID" if funding else "POT" if pot_ref else "OPEN",
         "usd": format_minor(sum(ln.usd_minor for ln in current), "USD"),
         "ves": None if ex.ves_amount_minor is None else format_minor(ex.ves_amount_minor, "VES"),
         "funding_ref": f"F{funding.number}" if funding else None, "rate": rate,
+        "pot_ref": pot_ref, "pot": pot,
         "lines": [{"payer": labels.get(ln.payer_id, "?"), "usd": format_minor(ln.usd_minor, "USD"),
                    "debt_currency": None if ln.payer_id == OWNER else ln.debt_currency,
                    "eur": format_minor(eur[ln.id], "EUR") if ln.id in eur else None,
@@ -83,8 +95,8 @@ def exchange_row(ctx: Ctx, conn, ex: Exchange, labels: dict[str, str]) -> dict:
 
 def exchanges(ctx: Ctx, conn, status, since) -> dict:
     want = status.strip().upper() if isinstance(status, str) else status
-    if want not in (None, "OPEN", "PAID"):
-        raise ValidationError("status", {"allowed": "OPEN, PAID"})
+    if want not in (None, "OPEN", "PAID", "POT"):
+        raise ValidationError("status", {"allowed": "OPEN, PAID, POT"})
     start = day(since, "since")
     labels = names(ctx, conn)
     rows = [exchange_row(ctx, conn, ex, labels) for ex in ctx.repo.live_exchanges(conn, ctx.ws)
@@ -164,11 +176,14 @@ def explain(ctx: Ctx, conn, ref) -> dict:
         return {"ok": True, "ref": "ignored", "movements": [
             {"undo_ref": token, **movement_echo(mv)}
             for token, _, mv in ignored_movements(ctx.repo, conn, ctx.ws, ctx.now)]}
+    m = _ENTRY_REF.fullmatch(raw)
+    if m is not None:
+        return _other_debt(ctx, conn, m[1].upper(), int(m[2]))
     m = _REF.fullmatch(raw)
     if m is None:
         return _counterparty(ctx, conn, raw)
     handler = {"C": _exchange, "F": _funding, "R": _receipt, "E": _entry,
-               "P": _pending}[m[1].upper()]
+               "W": _pot_move, "D": _other_debt, "P": _pending}[m[1].upper()]
     return handler(ctx, conn, raw.upper())
 
 
@@ -189,16 +204,17 @@ def _exchange(ctx: Ctx, conn, ref: str) -> dict:
             "note": ln.beneficiary_note})
     live = repo.is_live(conn, "exchange", ex.id)
     current = repo.current_lines(conn, ex.id)
+    pot_ref, pot = _pot(ctx, conn, ex, labels)
     return {
         "ok": True, "ref": f"C{ex.number}", "kind": "exchange",
         "status": "REVERSED" if not live else "PAID" if any(f["live"] for f in fundings)
-        else "OPEN",
+        else "POT" if pot_ref else "OPEN",
         "delivered_on": ex.delivered_on.isoformat(),
         "registered_usd": format_minor(ex.total_usd_minor, "USD"),
         "usd": format_minor(sum(ln.usd_minor for ln in current), "USD"),
         "ves": None if ex.ves_amount_minor is None else format_minor(ex.ves_amount_minor, "VES"),
         "versions": [{"version": v, "lines": rows} for v, rows in sorted(versions.items())],
-        "fundings": fundings,
+        "fundings": fundings, "pot_ref": pot_ref, "pot": pot,
         "entries": _entry_rows(ctx, conn, repo.entries_by_sources(
             conn, ctx.ws, [ln.id for ln in every]), labels)}
 
@@ -224,6 +240,35 @@ def _funding(ctx: Ctx, conn, ref: str) -> dict:
             "exchanges": [f"C{ex.number}" for ex in exchanges_ if ex], "payments": payments,
             "shares": [{"payer": labels.get(payer, "?"), "eur": format_minor(eur, "EUR")}
                        for payer, eur in repo.funding_shares(conn, f.id).items()]}
+
+
+def _pot_move(ctx: Ctx, conn, ref: str) -> dict:
+    repo = ctx.repo
+    move = HouseholdRepository(repo).pot_move_by_ref(conn, ctx.ws, ref, include_revoked=True)
+    if move is None:
+        raise ValidationError("ref")
+    ex = repo.exchange_by_id(conn, ctx.ws, move.exchange_id, include_revoked=True) \
+        if move.exchange_id else None
+    return {"ok": True, "ref": f"W{move.number}", "kind": "pot_move",
+            "move_kind": move.kind.value, "pot": names(ctx, conn).get(move.pot_id, "?"),
+            "currency": move.currency, "amount": format_minor(move.amount_minor, move.currency),
+            "moved_on": move.moved_on.isoformat(),
+            "exchange_ref": f"C{ex.number}" if ex else None,
+            "description": move.description or None,
+            "live": repo.is_live(conn, "pot_move", move.id)}
+
+
+def _other_debt(ctx: Ctx, conn, ref: str, entry: int | None = None) -> dict:
+    """The debt ``D<n>``; also the answer for its entry ``D<n>-<entry>``, undone or not."""
+    household = HouseholdRepository(ctx.repo)
+    debt = household.debt_by_ref(conn, ctx.ws, ref, include_revoked=True)
+    # entry numbers run from 1 and are never reused
+    if debt is None or (entry is not None
+                        and not 0 < entry < household.next_entry_number(conn, debt.id)):
+        raise ValidationError("ref")
+    return {"ok": True, "kind": "other_debt", **debt_row(ctx.repo, conn, debt),
+            "live": ctx.repo.is_live(conn, "other_debt", debt.id),
+            "entries": entry_rows(ctx.repo, conn, debt)}
 
 
 def _receipt(ctx: Ctx, conn, ref: str) -> dict:

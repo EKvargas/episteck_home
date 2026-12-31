@@ -50,7 +50,7 @@ def display_who(name: str, remittance: str) -> str:
     return sender_key(name, remittance)[:WHO_CHARS].rstrip()
 
 
-def display_text(remittance: str) -> str:
+def display_text(remittance: str, chars: int | None = TEXT_CHARS) -> str:
     kept: list[str] = []
     skip_next = False
     for token in remittance.split():
@@ -63,7 +63,7 @@ def display_text(remittance: str) -> str:
         if any(c.isdigit() for c in token):
             continue
         kept.append(token)
-    return " ".join(kept)[:TEXT_CHARS].rstrip()
+    return " ".join(kept)[:chars].rstrip()
 
 
 def zelle_recipient(name: str, remittance: str) -> str | None:

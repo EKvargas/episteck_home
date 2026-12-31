@@ -11,23 +11,30 @@ in the future are refused.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
+from ..domain import Account
 from ..money import format_minor, parse_amount
+from ..store.household_repo import HouseholdRepository
 from ..store.receivables_repo import MAX_LINE_POSITION
 from .commands import (
     CommandRefused, Ctx, answer_state, ignored_movements, item_ref, receipt_rule,
 )
 from .corrections import forgive_parts, forgive_preview
 from .explain import answer_rule_target, incoming_key, sender_text
+from .funding import refuse_kept
 from .fx import implied_rate, rate_text
 from .ledger import DEBT_CURRENCIES, LineInput, ValidationError, validate_lines
+from .household_model import PotMoveKind
 from .model import (
     CASH_ABROAD, HIGH_VALUE_USD_MINOR, OWNER, Counterparty, CounterpartyKind, EntryKind,
     MovementRoleKind, Opening, PendingKind, ReceiptKind,
 )
+from .other_debts import undo_preview
+from .pots import pot_after, pot_holds
 from .text import normalize_alias
 
 PAYERS = (CounterpartyKind.PERSON, CounterpartyKind.FUND)
@@ -36,8 +43,9 @@ OWNER_WORDS = frozenset({"owner", "mio", "mia", "yo", "tuyo", "dueno"})
 PLAIN = {"expected": "a plain decimal such as 1250.50"}
 MAX_MINOR = 10 ** 12  # minor units; anything larger is a typo, and SQLite holds 64 bits
 LOCAL_TODAY_SLACK = timedelta(days=1)
+EARLIEST_DAY = date(2000, 1, 1)  # an older day is a typo
 _EXCHANGE_TARGET = re.compile(r"\s*(C\d{1,9})\s*:\s*(.+?)\s*", re.IGNORECASE | re.ASCII)
-_FACT = re.compile(r"[CFRE]\d{1,9}", re.IGNORECASE | re.ASCII)
+_FACT = re.compile(r"[CFREW]\d{1,9}|D\d{1,9}(-\d{1,9})?", re.IGNORECASE | re.ASCII)
 _PENDING = re.compile(r"P\d{1,9}", re.IGNORECASE | re.ASCII)
 _UNDO = re.compile(r"U[0-9a-f]{10}", re.IGNORECASE | re.ASCII)
 
@@ -57,7 +65,7 @@ class Proposal:
     payload: dict
     echo: dict
     high_value: bool = False
-    duplicate_of: str | None = None  # a natural duplicate (the same VES reference)
+    duplicate_of: str | None = None  # a natural duplicate (same VES reference, payout or debt)
     defaults: tuple[str, ...] = ()  # payload keys filled in with today's date (m1)
 
 
@@ -113,6 +121,14 @@ def not_future(ctx: Ctx, value: date | None, field: str) -> date | None:
     if value is not None and value > ctx.now.date() + LOCAL_TODAY_SLACK:
         raise ValidationError(field, {"reason": "future"})
     return value
+
+
+def past_day(ctx: Ctx, value, field: str) -> date | None:
+    """The day the owner states for something that happened; ``None`` when they state none."""
+    stated = not_future(ctx, day(value, field), field)
+    if stated is not None and stated < EARLIEST_DAY:
+        raise ValidationError(field, {"min": EARLIEST_DAY.isoformat()})
+    return stated
 
 
 def counterparty(ctx: Ctx, conn, name, field: str, kinds=PAYERS, *,
@@ -260,6 +276,7 @@ def correction(ctx: Ctx, conn, exchange_ref, lines, total_usd, reason) -> Propos
                                   else "")
     if ex is None:
         raise ValidationError("exchange")
+    refuse_kept(ctx.repo, conn, ex.id)  # undo the pot move first (W<n>)
     why = text(reason, "reason")
     total = None if total_usd is None else positive(total_usd, "USD", "total_usd")
     payload_lines, echo_lines = _resolved_lines(ctx, conn, lines)
@@ -371,6 +388,13 @@ def _fund_flows(ctx: Ctx, conn, cp: Counterparty, cur: str, held: int, old) -> d
 
 
 # --- counterparties ------------------------------------------------------------------
+def taken_names(ctx: Ctx, conn) -> set[str]:
+    """Every alias and label in use, normalised: names are unique in the workspace (R41)."""
+    taken = {a for used in ctx.repo.alias_names(conn, ctx.ws).values() for a in used}
+    return taken | {normalize_alias(cp.label)
+                    for cp in ctx.repo.list_counterparties(conn, ctx.ws)}
+
+
 def new_counterparty(ctx: Ctx, conn, label, kind, aliases, pay_currency, settles_to,
                      alert_below) -> Proposal:
     name = text(label, "label")
@@ -382,8 +406,7 @@ def new_counterparty(ctx: Ctx, conn, label, kind, aliases, pay_currency, settles
                                 or not all(isinstance(a, str) for a in aliases)):
         raise ValidationError("aliases")
     names = list(dict.fromkeys([name, *(a.strip() for a in aliases or [])]))
-    taken = {a for used in ctx.repo.alias_names(conn, ctx.ws).values() for a in used}
-    taken |= {normalize_alias(cp.label) for cp in ctx.repo.list_counterparties(conn, ctx.ws)}
+    taken = taken_names(ctx, conn)
     for alias in names:  # the label is always an alias; aliases and labels are unique (R41)
         key = normalize_alias(alias)
         if not key or key in taken:
@@ -412,20 +435,44 @@ def new_counterparty(ctx: Ctx, conn, label, kind, aliases, pay_currency, settles
         "opening": Opening.UNKNOWN.value if fund else None})
 
 
-def _settles_to(ctx: Ctx, conn, value) -> tuple[str, str]:
-    """(stored value, shown name): ``CASH_ABROAD`` or one workspace account named by its
-    institution, its currency or both ("Banco Uno", "EUR", "Banco Uno EUR")."""
+def account_labels(accounts: Sequence[Account]) -> dict[str, str]:
+    """Account id -> its shown name, "Banco Uno EUR". Accounts that share institution and
+    currency are shown with their type ("Banco Uno USD SAVINGS"), which names one of them."""
+    names = [f"{a.institution} {a.currency}" for a in accounts]
+    keys = [normalize_alias(name) for name in names]
+    return {a.id: f"{name} {a.type.value}" if keys.count(key) > 1 else name
+            for a, name, key in zip(accounts, names, keys)}
+
+
+def place_names(accounts: Sequence[Account]) -> dict[str, str]:
+    """Account id -> its name in the reads: the institution, or the shown name
+    (``account_labels``) when another account has the same institution and currency."""
+    labels = account_labels(accounts)
+    return {a.id: a.institution if labels[a.id] == f"{a.institution} {a.currency}"
+            else labels[a.id] for a in accounts}
+
+
+def accounts_named(accounts: Sequence[Account], labels: dict[str, str], value) -> list[Account]:
+    """The accounts ``value`` names: by institution, currency or both ("Banco Uno", "EUR",
+    "Banco Uno EUR"), by institution and type ("Banco Uno SAVINGS"), or by shown name."""
+    wanted = normalize_alias(value) if isinstance(value, str) else ""
+    return [a for a in accounts if wanted and wanted in map(normalize_alias, (
+        a.institution, a.currency, f"{a.institution} {a.currency}", labels[a.id],
+        f"{a.institution} {a.type.value}"))]
+
+
+def _settles_to(ctx: Ctx, conn, value, field: str = "settles_to") -> tuple[str, str]:
+    """(stored value, shown name): ``CASH_ABROAD`` or the one workspace account that
+    ``value`` names (``accounts_named``)."""
     wanted = normalize_alias(value) if isinstance(value, str) else ""
     if wanted.replace(" ", "_") == CASH_ABROAD.lower():
         return CASH_ABROAD, CASH_ABROAD
-    accounts = [(a.id, f"{a.institution} {a.currency}", a)
-                for a in ctx.repo.base.list_accounts(ctx.ws)]
-    found = [(aid, shown) for aid, shown, a in accounts
-             if wanted and wanted in (normalize_alias(a.institution), a.currency.lower(),
-                                      normalize_alias(shown))]
+    accounts = ctx.repo.base.list_accounts(ctx.ws)
+    labels = account_labels(accounts)
+    found = accounts_named(accounts, labels, value)
     if len(found) == 1:
-        return found[0]
-    raise Clarify("settles_to", [shown for _, shown, _ in accounts] + [CASH_ABROAD])
+        return found[0].id, labels[found[0].id]
+    raise Clarify(field, [*sorted(labels.values()), CASH_ABROAD])  # accounts come in id order
 
 
 # --- reversal and reallocation ---------------------------------------------------------
@@ -468,6 +515,7 @@ def _fact(ctx: Ctx, conn, ref: str, why: str) -> Proposal:
         funding = repo.live_funding_for_exchange(conn, ex.id)
         if funding is not None:  # reverse the funding first
             raise ValidationError("funded", {"funding_ref": f"F{funding.number}"})
+        refuse_kept(repo, conn, ex.id)
         usd = sum(ln.usd_minor for ln in repo.current_lines(conn, ex.id))
         echo.update(what="exchange", delivered_on=ex.delivered_on.isoformat(),
                     usd=format_minor(usd, "USD"))
@@ -493,6 +541,31 @@ def _fact(ctx: Ctx, conn, ref: str, why: str) -> Proposal:
                     amount=format_minor(rec.amount_minor, rec.currency),
                     received_on=rec.received_on.isoformat(), rule=payload["rule"])
         high = rec.kind is ReceiptKind.BANK
+    elif ref[0] == "W":
+        household = HouseholdRepository(repo)
+        move = household.pot_move_by_ref(conn, ctx.ws, ref)
+        if move is None:
+            raise ValidationError("pot_move")
+        ex = repo.exchange_by_id(conn, ctx.ws, move.exchange_id) if move.exchange_id else None
+        echo.update(what="pot_move", move_kind=move.kind.value,
+                    pot=_label(ctx, conn, move.pot_id), currency=move.currency,
+                    amount=format_minor(move.amount_minor, move.currency),
+                    moved_on=move.moved_on.isoformat(),
+                    exchange_ref=f"C{ex.number}" if ex else None)
+        payout = move.kind is PotMoveKind.PAYOUT
+        if payout:
+            echo.update(description=move.description,
+                        frees_payments=len(household.link_ids(conn, ctx.ws, ref)))
+        pot = repo.get_counterparty(conn, ctx.ws, move.pot_id)
+        held = pot_holds(repo, conn, ctx.ws, pot, move.currency) if pot else None
+        if held is not None:  # its opening is known: what it holds once this is undone
+            echo.update(pot_after(held, move.amount_minor if payout else -move.amount_minor,
+                                  move.currency))
+        high = True
+    elif ref[0] == "D":
+        shown, payload["entries"] = undo_preview(repo, conn, ctx.ws, ref)
+        echo.update(shown)
+        high = True
     else:
         entry = repo.entry_by_ref(conn, ctx.ws, ref)
         if entry is None or entry.kind not in (EntryKind.OPENING, EntryKind.ADJUSTMENT,
@@ -525,7 +598,8 @@ def _reopen(ctx: Ctx, conn, code: str, why: str) -> Proposal:
     mv = repo.movement_current(conn, ctx.ws, item.payload.get("movement_id") or "")
     if mv is None or mv.amount_minor <= 0:
         raise CommandRefused({"ok": False, "error": "unknown_movement"})
-    if repo.live_funding_for_movement(conn, mv.id) is not None:
+    if (repo.live_funding_for_movement(conn, mv.id) is not None
+            or repo.movement_link(conn, mv.id) is not None):  # tied to a W<n> or D<n>: undo it
         raise CommandRefused({"ok": False, "error": "already_linked"})
     rec = repo.live_receipt_for_movement(conn, mv.id)
     state = answer_state(repo, conn, ctx.ws, mv)
@@ -546,8 +620,9 @@ def _relink(ctx: Ctx, conn, item, why: str) -> Proposal:
     else:  # PREVIOUS_UNPAID: the payment the owner picked
         mid = answer[2:] if answer.startswith("M:") else ""
     mv = repo.movement_current(conn, ctx.ws, mid) if mid else None
-    if mv is not None and repo.live_funding_for_movement(conn, mv.id) is not None:
-        raise CommandRefused({"ok": False, "error": "already_linked"})  # undo its F<n>
+    if mv is not None and (repo.live_funding_for_movement(conn, mv.id) is not None
+                           or repo.movement_link(conn, mv.id) is not None):
+        raise CommandRefused({"ok": False, "error": "already_linked"})  # undo its F<n>, W<n>, D<n>
     if (answer != "NOT_EXCHANGE" or mv is None
             or repo.movement_role(conn, mv.id) is not MovementRoleKind.NOT_EXCHANGE):
         raise ValidationError("ref", {"reason": "nothing_to_undo"})

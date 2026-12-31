@@ -18,17 +18,21 @@ from datetime import date, datetime, timedelta
 
 from .. import domain
 from ..money import format_minor
-from ..store.receivables_repo import ReceivablesRepository
+from ..store.household_repo import HouseholdRepository
+from ..store.receivables_repo import DuplicateAlias, ReceivablesRepository
 from .corrections import correct_exchange, forgive_all, record_opening, reverse
 from .explain import answer_rule_target, ask_explain_incoming, incoming_key
 from .funding import ask_link_funding, try_link
+from .household_model import DebtDirection, DebtEntryKind, OtherDebt
 from .ledger import Evidence, LineInput, ValidationError, record_exchange
 from .matcher import close_settled_questions, reopen_explain, unhide
 from .model import (
     Counterparty, CounterpartyKind, EntryKind, MovementRoleKind, Opening, Receipt, ReceiptKind,
     Verification,
 )
+from .other_debts import add_entry, live_entries, record_debt
 from .pending import PendingQueue
+from .pots import check_keep, keep_exchange, pay_out, pot_holds
 from .receipts import held_cash_shown, mark_held_cash, reallocate, record_receipt
 
 IGNORED_LOOKBACK = timedelta(days=60)
@@ -82,7 +86,8 @@ def ignored_movements(repo: ReceivablesRepository, conn, ws: str,
     """Movements with a live NOT_EXCHANGE role (incoming ones also PARTNER_SIDE) from the
     last 60 days, newest first, as
     ``(undo token, root id, current movement)``: incoming ones, and outgoing EUR payments to
-    a partner IBAN (a LINK_FUNDING answered "not an exchange", R45)."""
+    a partner IBAN (a LINK_FUNDING answered "not an exchange", R45). One tied to a pot payout
+    or another debt since is no longer ignored."""
     since, partners = now.date() - IGNORED_LOOKBACK, repo.partner_hashes(conn, ws)
     found = []
     roots = [*repo.roots_with_role(conn, ws, MovementRoleKind.NOT_EXCHANGE),
@@ -90,7 +95,8 @@ def ignored_movements(repo: ReceivablesRepository, conn, ws: str,
     for root in roots:
         mv = repo.movement_current(conn, ws, root)
         day = (mv.booking_date or mv.value_date) if mv else None
-        if mv is None or day is None or day < since:
+        if (mv is None or day is None or day < since
+                or repo.movement_link(conn, root) is not None):
             continue
         if mv.amount_minor > 0 or (mv.currency == "EUR" and mv.amount_minor < 0
                                    and mv.counterparty_iban_hash in partners):
@@ -165,6 +171,8 @@ def _correction(ctx: Ctx, conn, p: dict) -> dict:
     if (max((ln.version for ln in lines), default=0), funding.id if funding else None) != (
             p["version"], p["funding_id"]):  # corrected or paid since the echo
         raise changed()
+    if ctx.repo.exchange_pot_ref(conn, p["exchange_id"]) is not None:  # or kept in a pot
+        raise changed()
     ex = correct_exchange(ctx.repo, conn, ctx.ws, p["exchange_id"], _lines(p["lines"]),
                           p["total_usd_minor"], p["reason"], ctx.now, queue=ctx.queue)
     usd = sum(ln.usd_minor for ln in ctx.repo.current_lines(conn, ex.id))
@@ -219,6 +227,8 @@ def _reverse(ctx: Ctx, conn, p: dict) -> dict:
         return _unignore(ctx, conn, p, reason)
     if target == "rules":
         return _reverse_rules(ctx, conn, p["counterparty_id"], p["rule_ids"], reason)
+    if "entries" in p and live_entries(repo, conn, ctx.ws, p["ref"]) != p["entries"]:
+        raise changed()  # the echo showed what is left of that debt and what goes with it
     key = receipt_rule(repo, conn, ctx.ws, p["ref"])
     if "rule" in p and bool(key) != p["rule"]:  # the echo said whether a rule goes too
         raise changed()
@@ -243,7 +253,8 @@ def _relink(ctx: Ctx, conn, root: str, role_ids: list[str], reason: str) -> dict
     shown and links the payment again (``try_link``); when it fits several exchanges or none,
     LINK_FUNDING asks again."""
     repo = ctx.repo
-    if not role_ids or repo.live_role_ids_for_movement(conn, root) != role_ids:
+    if (not role_ids or repo.live_role_ids_for_movement(conn, root) != role_ids
+            or repo.movement_link(conn, root) is not None):  # tied to a payout or debt since
         raise changed()
     for role_id in role_ids:
         repo.revoke(conn, ctx.ws, "movement_role", role_id, reason, ctx.now)
@@ -314,10 +325,99 @@ def _held_cash(ctx: Ctx, conn, p: dict) -> dict:
             "shown": None if shown is None else format_minor(shown, cur)}
 
 
+def _keep_in_pot(ctx: Ctx, conn, p: dict) -> dict:
+    repo = ctx.repo
+    ex = repo.exchange_by_id(conn, ctx.ws, p["exchange_id"])
+    if ex is None or check_keep(repo, conn, ctx.ws, ex) != p["usd_minor"]:
+        raise changed()  # reversed or corrected since the echo
+    pot_id = p["pot_id"] or _new_pot(ctx, conn, p["new_label"], p["settles_to"])
+    move = keep_exchange(repo, conn, ctx.ws, ex.id, pot_id, date.fromisoformat(p["moved_on"]),
+                         ctx.queue, ctx.now)
+    pot = repo.get_counterparty(conn, ctx.ws, pot_id)
+    held = pot_holds(repo, conn, ctx.ws, pot, move.currency)
+    return {"ok": True, "ref": f"W{move.number}", "exchange_ref": f"C{ex.number}",
+            "pot": pot.label, "amount": format_minor(move.amount_minor, move.currency),
+            "currency": move.currency,
+            "pot_balance": None if held is None else format_minor(held, move.currency)}
+
+
+def _as_shown(ctx: Ctx, conn, root: str | None, minor: int | None) -> None:
+    """Refuses a bank payment that posted with another amount since the echo."""
+    if root is not None:
+        mv = ctx.repo.movement_current(conn, ctx.ws, root)
+        if mv is None or mv.amount_minor != minor:
+            raise changed()
+
+
+def _pay_from_pot(ctx: Ctx, conn, p: dict) -> dict:
+    repo, root, cur = ctx.repo, p["movement_id"], p["currency"]
+    _as_shown(ctx, conn, root, p["movement_minor"])
+    move = pay_out(repo, conn, ctx.ws, p["pot_id"], cur, p["amount_minor"],
+                   date.fromisoformat(p["moved_on"]), p["description"], root, ctx.queue, ctx.now)
+    pot = repo.get_counterparty(conn, ctx.ws, move.pot_id)
+    held = pot_holds(repo, conn, ctx.ws, pot, cur)
+    return {"ok": True, "ref": f"W{move.number}", "pot": pot.label,
+            "amount": format_minor(move.amount_minor, cur), "currency": cur,
+            "paid_on": move.moved_on.isoformat(),
+            "pot_balance": None if held is None else format_minor(held, cur)}
+
+
+def _other_debt(ctx: Ctx, conn, p: dict) -> dict:
+    for root, minor in p["payments"]:
+        _as_shown(ctx, conn, root, minor)
+    debt = record_debt(ctx.repo, conn, ctx.ws, OtherDebt(
+        uuid.uuid4().hex, ctx.ws, 0, DebtDirection(p["direction"]), p["label"],
+        p["counterparty_id"], p["currency"], p["amount_minor"],
+        date.fromisoformat(p["started_on"]), p["monthly_minor"],
+        date.fromisoformat(p["ends_on"]) if p["ends_on"] else None, p["note"], ctx.now),
+        [root for root, _ in p["payments"]], ctx.queue)
+    return {"ok": True, "status": "recorded", "ref": f"D{debt.number}",
+            "counterparty": debt.label, "direction": debt.direction.value,
+            "amount": format_minor(debt.amount_minor, debt.currency), "currency": debt.currency}
+
+
+def _other_debt_entry(ctx: Ctx, conn, p: dict) -> dict:
+    household = HouseholdRepository(ctx.repo)
+    debt = household.debt_by_id(conn, ctx.ws, p["debt_id"])
+    if debt is None:  # undone since the echo
+        raise changed()
+    if p["left_minor"] is not None and household.debt_left(conn, debt) != p["left_minor"]:
+        raise changed()  # a correction is a difference with what was left then
+    _as_shown(ctx, conn, p["movement_id"], p["movement_minor"])
+    entry = add_entry(ctx.repo, conn, ctx.ws, debt.id, DebtEntryKind(p["kind"]),
+                      p["change_minor"], date.fromisoformat(p["on"]), p["note"],
+                      p["movement_id"], ctx.queue, ctx.now)
+    return {"ok": True, "status": "recorded", "ref": f"D{debt.number}-{entry.number}",
+            "debt_ref": f"D{debt.number}", "counterparty": debt.label,
+            "currency": debt.currency,
+            "left": format_minor(household.debt_left(conn, debt), debt.currency)}
+
+
+def _pot_place(ctx: Ctx, conn, p: dict) -> dict:
+    pot = ctx.repo.get_counterparty(conn, ctx.ws, p["pot_id"])
+    if pot is None or pot.settles_to != p["replaces"]:  # the echo said where it was
+        raise changed()
+    ctx.repo.set_settles_to(conn, ctx.ws, pot.id, p["settles_to"])
+    return {"ok": True, "status": "updated", "pot": pot.label, "place": p["place"]}
+
+
+def _new_pot(ctx: Ctx, conn, label: str, settles_to: str | None) -> str:
+    """A fund that starts empty and known: no OPENING entry, its balance is its moves."""
+    pot = Counterparty(uuid.uuid4().hex, ctx.ws, CounterpartyKind.FUND, label, "ACTIVE",
+                       settles_to=settles_to, opening=Opening.CONFIRMED)
+    try:
+        ctx.repo.insert_counterparty(conn, pot, [label])
+    except DuplicateAlias:  # the name was taken since the echo
+        raise ValidationError("pot", {"reason": "exists"}) from None
+    return pot.id
+
+
 EFFECTS: dict[str, Callable[[Ctx, object, dict], dict]] = {
     "exchange": _exchange, "receipt": _receipt, "correction": _correction,
     "forgive": _forgive, "opening": _opening, "counterparty": _counterparty,
     "reverse": _reverse, "reallocate": _reallocate, "held_cash": _held_cash,
+    "keep_in_pot": _keep_in_pot, "pay_from_pot": _pay_from_pot, "pot_place": _pot_place,
+    "other_debt": _other_debt, "other_debt_entry": _other_debt_entry,
 }
 
 

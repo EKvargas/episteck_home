@@ -39,7 +39,8 @@ POSTING_WINDOW = timedelta(days=7)
 
 
 class AlreadyLinked(Exception):
-    """A movement or an exchange already belongs to a live funding."""
+    """A movement or an exchange already belongs to a live funding, or the movement is tied to
+    a pot payout or another debt (``links``)."""
 
 
 def _id() -> str:
@@ -187,6 +188,14 @@ def funding_day(repo: ReceivablesRepository, conn, ws: str, funding: Funding) ->
     return max(days)
 
 
+def refuse_kept(repo: ReceivablesRepository, conn, exchange_id: str) -> None:
+    """An exchange kept in a pot cannot be paid, corrected, reversed or kept again: the refusal
+    names the ``W<n>`` to undo first."""
+    ref = repo.exchange_pot_ref(conn, exchange_id)
+    if ref is not None:
+        raise ValidationError("exchange_ref", {"reason": "kept", "ref": ref})
+
+
 def create_funding(repo: ReceivablesRepository, conn, ws: str, movement_ids: Sequence[str],
                    exchange_ids: Sequence[str], queue: PendingQueue, now: datetime) -> Funding:
     payments: dict[str, domain.Movement] = {}
@@ -194,7 +203,8 @@ def create_funding(repo: ReceivablesRepository, conn, ws: str, movement_ids: Seq
         mv = _payment(repo, conn, ws, mid)
         if mv is None:
             raise ValidationError("movement")
-        if repo.live_funding_for_movement(conn, mv.id) is not None:
+        if (repo.live_funding_for_movement(conn, mv.id) is not None
+                or repo.movement_link(conn, mv.id) is not None):  # one movement, one use
             raise AlreadyLinked()
         payments.setdefault(repo.movement_root(conn, mv.id), mv)
     open_by_id = {ex.id: ex for ex in repo.open_exchanges(conn, ws)}
@@ -203,6 +213,7 @@ def create_funding(repo: ReceivablesRepository, conn, ws: str, movement_ids: Seq
         if eid not in open_by_id:
             if repo.live_funding_for_exchange(conn, eid) is not None:
                 raise AlreadyLinked()
+            refuse_kept(repo, conn, eid)
             raise ValidationError("exchange")
         exchanges.append(open_by_id[eid])
     if not payments or not exchanges:
@@ -248,7 +259,8 @@ def try_link(repo: ReceivablesRepository, conn, ws: str, movement: domain.Moveme
              queue: PendingQueue, now: datetime, *, ask: bool = True) -> LinkResult:
     """Spec §6.2 rules 1-5 for an outgoing EUR payment to a known partner IBAN.
 
-    ``ALREADY_LINKED`` also covers a payment the owner already classified (any live role).
+    ``ALREADY_LINKED`` also covers a payment the owner already classified (any live role) or
+    tied to a pot payout or another debt.
     A pool of unlinked partner payments that fits more than one exchange keeps waiting.
     ``ask=False`` only links: AMBIGUOUS asks nothing (a payment whose question was answered).
     A payment whose funding the owner undid stays ``WAITING`` and asks nothing here: its
@@ -259,7 +271,8 @@ def try_link(repo: ReceivablesRepository, conn, ws: str, movement: domain.Moveme
     if mv is None:
         raise ValidationError("movement")
     if (repo.live_funding_for_movement(conn, mv.id) is not None
-            or repo.movement_role(conn, mv.id) is not None):
+            or repo.movement_role(conn, mv.id) is not None
+            or repo.movement_link(conn, mv.id) is not None):
         return "ALREADY_LINKED"
     if held_by_owner(repo, conn, mv.id):
         return "WAITING"
@@ -336,7 +349,8 @@ def link_choice(repo: ReceivablesRepository, conn, ws: str, movement_id: str | N
     mv = _payment(repo, conn, ws, choice[2:] if picked else movement_id)
     if mv is None:
         return _error("unknown_movement")
-    if repo.live_funding_for_movement(conn, mv.id) is not None:
+    if (repo.live_funding_for_movement(conn, mv.id) is not None
+            or repo.movement_link(conn, mv.id) is not None):
         return _error("already_linked")
     if repo.movement_role(conn, mv.id) is not None:
         return _error("already_classified")
@@ -366,7 +380,8 @@ def link_choice(repo: ReceivablesRepository, conn, ws: str, movement_id: str | N
         if ex is None:
             return _error("unknown_exchange" if picked or ref[:1] in ("C", "c")
                           else "unknown_choice")
-        if repo.live_funding_for_exchange(conn, ex.id) is not None:
+        if (repo.live_funding_for_exchange(conn, ex.id) is not None
+                or repo.exchange_pot_ref(conn, ex.id) is not None):  # kept: nothing left to pay
             return _error("exchange_already_paid")
         exchange_ids, partner_id = [ex.id], ex.partner_id
     funding = create_funding(repo, conn, ws, movements, exchange_ids, queue, now)
