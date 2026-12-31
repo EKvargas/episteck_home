@@ -70,7 +70,14 @@ test('production LIVE requires a valid local BFF origin and public origin', () =
 test('development MOCK remains available without production-only config', () => {
   assert.deepEqual(
     getHomeHubServerConfiguration({ NODE_ENV: 'development', HOME_HUB_DATA_MODE: 'MOCK' }),
-    { mode: 'MOCK', bffBaseUrl: undefined, nutritionBaseUrl: undefined, publicOrigin: 'http://127.0.0.1:3000' },
+    {
+      mode: 'MOCK',
+      bffBaseUrl: undefined,
+      nutritionBaseUrl: undefined,
+      financeBaseUrl: undefined,
+      financePersonIds: [],
+      publicOrigin: 'http://127.0.0.1:3000',
+    },
   );
 });
 
@@ -111,4 +118,38 @@ test('production Nutrition origin must be loopback', () => {
 test('MOCK configuration has no Nutrition origin', () => {
   const config = getHomeHubServerConfiguration({ NODE_ENV: 'development', HOME_HUB_DATA_MODE: 'MOCK' } as NodeJS.ProcessEnv);
   assert.equal(config.nutritionBaseUrl, undefined);
+});
+
+const liveFinance = { ...liveDev, HOME_HUB_NUTRITION_BASE_URL: 'http://127.0.0.1:9930' } as NodeJS.ProcessEnv;
+
+test('the Finance origin is optional', () => {
+  for (const value of [undefined, '']) {
+    assert.equal(getHomeHubServerConfiguration({ ...liveFinance, HOME_HUB_FINANCE_BASE_URL: value }).financeBaseUrl, undefined);
+  }
+  assert.equal(
+    getHomeHubServerConfiguration({ ...liveFinance, HOME_HUB_FINANCE_BASE_URL: 'http://127.0.0.1:9941' }).financeBaseUrl,
+    'http://127.0.0.1:9941',
+  );
+});
+
+test('a Finance origin that is present but wrong is fatal', () => {
+  for (const [value, nodeEnv] of [['not a URL', 'development'], ['http://127.0.0.1:9941/x', 'development'], ['https://finance.example.test', 'production']] as const) {
+    assert.throws(
+      () => getHomeHubServerConfiguration({
+        ...liveFinance, NODE_ENV: nodeEnv, HOME_HUB_PUBLIC_ORIGIN: 'https://home.example.test', HOME_HUB_FINANCE_BASE_URL: value,
+      }),
+      /HOME_HUB_FINANCE_BASE_URL must be a trusted HTTP origin/,
+    );
+  }
+});
+
+test('person ids are split, trimmed and validated', () => {
+  const ids = (value: string | undefined) =>
+    getHomeHubServerConfiguration({ ...liveFinance, HOME_HUB_FINANCE_PERSON_IDS: value }).financePersonIds;
+  assert.deepEqual(ids(' PSN-1 ,PSN-2'), ['PSN-1', 'PSN-2']);
+  assert.deepEqual(ids(undefined), []);
+  assert.deepEqual(ids('  '), []);
+  for (const bad of ['PSN 1', 'PSN-1,,PSN-2', 'PSN-1,', 'PSN/1']) {
+    assert.throws(() => ids(bad), /HOME_HUB_FINANCE_PERSON_IDS/, bad);
+  }
 });

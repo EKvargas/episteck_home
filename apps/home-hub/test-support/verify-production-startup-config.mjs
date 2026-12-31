@@ -112,6 +112,8 @@ try {
     ['missing public origin', { HOME_HUB_PUBLIC_ORIGIN: undefined }],
     ['untrusted public origin', { HOME_HUB_PUBLIC_ORIGIN: 'http://remote.example.test' }],
     ['malformed public origin', { HOME_HUB_PUBLIC_ORIGIN: 'not a URL' }],
+    ['untrusted Finance URL', { HOME_HUB_FINANCE_BASE_URL: 'https://remote.example.test' }],
+    ['malformed Finance person ids', { HOME_HUB_FINANCE_PERSON_IDS: 'PSN 00001' }],
   ]) {
     await rejectsBeforeListen(label, bffPort, overrides);
   }
