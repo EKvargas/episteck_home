@@ -237,3 +237,12 @@ def test_the_run_stores_the_parallel_rate(repo):
     SyncEngine(repo, {}, market=DolarApiRates(transport=_feed(200, body)),
                clock=lambda: NOW).run("ws-1")
     assert repo.market_rates("VES", SOURCE) == [(date(2026, 10, 9), Decimal("100.25"))]
+
+
+def test_the_engine_clock_decides_which_parallel_day_is_over(repo):
+    body = b'[{"fuente":"paralelo","promedio":100,"fecha":"2026-10-10"}]'
+    market = DolarApiRates(transport=_feed(200, body))
+    SyncEngine(repo, {}, market=market, clock=lambda: NOW).run("ws-1")
+    assert repo.market_rates("VES", SOURCE) == []                  # NOW is that very day
+    SyncEngine(repo, {}, market=market, clock=lambda: NOW + timedelta(days=1)).run("ws-1")
+    assert repo.market_rates("VES", SOURCE) == [(date(2026, 10, 10), Decimal("100"))]

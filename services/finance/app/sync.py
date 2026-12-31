@@ -81,7 +81,7 @@ class SyncEngine:
             refresh_rates(self._repo, self._ecb)  # never raises; old rates simply stay
             backfill_rates(self._repo, self._ecb, self._clock().date())  # never raises
         if self._market is not None:
-            refresh_market_rates(self._repo, self._market)  # never raises
+            refresh_market_rates(self._repo, self._market, self._clock().date())  # never raises
         accounts = self._repo.list_accounts(workspace_id)
         for connection in self._repo.list_connections(workspace_id):
             report.results.append(self._sync_connection(connection, accounts))

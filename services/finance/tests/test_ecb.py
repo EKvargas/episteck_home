@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sqlite3
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -182,3 +183,21 @@ def test_a_failed_backfill_stores_nothing_and_never_raises(tmp_path):
         fetcher = EcbRates(transport=httpx.MockTransport(lambda r, resp=response: resp))
         assert backfill_rates(repo, fetcher, TODAY) == 0
     assert repo.oldest_fx_date() is None
+
+
+def test_a_backfill_that_stops_partway_is_completed_by_the_next_run(tmp_path, monkeypatch):
+    repo = make_repo(tmp_path)
+    original, calls = repo.store_fx_rates, []
+
+    def locked_on_the_second_day(day, rates):
+        calls.append(day)
+        if len(calls) == 2:
+            raise sqlite3.OperationalError("database is locked")
+        original(day, rates)
+
+    monkeypatch.setattr(repo, "store_fx_rates", locked_on_the_second_day)
+    assert backfill_rates(repo, _history_fetcher(), TODAY) == 1
+    monkeypatch.undo()
+    assert backfill_rates(repo, _history_fetcher(), TODAY) == 2
+    assert [day for day, _ in repo.fx_rates("USD")] == [
+        date.fromisoformat(OLD), date(2026, 10, 8), date(2026, 10, 9)]

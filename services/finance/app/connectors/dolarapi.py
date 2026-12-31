@@ -70,7 +70,8 @@ def _row(item: object) -> tuple[date, Decimal] | None:
 
 def _accepted(rows: Iterable[tuple[date, Decimal]], stored: dict[date, Decimal],
               today: date) -> list[tuple[date, Decimal]]:
-    """The new days worth keeping, each compared with the accepted day before it."""
+    """The new days worth keeping, each compared with the accepted day before it.
+    Today is left for a later run: a stored day never changes, and its figure is not final."""
     known = dict(stored)
     new: list[tuple[date, Decimal]] = []
     previous: tuple[date, Decimal] | None = None
@@ -80,7 +81,7 @@ def _accepted(rows: Iterable[tuple[date, Decimal]], stored: dict[date, Decimal],
                      *((d, r, False) for d, r in rows)], key=lambda x: (x[0], not x[2]))
     for day, rate, is_stored in merged:
         if not is_stored:
-            if day in known:
+            if day in known or day == today:
                 continue
             if (day > today or not _MIN_RATE <= rate <= _MAX_RATE
                     or len(rate.as_tuple().digits) > _MAX_DIGITS
@@ -96,12 +97,14 @@ def _accepted(rows: Iterable[tuple[date, Decimal]], stored: dict[date, Decimal],
     return new
 
 
-def refresh_market_rates(repo: FinanceRepository, fetcher: DolarApiRates) -> int:
-    """Store the new days; how many were added. Never raises into the sync."""
+def refresh_market_rates(repo: FinanceRepository, fetcher: DolarApiRates,
+                         today: date | None = None) -> int:
+    """Store the new days before ``today`` (UTC date by default); how many were added.
+    Never raises into the sync."""
     try:
         rows = fetcher.fetch()
         stored = dict(repo.market_rates(CURRENCY, SOURCE))
-        today = datetime.now(timezone.utc).date()
+        today = today or datetime.now(timezone.utc).date()
         return repo.store_market_rates(CURRENCY, SOURCE, _accepted(rows, stored, today))
     except ConnectorError as error:
         logger.warning("dolarapi refresh failed: %s", error.kind.value)

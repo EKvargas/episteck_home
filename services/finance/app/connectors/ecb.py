@@ -104,7 +104,9 @@ def backfill_rates(repo: FinanceRepository, fetcher: EcbRates, today: date) -> i
         if oldest is not None and oldest <= today - timedelta(days=_BACKFILL_DAYS):
             return 0
         stored = repo.fx_days()
-        for day, rates in fetcher.fetch_history():
+        # Newest first: the oldest day, which stops later runs, is stored last, so a run that
+        # breaks off is completed by the next one.
+        for day, rates in reversed(fetcher.fetch_history()):
             if day not in stored and day <= today:
                 repo.store_fx_rates(day, rates)
                 added += 1

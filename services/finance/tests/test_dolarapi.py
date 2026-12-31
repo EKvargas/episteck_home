@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from decimal import Decimal
 
 import httpx
@@ -19,6 +19,13 @@ ROWS = [
     {"fuente": "oficial", "promedio": 55.5, "fecha": "2026-11-14"},
     {"fuente": "paralelo", "promedio": 100.50, "fecha": "2026-11-13"},
 ]
+
+
+TODAY = date(2026, 12, 1)
+
+
+def _refresh(repo, api, today=TODAY):
+    return refresh_market_rates(repo, api, today)
 
 
 @pytest.fixture
@@ -75,53 +82,61 @@ def test_fetch_failures_are_typed():
     b'[{"fuente":"paralelo","fecha":"2026-11-13","promedio":' + b"9" * 5000 + b"}]",
 ])
 def test_a_bad_body_stores_nothing_and_never_raises(repo, body):            # Review Focus 4
-    assert refresh_market_rates(repo, _api_raw(body)) == 0
+    assert _refresh(repo, _api_raw(body)) == 0
     assert _stored(repo) == []
 
 
 def test_a_value_ten_times_too_large_is_not_stored(repo):                   # Review Focus 4
-    refresh_market_rates(repo, _api([_row("2026-11-01", 100)]))
-    assert refresh_market_rates(repo, _api([_row("2026-11-02", 1000)])) == 0
+    _refresh(repo, _api([_row("2026-11-01", 100)]))
+    assert _refresh(repo, _api([_row("2026-11-02", 1000)])) == 0
     assert _stored(repo) == [(date(2026, 11, 1), Decimal("100"))]
 
 
 def test_one_unusable_row_does_not_block_the_rest(repo):
     rows = [_row("2026-11-01", None), _row("2026-11-02", 100)]
-    assert refresh_market_rates(repo, _api(rows)) == 1
+    assert _refresh(repo, _api(rows)) == 1
     assert _stored(repo) == [(date(2026, 11, 2), Decimal("100"))]
 
 
 def test_jumps_over_30_percent_and_non_positive_are_refused(repo):
     rows = [_row("2026-11-01", 100), _row("2026-11-02", 131), _row("2026-11-03", 0),
             _row("2026-11-04", 129), _row("2026-11-05", -129)]
-    assert refresh_market_rates(repo, _api(rows)) == 2
+    assert _refresh(repo, _api(rows)) == 2
     assert _stored(repo) == [(date(2026, 11, 1), Decimal("100")),
                              (date(2026, 11, 4), Decimal("129"))]
 
 
 def test_a_jump_down_is_refused_and_exactly_30_percent_is_accepted(repo):
     rows = [_row("2026-11-01", 100), _row("2026-11-02", 69), _row("2026-11-03", 130)]
-    assert refresh_market_rates(repo, _api(rows)) == 2
+    assert _refresh(repo, _api(rows)) == 2
     assert [d.day for d, _ in _stored(repo)] == [1, 3]
 
 
 def test_a_jump_after_a_gap_of_more_than_7_days_is_accepted(repo):
-    refresh_market_rates(repo, _api([_row("2026-11-01", 100)]))
-    assert refresh_market_rates(repo, _api([_row("2026-11-08", 200)])) == 0   # 7 days
-    assert refresh_market_rates(repo, _api([_row("2026-11-09", 200)])) == 1   # 8 days
+    _refresh(repo, _api([_row("2026-11-01", 100)]))
+    assert _refresh(repo, _api([_row("2026-11-08", 200)])) == 0   # 7 days
+    assert _refresh(repo, _api([_row("2026-11-09", 200)])) == 1   # 8 days
     assert _stored(repo)[-1] == (date(2026, 11, 9), Decimal("200"))
 
 
-def test_a_day_after_today_is_refused(repo):
-    tomorrow = datetime.now(timezone.utc).date() + timedelta(days=1)
-    assert refresh_market_rates(repo, _api([_row(tomorrow.isoformat(), 100)])) == 0
+@pytest.mark.parametrize("ahead", [0, 1])
+def test_today_and_later_are_not_stored(repo, ahead):
+    day = TODAY + timedelta(days=ahead)
+    assert _refresh(repo, _api([_row(day.isoformat(), 100)])) == 0
     assert _stored(repo) == []
 
 
+def test_a_quote_is_stored_once_its_day_is_over_with_the_value_it_has_then(repo):
+    day = TODAY.isoformat()
+    assert _refresh(repo, _api([_row(day, 100)])) == 0                     # early figure
+    assert _refresh(repo, _api([_row(day, 104)]), TODAY + timedelta(days=1)) == 1
+    assert _stored(repo) == [(TODAY, Decimal("104"))]
+
+
 def test_a_stored_day_never_changes(repo):
-    assert refresh_market_rates(repo, _api([_row("2026-11-01", 100)])) == 1
+    assert _refresh(repo, _api([_row("2026-11-01", 100)])) == 1
     rows = [_row("2026-11-01", 110), _row("2026-11-02", 111), _row("2026-11-02", 112)]
-    assert refresh_market_rates(repo, _api(rows)) == 1
+    assert _refresh(repo, _api(rows)) == 1
     assert _stored(repo) == [(date(2026, 11, 1), Decimal("100")),
                              (date(2026, 11, 2), Decimal("111"))]
     assert repo.store_market_rates("VES", SOURCE, [(date(2026, 11, 1), Decimal("5"))]) == 0
@@ -130,7 +145,7 @@ def test_a_stored_day_never_changes(repo):
 
 def test_a_database_error_never_raises(repo, caplog):
     raw_execute(repo, "DROP TABLE market_rate")
-    assert refresh_market_rates(repo, _api(ROWS)) == 0
+    assert _refresh(repo, _api(ROWS)) == 0
     assert "100" not in caplog.text
 
 
