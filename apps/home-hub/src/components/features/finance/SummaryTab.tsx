@@ -4,7 +4,7 @@ import { CaretRight } from '@phosphor-icons/react';
 import type { FinanceDashboard } from '@/integration/finance/finance-contract';
 import { heldNote, NO_EUR_BALANCES, openItemCode, openItemText } from '@/integration/finance/finance-copy';
 import { approx } from '@/integration/finance/finance-format';
-import { debtSums, peopleText, periodView, type FinanceTab } from './finance-view';
+import { debtSums, noneOwed, peopleText, periodView, type FinanceTab } from './finance-view';
 import styles from './finance.module.css';
 
 const FIRST_ITEMS = 3;
@@ -90,7 +90,7 @@ export function SummaryTab({ data, openTab }: { data: FinanceDashboard; openTab:
       </DoorCard>
       <DoorCard title="Deudas" onOpen={() => openTab('deudas')}>
         <div className={styles.two}>
-          <DebtSide label="Te deben" sums={debtSums(debts.owedToMe)} none="Nadie te debe nada">
+          <DebtSide label="Te deben" sums={debtSums(debts.owedToMe)} none={noneOwed(debts.toFix).summary}>
             <p className={styles.muted}>{peopleText(debts.owedToMe)}</p>
           </DebtSide>
           <DebtSide label="Tú debes" sums={debtSums(debts.iOwe)} none="No debes nada" />

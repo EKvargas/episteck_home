@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { linePath, linePoints, nearestIndex, type Point } from './chart-geometry';
-import { firstLabelAt } from './finance-view';
+import { firstLabelAt, hasModifier } from './finance-view';
 import styles from './finance.module.css';
 
 /** `own`: you, this month, your spending. `other`: the market, the month before, family help. */
@@ -38,7 +38,7 @@ export function useWidth(): [RefObject<HTMLDivElement | null>, number] {
 
 /**
  * What every chart shares: the drawing with its text alternative, and the value box. The box opens on the
- * place nearest to the pointer, or on focus with the arrow keys, Home and End.
+ * place nearest to the pointer, or on focus with the arrow keys, Home and End. A new `key` closes it.
  */
 export function ChartFrame({ frame, width, height, alt, stops, title, rows, children }: {
   frame: RefObject<HTMLDivElement | null>;
@@ -56,12 +56,33 @@ export function ChartFrame({ frame, width, height, alt, stops, title, rows, chil
   // The data may have changed under an open box.
   const selected = picked !== null && places.includes(picked) ? picked : null;
 
+  const isOpen = picked !== null;
+  useEffect(() => {
+    if (!isOpen) return;
+    // A finger may open the box without giving the chart the focus, so losing it is not enough to close.
+    const chart = frame.current!;
+    const pressElsewhere = (event: Event) => {
+      if (!chart.contains(event.target as Node)) setPicked(null);
+    };
+    // Its tab was closed, maybe with Back and no press at all.
+    const hidden = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width === 0) setPicked(null);
+    });
+    document.addEventListener('pointerdown', pressElsewhere);
+    hidden.observe(chart);
+    return () => {
+      document.removeEventListener('pointerdown', pressElsewhere);
+      hidden.disconnect();
+    };
+  }, [isOpen, frame]);
+
   const pickAt = (event: PointerEvent<SVGSVGElement>) => {
     const shown = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - shown.left) / shown.width) * width;
     setPicked(places[nearestIndex(x, places.map((place) => stops[place]))] ?? null);
   };
   const onKeyDown = (event: KeyboardEvent) => {
+    if (hasModifier(event)) return;
     const last = places.length - 1;
     const at = selected === null ? last : places.indexOf(selected);
     const next = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: last }[event.key];
@@ -82,7 +103,9 @@ export function ChartFrame({ frame, width, height, alt, stops, title, rows, chil
         height={height}
         onPointerDown={pickAt}
         onPointerMove={pickAt}
-        // A finger that lifts also leaves: its value stays until the chart loses focus.
+        // The browser took the gesture to scroll the page: nobody asked for a value.
+        onPointerCancel={() => setPicked(null)}
+        // A finger that lifts also leaves: its value stays until a press elsewhere.
         onPointerLeave={(event) => event.pointerType === 'mouse' && setPicked(null)}
         onFocus={() => setPicked((place) => place ?? places[places.length - 1])}
         onBlur={() => setPicked(null)}

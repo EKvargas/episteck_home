@@ -1,7 +1,8 @@
 /** What the finance tabs show, worked out from the payload. No React here, so all of it is tested without a browser. */
 import { exchangesText, incompleteText } from '../../../integration/finance/finance-copy.ts';
-import type {
-  Account, DebtRow, FinanceDashboard, HeldMoney, IncompleteReason, Pot, RatedExchange, SpendingMonth,
+import {
+  exponent, type Account, type DebtRow, type FinanceDashboard, type HeldMoney, type HelpPerson, type IncompleteReason,
+  type Pot, type RatedExchange, type SpendingMonth,
 } from '../../../integration/finance/finance-contract.ts';
 import { age, amount, approx, isOld, shortDay, signed } from '../../../integration/finance/finance-format.ts';
 import { spanishList } from '../../../integration/nutrition/nutrition-format.ts';
@@ -28,8 +29,12 @@ export function parseTab(value: unknown): FinanceTab {
 
 export const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** Whole euros without the `≈`, for figures beside one that has it. */
-export const wholeEuros = (minor: number) => amount(Math.round(minor / 100) * 100, 'EUR');
+/** Whole euros without the `≈`, for figures beside one that has it. Rounded by `approx`, so both read the same. */
+export const wholeEuros = (minor: number) => approx(minor).replace(/^≈\s/, '');
+
+/** With one of these a key is a shortcut of the browser: Alt and an arrow is Back. */
+export const hasModifier = ({ altKey, ctrlKey, metaKey, shiftKey }: Record<'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey', boolean>) =>
+  altKey || ctrlKey || metaKey || shiftKey;
 
 // ---- days
 
@@ -97,6 +102,12 @@ export function unvaluedText(currencies: string[]): string | null {
 
 // ---- debts
 
+/** What the summary and the debts say when no debt to you has an amount. A share still to fix is owed too. */
+export function noneOwed(toFix: FinanceDashboard['debts']['toFix']): { summary: string; debts: string | null } {
+  if (toFix.length > 0) return { summary: 'Falta fijar lo que te deben', debts: null };
+  return { summary: 'Nadie te debe nada', debts: 'Nadie te debe nada' };
+}
+
 const monthAndYear = (day: string) =>
   new Intl.DateTimeFormat('es-ES', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
 
@@ -160,6 +171,11 @@ export function inAccountsText({ inAccountsEurMinor, held }: FinanceDashboard['h
   return `En tus cuentas hay ${approx(inAccountsEurMinor)}. De eso, ${spanishList(largestFirst(subtracted))} son ${whose}.`;
 }
 
+/** The day of the rate behind the euros, when it is an old one. */
+export function staleRateText({ staleRates, rateDate }: FinanceDashboard['have']): string | null {
+  return staleRates && rateDate !== null ? `Pasado a euros con la tasa del ${shortDay(rateDate)}.` : null;
+}
+
 const MOVES = { IN: 'Depósito', OUT: 'Salida', START: 'Saldo inicial', OTHER: 'Movimiento' };
 
 export function moveLine({ on, kind, amountMinor, what, ref }: Pot['moves'][number], currency: string) {
@@ -207,6 +223,25 @@ export function periodView(spending: SpendingMonth[], period: Period): PeriodVie
     unvalued: [...new Set(months.flatMap((month) => month.unvalued))],
   };
 }
+
+/** The amounts of help that Finance cannot value: it sends zero euros and what was given. Largest first. */
+function unvaluedHelp({ eurMinor, byCurrency }: HelpPerson): string[] {
+  if (eurMinor !== 0) return [];
+  const units = ({ currency, amountMinor }: HelpPerson['byCurrency'][number]) => amountMinor / 10 ** exponent(currency);
+  return byCurrency.filter(({ amountMinor }) => amountMinor !== 0)
+    .sort((a, b) => units(b) - units(a))
+    .map(({ currency, amountMinor }) => amount(amountMinor, currency));
+}
+
+/** What somebody was helped with: its value in euros or, without one, its own amounts. */
+export function helpAmounts(person: HelpPerson): string[] {
+  const unvalued = unvaluedHelp(person);
+  return unvalued.length > 0 ? unvalued : [approx(person.eurMinor)];
+}
+
+/** The bars of the help; none for what has no value in euros. */
+export const helpShares = (people: HelpPerson[]) =>
+  barShares(people.map((person) => (unvaluedHelp(person).length > 0 ? null : person.eurMinor)));
 
 /** Why the figures of a period may be short. */
 export function shortText({ incompleteReasons, unvalued }: PeriodView): string | null {

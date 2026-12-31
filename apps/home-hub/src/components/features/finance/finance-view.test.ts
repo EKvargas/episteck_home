@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fullDashboard } from '../../../../test-support/finance-fixtures.mjs';
+import { approx } from '../../../integration/finance/finance-format.ts';
 import { parseFinanceDashboard, type Account, type DebtRow, type FinanceDashboard, type HeldMoney, type SpendingMonth } from '../../../integration/finance/finance-contract.ts';
 import {
-  accountState, barShares, debtLine, firstLabelAt, inAccountsText, largestFirst, moveLine, ownAndMarket, paceLines, parseTab, peopleText,
-  periodView, potsNote, trendRange, unvaluedText, updatedText,
+  accountState, barShares, debtLine, firstLabelAt, hasModifier, helpAmounts, helpShares, inAccountsText, largestFirst, moveLine,
+  noneOwed, ownAndMarket, paceLines, parseTab, peopleText, periodView, potsNote, staleRateText, trendRange, unvaluedText, updatedText,
+  wholeEuros,
 } from './finance-view.ts';
 
 const NB = '\u00a0';
@@ -239,4 +241,50 @@ test('firstLabelAt: the first value is written where it cannot be taken for anot
   assert.deepEqual(firstLabelAt([{ x: 8, y: 100 }, { x: 288, y: 20 }], 60, 160), { x: 8, y: 118 });
   assert.deepEqual(firstLabelAt([{ x: 8, y: 100 }], 60, 160), { x: 8, y: 92 });
   assert.equal(at(null, 100), null);
+});
+
+test('wholeEuros rounds as approx does, so a figure reads the same on every tab', () => {
+  assert.equal(wholeEuros(-12350), `−${NB}124${NB}€`);
+  for (const minor of [-12351, -12350, -12349, -150, -50, -49, 0, 49, 50, 150, 12349, 12350, 123456789]) {
+    assert.equal(`≈${NB}${wholeEuros(minor)}`, approx(minor), String(minor));
+  }
+});
+
+test('helpAmounts: help without a value in euros says its own amounts, never zero euros', () => {
+  const help = (eurMinor: number, ...byCurrency: [string, number][]) =>
+    helpAmounts({ label: 'Familiar A', eurMinor, byCurrency: byCurrency.map(([currency, amountMinor]) => ({ currency, amountMinor })) });
+  assert.deepEqual(help(7364, ['EUR', 4000], ['USD', 3900]), [`≈${NB}74${NB}€`]);
+  assert.deepEqual(help(0, ['VES', 61000]), [`610${NB}VES`]);
+  // By the amount and not by its minor units: a yen has none.
+  assert.deepEqual(help(0, ['JPY', 700], ['VES', 61000], ['GBP', 80000]), [`800${NB}GBP`, `700${NB}JPY`, `610${NB}VES`]);
+  assert.deepEqual(help(0, ['EUR', 0], ['VES', 61000]), [`610${NB}VES`]);
+  assert.deepEqual(help(0, ['EUR', 0]), [`≈${NB}0${NB}€`]);
+  assert.deepEqual(help(0), [`≈${NB}0${NB}€`]);
+});
+
+test('helpShares: help without a value in euros has no bar', () => {
+  const people = [
+    { label: 'Familiar A', eurMinor: 8000, byCurrency: [] },
+    { label: 'Familiar B', eurMinor: 0, byCurrency: [{ currency: 'VES', amountMinor: 61000 }] },
+  ];
+  assert.deepEqual(helpShares(people), [100, null]);
+  assert.deepEqual(helpShares([people[1]]), [null]);
+});
+
+test('noneOwed: a share still to fix is owed too', () => {
+  assert.deepEqual(noneOwed([]), { summary: 'Nadie te debe nada', debts: 'Nadie te debe nada' });
+  assert.deepEqual(noneOwed([{ exchangeRef: 'C99', counterparty: 'Familiar A' }]), { summary: 'Falta fijar lo que te deben', debts: null });
+});
+
+test('staleRateText: the day of an old rate, and nothing about a current one', () => {
+  const { have } = full();
+  assert.equal(staleRateText({ ...have, staleRates: true, rateDate: '2026-11-12' }), 'Pasado a euros con la tasa del 12 nov.');
+  assert.equal(staleRateText({ ...have, staleRates: false, rateDate: '2026-11-12' }), null);
+  assert.equal(staleRateText({ ...have, staleRates: true, rateDate: null }), null);
+});
+
+test('hasModifier: a key with Alt, Ctrl, Meta or Shift belongs to the browser', () => {
+  const plain = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
+  assert.equal(hasModifier(plain), false);
+  for (const key of Object.keys(plain)) assert.equal(hasModifier({ ...plain, [key]: true }), true, key);
 });

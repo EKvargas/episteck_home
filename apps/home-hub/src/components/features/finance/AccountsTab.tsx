@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { FinanceDashboard } from '@/integration/finance/finance-contract';
 import { LIGHTER_TREND, NO_EUR_BALANCES } from '@/integration/finance/finance-copy';
 import { amount, approx, shortDay } from '@/integration/finance/finance-format';
-import { accountState, inAccountsText, trendRange, unvaluedText, wholeEuros, type Range } from './finance-view';
+import { accountState, inAccountsText, staleRateText, trendRange, unvaluedText, wholeEuros, type Range } from './finance-view';
 import { LineChart } from './LineChart';
 import styles from './finance.module.css';
 
@@ -13,7 +13,7 @@ export function AccountsTab({ have, history, today }: {
   have: FinanceDashboard['have']; history: FinanceDashboard['history']; today: string;
 }) {
   const [range, setRange] = useState<Range>('all');
-  const inAccounts = inAccountsText(have);
+  const aboutTotal = [inAccountsText(have), staleRateText(have)].filter(Boolean).join(' ');
   const unvalued = unvaluedText(have.unvalued);
   const trend = trendRange(history, range);
   // One day is the figure above, not a line.
@@ -36,10 +36,11 @@ export function AccountsTab({ have, history, today }: {
         {have.totalEurMinor === null
           ? <p>{NO_EUR_BALANCES}</p>
           : <p className={styles.total}>{approx(have.totalEurMinor)}</p>}
-        {inAccounts !== null && <p className={styles.muted}>{inAccounts}</p>}
+        {aboutTotal !== '' && <p className={styles.muted}>{aboutTotal}</p>}
       </div>
       {hasTrend && (
         <LineChart
+          key={range}
           places={days} series={[{ name: 'Total', tone: 'own', values: trend.map((point) => point.eurMinor), lighter }]}
           format={wholeEuros} ends={[days[0], days[days.length - 1]]} endValues
         />

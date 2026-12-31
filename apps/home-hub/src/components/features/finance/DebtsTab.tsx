@@ -1,7 +1,7 @@
 import type { DebtRow, FinanceDashboard } from '@/integration/finance/finance-contract';
 import { rateText, toFixText } from '@/integration/finance/finance-copy';
 import { amount, approx } from '@/integration/finance/finance-format';
-import { barShares, debtLine, debtSums, ownAndMarket } from './finance-view';
+import { barShares, debtLine, debtSums, noneOwed, ownAndMarket } from './finance-view';
 import { Legend, LineChart, type Series } from './LineChart';
 import styles from './finance.module.css';
 
@@ -62,6 +62,7 @@ export function DebtsTab({ debts, rates, today }: {
   debts: FinanceDashboard['debts']; rates: FinanceDashboard['rates']; today: string;
 }) {
   const [first, ...rest] = debtSums(debts.owedToMe);
+  const none = noneOwed(debts.toFix).debts;
   return (
     <>
       <section className={styles.card}>
@@ -74,9 +75,9 @@ export function DebtsTab({ debts, rates, today }: {
             </div>
           )}
         </div>
-        {debts.owedToMe.length === 0
-          ? <p>Nadie te debe nada</p>
-          : <DebtRows rows={debts.owedToMe} today={today} bars />}
+        {debts.owedToMe.length > 0
+          ? <DebtRows rows={debts.owedToMe} today={today} bars />
+          : none !== null && <p>{none}</p>}
         {debts.toFix.map((item) => (
           <p key={`${item.exchangeRef} ${item.counterparty}`} className={styles.muted}>{toFixText(item)}</p>
         ))}

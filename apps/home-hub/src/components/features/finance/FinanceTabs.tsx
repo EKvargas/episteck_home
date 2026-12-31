@@ -8,7 +8,7 @@ import { FinanceHeader } from './FinanceStates';
 import { PotsTab } from './PotsTab';
 import { SpendingTab } from './SpendingTab';
 import { SummaryTab } from './SummaryTab';
-import { FINANCE_TABS, parseTab, updatedText, type FinanceTab } from './finance-view';
+import { FINANCE_TABS, hasModifier, parseTab, updatedText, type FinanceTab } from './finance-view';
 import styles from './finance.module.css';
 
 const neverChanges = () => () => {};
@@ -43,6 +43,7 @@ export function FinanceTabs({ data, initialTab, updatedAt }: {
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (hasModifier(event)) return;
     const last = FINANCE_TABS.length - 1;
     const at = FINANCE_TABS.findIndex((tab) => tab.id === open);
     const next = { ArrowLeft: at === 0 ? last : at - 1, ArrowRight: at === last ? 0 : at + 1, Home: 0, End: last }[event.key];

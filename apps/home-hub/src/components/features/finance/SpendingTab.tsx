@@ -4,7 +4,7 @@ import type { FinanceDashboard, SpendingMonth } from '@/integration/finance/fina
 import { paceText } from '@/integration/finance/finance-copy';
 import { approx, monthName, shortDay } from '@/integration/finance/finance-format';
 import {
-  barShares, capitalized, paceLines, periodView, shortText, wholeEuros, type Period, type PeriodView,
+  capitalized, helpAmounts, helpShares, paceLines, periodView, shortText, wholeEuros, type Period, type PeriodView,
 } from './finance-view';
 import { Legend, LineChart, type Series } from './LineChart';
 import { StackedBars } from './StackedBars';
@@ -56,7 +56,7 @@ function ThreeMonths({ view }: { view: PeriodView }) {
 }
 
 function HelpThisYear({ year, from, people }: FinanceDashboard['helpYear']) {
-  const shares = barShares(people.map((person) => person.eurMinor));
+  const shares = helpShares(people);
   return (
     <section className={styles.card}>
       <div>
@@ -64,13 +64,21 @@ function HelpThisYear({ year, from, people }: FinanceDashboard['helpYear']) {
         {from > `${year}-01-01` && <p className={styles.muted}>Desde el {shortDay(from)}, cuando empiezan los datos</p>}
       </div>
       <ul className={styles.rows}>
-        {people.map((person, i) => (
-          <li key={person.label}>
-            <b>{person.label}</b>
-            <b className={styles.number}>{approx(person.eurMinor)}</b>
-            <span className={styles.bar} data-tone="other" aria-hidden="true"><i style={{ width: `${shares[i]}%` }} /></span>
-          </li>
-        ))}
+        {people.map((person, i) => {
+          const [first, ...rest] = helpAmounts(person);
+          return (
+            <li key={person.label}>
+              <b>{person.label}</b>
+              <div className={styles.number}>
+                <b>{first}</b>
+                {rest.map((sum) => <p key={sum} className={styles.muted}>y {sum}</p>)}
+              </div>
+              {shares[i] !== null && (
+                <span className={styles.bar} data-tone="other" aria-hidden="true"><i style={{ width: `${shares[i]}%` }} /></span>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -100,7 +108,7 @@ export function SpendingTab({ spending, helpYear, today }: {
         </div>
         {period === 'three'
           ? <ThreeMonths view={view} />
-          : <Pace month={view.months[0]} previous={view.previous} today={today} />}
+          : <Pace key={period} month={view.months[0]} previous={view.previous} today={today} />}
         {short !== null && <p className={styles.muted}>{short}</p>}
         <p className={styles.muted}>
           Los cambios de la familia no cuentan como gasto. La tarjeta de crédito aparece como un solo pago al mes.
