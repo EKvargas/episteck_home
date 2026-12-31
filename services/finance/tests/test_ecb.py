@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gzip
 import sqlite3
 from datetime import date, timedelta
 from decimal import Decimal
@@ -7,7 +8,7 @@ from decimal import Decimal
 import httpx
 import pytest
 
-from app.connectors.base import ConnectorError, ErrorKind
+from app.connectors.base import ConnectorError, ErrorKind, get_capped
 from app.connectors.ecb import (
     ECB_DAILY_URL, ECB_HISTORY_URL, EcbRates, backfill_rates, parse_daily_xml, parse_history_xml,
     refresh_rates,
@@ -74,6 +75,36 @@ def test_fetch_failures_are_typed():
         with pytest.raises(ConnectorError) as raised:
             EcbRates(transport=httpx.MockTransport(lambda r, resp=response: resp)).fetch()
         assert raised.value.kind is kind
+
+
+def test_the_daily_feed_has_the_same_size_cap():
+    fetcher = EcbRates(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, content=SAMPLE + b" " * 6_000_000)))
+    with pytest.raises(ConnectorError) as raised:
+        fetcher.fetch()
+    assert raised.value.kind is ErrorKind.MALFORMED
+
+
+@pytest.mark.parametrize("headers,body", [
+    ({}, b"abcd"),
+    # the start of a gzip header: chunks that decode to nothing
+    ({"content-encoding": "gzip"}, gzip.compress(b"x")[:4]),
+])
+def test_a_feed_slower_than_the_deadline_is_given_up(headers, body):
+    now, sent = [0.0], []
+
+    def trickle():
+        for byte in body:
+            now[0] += 15
+            sent.append(byte)
+            yield bytes([byte])
+
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, headers=headers, content=trickle())))
+    with pytest.raises(ConnectorError) as raised:
+        get_capped(client, ECB_DAILY_URL, clock=lambda: now[0])
+    assert raised.value.kind is ErrorKind.UNAVAILABLE
+    assert len(sent) == 3  # 15 s and 30 s are in time, 45 s is not
 
 
 def test_refresh_stores_rates_and_is_idempotent(tmp_path):

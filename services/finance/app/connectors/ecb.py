@@ -69,13 +69,7 @@ class EcbRates:
         self._client = httpx.Client(transport=transport, timeout=20.0)
 
     def fetch(self) -> tuple[date, dict[str, Decimal]]:
-        try:
-            response = self._client.get(ECB_DAILY_URL)
-        except httpx.HTTPError:
-            raise ConnectorError(ErrorKind.UNAVAILABLE) from None
-        if response.status_code != 200:
-            raise ConnectorError(ErrorKind.UNAVAILABLE)
-        return parse_daily_xml(response.content)
+        return parse_daily_xml(get_capped(self._client, ECB_DAILY_URL))
 
     def fetch_history(self) -> list[tuple[date, dict[str, Decimal]]]:
         return parse_history_xml(get_capped(self._client, ECB_HISTORY_URL))

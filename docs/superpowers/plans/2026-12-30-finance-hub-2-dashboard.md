@@ -122,7 +122,7 @@ def test_the_request_carries_nothing_about_the_owner(): ...                 # ur
 ```
 
 - [ ] **Step 2: Run** `T tests/test_dolarapi.py tests/test_ecb.py tests/test_sync.py` — expected: new tests fail.
-- [ ] **Step 3: Implement.** `run` calls the ECB refresh, then the backfill, then the market refresh; `main` passes the real fetchers.
+- [ ] **Step 3: Implement.** `run` calls the ECB refresh; `refresh_history` calls the backfill, then the market refresh, and `main` calls it after the matcher, as the last step; `main` passes the real fetchers.
 - [ ] **Step 4: Run** the same command — expected: all pass.
 - [ ] **Step 5: Commit** `feat(finance): store the parallel dollar rate and past ECB rates`
 

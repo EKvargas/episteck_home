@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -84,6 +85,20 @@ def test_fetch_failures_are_typed():
 def test_a_bad_body_stores_nothing_and_never_raises(repo, body):            # Review Focus 4
     assert _refresh(repo, _api_raw(body)) == 0
     assert _stored(repo) == []
+
+
+@pytest.mark.parametrize("body", [
+    b"[]",
+    b'[{"source":"paralelo","fecha":"2026-11-13","promedio":100}]',
+    b'[{"fuente":"Paralelo","fecha":"2026-11-13","promedio":100}]',
+    b'[{"fuente":"paralelo","fecha":"2026-11-13","promedio":"100"}]',
+])
+def test_a_feed_with_no_usable_row_is_one_warning_without_values(repo, caplog, body):
+    with caplog.at_level(logging.WARNING, logger="finance.dolarapi"):
+        assert _refresh(repo, _api_raw(body)) == 0
+    [record] = caplog.records
+    assert record.getMessage().startswith("dolarapi: no usable paralelo row")
+    assert "100" not in caplog.text and "2026" not in caplog.text
 
 
 def test_a_value_ten_times_too_large_is_not_stored(repo):                   # Review Focus 4

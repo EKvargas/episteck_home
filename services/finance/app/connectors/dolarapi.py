@@ -50,7 +50,9 @@ class DolarApiRates:
                 unreadable += 1
             else:
                 rows.append(row)
-        if unreadable:
+        if not rows:  # a changed feed would otherwise store nothing without a word
+            logger.warning("dolarapi: no usable paralelo row in %d items", len(data))
+        elif unreadable:
             logger.warning("dolarapi: %d unreadable rows", unreadable)
         return sorted(rows, key=lambda r: r[0])  # stable: a day's rows keep the feed order
 

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import re
+import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import Enum
@@ -33,15 +35,38 @@ class ConnectorError(Exception):
 
 
 MAX_PUBLIC_FEED_BYTES = 5_000_000
+PUBLIC_FEED_SECONDS = 30
 
 
-def get_capped(client: httpx.Client, url: str) -> bytes:
-    """GET a public feed, giving up on a body larger than any real one."""
+class _Deadlined(httpx.SyncByteStream):
+    """A response body that is given up after ``end``. It sees every chunk from the network,
+    also one that decodes to nothing."""
+
+    def __init__(self, stream: httpx.SyncByteStream, clock: Callable[[], float],
+                 end: float) -> None:
+        self._stream, self._clock, self._end = stream, clock, end
+
+    def __iter__(self) -> Iterator[bytes]:
+        for chunk in self._stream:
+            if self._clock() > self._end:
+                raise ConnectorError(ErrorKind.UNAVAILABLE)
+            yield chunk
+
+    def close(self) -> None:
+        self._stream.close()
+
+
+def get_capped(client: httpx.Client, url: str, *,
+               clock: Callable[[], float] = time.monotonic) -> bytes:
+    """GET a public feed, giving up on a body larger than any real one, or one still arriving
+    ``PUBLIC_FEED_SECONDS`` after the request: the client's timeout only bounds each read."""
     body = bytearray()
+    end = clock() + PUBLIC_FEED_SECONDS
     try:
         with client.stream("GET", url) as response:
             if response.status_code != 200:
                 raise ConnectorError(ErrorKind.UNAVAILABLE)
+            response.stream = _Deadlined(response.stream, clock, end)
             for chunk in response.iter_bytes():
                 body += chunk
                 if len(body) > MAX_PUBLIC_FEED_BYTES:

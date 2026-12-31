@@ -125,7 +125,7 @@ Then step 7 of [finance-movements.md](finance-movements.md): its `PARTNER_SIDE` 
 $SSH "sudo -n runuser -u www-data -- curl -sS --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:9935/dashboard"   # 401
 ```
 
-4. After the next sync (06:20 or 18:20 UTC), which stores the parallel rate and 90 days of ECB rates, count them `[CLAUDE]`:
+4. After the next sync (06:20 or 18:20 UTC) has finished, count the rates `[CLAUDE]`. The sync stores today's ECB rates first, then reads the banks and matches, and as its last steps stores 90 days of ECB rates and the parallel rate. A failing feed is a warning in the unit's log and does not fail the sync.
 
 ```bash
 PYRO <<'PY'
