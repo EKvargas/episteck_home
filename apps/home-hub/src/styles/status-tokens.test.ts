@@ -116,3 +116,13 @@ test('person chips: badge-text on badge-bg and text-muted on the card read at 4.
     assert.ok(inactive >= 4.5, `${theme} text-muted on card is ${fmt(inactive)}:1`);
   }
 });
+
+test('each theme has both chart colours with at least 3:1 on its card', () => {
+  for (const theme of THEMES) {
+    const { card } = surfaces(theme);
+    for (const name of ['--olin-chart-1', '--olin-chart-2']) {
+      const ratio = contrast(token(theme, name), card);
+      assert.ok(ratio >= 3, `${theme} ${name} on card is ${fmt(ratio)}:1`);
+    }
+  }
+});
