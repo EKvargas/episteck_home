@@ -169,10 +169,10 @@ def _where(accounts: dict[str, str], settles_to: str | None) -> str | None:
 
 
 def receivables_view(repo: ReceivablesRepository, conn, ws: str, now: datetime) -> dict:
-    from .receipts import held_cash_shown  # lazy: receipts imports ValidationError from here
+    from .proposals import place_names  # lazy: both import ValidationError from here
+    from .receipts import held_cash_shown
 
-    accounts = {r["id"]: r["institution"] for r in conn.execute(
-        "SELECT id, institution FROM account WHERE workspace_id=?", (ws,))}
+    accounts = place_names(repo.base.list_accounts(ws))
     cps = {c.id: c for c in repo.list_counterparties(conn, ws)}
     order = {cid: i for i, cid in enumerate(cps)}
     balances = repo.balances(conn, ws)

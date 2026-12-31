@@ -7,7 +7,7 @@ with a fixed number of queries, whatever the number of movements.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from enum import Enum
 
@@ -36,6 +36,7 @@ class Kind(str, Enum):
     FAMILY = "FAMILY"
     FAMILY_HELP = "FAMILY_HELP"
     FUND = "FUND"
+    OTHER_DEBT = "OTHER_DEBT"  # tied to a debt outside the exchanges
     UNCLEAR = "UNCLEAR"
 
 
@@ -45,6 +46,7 @@ EXCLUDED_GROUPS = {
     Kind.PARTNER_FAVOR: "partner_favor",
     Kind.FAMILY: "family",
     Kind.FUND: "fund",
+    Kind.OTHER_DEBT: "other_debt",
 }
 
 
@@ -52,7 +54,7 @@ EXCLUDED_GROUPS = {
 class Interpretation:
     kind: Kind
     about: str | None = None
-    ref: str | None = None  # F<n>, R<n> or P<n>
+    ref: str | None = None  # F<n>, R<n>, P<n>, W<n>, D<n> or D<n>-<k>
     funding_id: str | None = None
 
 
@@ -63,7 +65,7 @@ class HelpItem:
     amount_minor: int
     day: date
     about: str | None
-    funding_ref: str | None
+    funding_ref: str | None  # F<n> (paid in EUR) or W<n> (kept in a pot)
 
 
 @dataclass(frozen=True)
@@ -85,6 +87,8 @@ class InterpretationFacts:
     rules: Mapping[str, str]  # key hash -> counterparty id or IGNORE (newest live rule)
     counterparties: Mapping[str, Counterparty]
     person_names: Mapping[str, str]  # normalised label/alias -> id, PERSON counterparties
+    links: Mapping[str, str] = field(default_factory=dict)  # root -> ref it is tied to
+    link_labels: Mapping[str, str] = field(default_factory=dict)  # that ref -> pot or debt label
 
     def root(self, movement_id: str) -> str:
         current, seen = movement_id, {movement_id}

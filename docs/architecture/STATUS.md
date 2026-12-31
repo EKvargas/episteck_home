@@ -136,6 +136,7 @@ Decision: ADR-0016. Runbook: `docs/runbooks/finance-i2-exchanges.md`.
 | I2 family currency exchanges (receivables ledger in svc-finance) | ✅ live since 2026-11-20 (image `3edbc60`; #140 fixed a Python 3.11 start-up crash). Olin skill and the `olin-finance-pending` cron (06:35 and 18:35 UTC) installed. ⏳ the owner's first load, then `watch-account` on the two receiving accounts |
 | Home refusals seen by Finance | 2026-11-20 17:03–22:41 UTC every delegated call was refused: an app install on the shared Frappe bench rewrote `sites/apps.txt` without `episteck_home`, because the app had no `patches.txt` (bench only keeps folders with `hooks.py`, `modules.txt` and `patches.txt`). Line restored on the host; the app now ships `patches.txt`, and runbook step 8 counts Home refusals daily |
 | `finance_movements` and `finance_summary` (I3 first slice: search, own income and spending, family help) | merged (#142), not deployed. Runbook: `docs/runbooks/finance-movements.md` |
+| Pots and debts apart from the exchanges (household ledger, plan 1: five chat tools, Olin skill 2.2.0) | built on branch `feature/finance-household-ledger`, not merged, not deployed. To be released with the movements tools. Runbook: `docs/runbooks/finance-household.md` |
 
 ## G2 — approval recorded; onboarding not complete
 

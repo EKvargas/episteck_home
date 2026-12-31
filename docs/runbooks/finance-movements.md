@@ -1,11 +1,16 @@
 # Runbook: Finance movements and summary on Nuremberg
 
 **Status:** prepared, not run. **Node:** `episteck-node1` (Nuremberg). **Date written:** 2026-11-20.
-**Prerequisite:** I2 is live ([finance-i2-exchanges.md](finance-i2-exchanges.md), every step). `SHA` is a `main` commit that contains the movements PRs and Olin skill 2.1.0.
+**Prerequisite:** I2 is live ([finance-i2-exchanges.md](finance-i2-exchanges.md), every step). `SHA` is a `main` commit that contains the movements PRs and Olin skill 2.2.0.
+**Released together with pots and other debts** (skill 2.2.0): follow [finance-household.md](finance-household.md), which adds its own steps around these.
 
-One-sentence summary: build the image by commit, restart the API and MCP on it, reinstall the Olin skill (2.1.0), time the two new tools on a copy of the database, then check them in Telegram.
+One-sentence summary: build the image by commit, restart the API and MCP on it, reinstall the Olin skill (2.2.0), time the two new tools on a copy of the database, then check them in Telegram.
 
 What changes: two read-only MCP tools (`finance_movements`, `finance_summary`), one new answer `PARTNER` ("Es del socio (un favor)") in the `EXPLAIN_INCOMING` question, and the skill. No schema change, no new unit, no data written by the tools.
+
+## Optional setting: the default help person
+
+`FINANCE_DEFAULT_HELP_PERSON=` in `config/finance.env` (blank or absent: off) names the person an exchange line of yours without a note counts as help for. Give the label or an alias of one person, without quotes; case and accents are ignored. A line noted "yo" or "mío" stays your own spending. The name is private: set it on the server only, never in the repo. The API and MCP read it at start, so restart them after changing it. A name that matches no person changes nothing and logs one warning, without the name.
 
 ## Who runs what
 
@@ -52,7 +57,7 @@ HSTEP install     # prints "backup OK: /var/backups/episteck/hermes-b9-<UTC>": n
 HSTEP verify
 ```
 
-**Verify (`[CLAUDE]`):** the skill is `644 root` and matches the commit, and the job `olin-finance-pending` is still listed. `finance tools listed: 17 (expect 17)`.
+**Verify (`[CLAUDE]`):** the skill is `644 root` and matches the commit, and the job `olin-finance-pending` is still listed. `finance tools listed: 22 (expect 22)` (17 for a commit without pots and other debts).
 **Rollback:** step 7 (extract `PREV_SHA`'s `deploy/hermes`, `HSTEP install`, `HSTEP verify`). Never `HSTEP rollback` alone: it removes the job and the skill.
 
 ## 4. Timing check `[CLAUDE]`
@@ -156,4 +161,4 @@ It must print `0`. Otherwise reopen those answers with the new image first (`fin
 Then, Hermes first (the skill lists the new tools, so rolling back the image alone would hide Olin's skill):
 
 1. Extract `PREV_SHA`'s `deploy/hermes` as in step 3 (with `PREV_SHA` in place of `SHA`), then `HSTEP install` and `HSTEP verify`: the previous skill version (2.0.0) is back and `olin-finance-pending` is still listed. Do not use `HSTEP rollback` here: it removes the skill, the scanner and the job, and restores `config.yaml`. If it was used anyway, run `HSTEP install` from `PREV_SHA` and then `HSTEP cron`.
-2. `STEP install "$PREV_SHA"`, then `STEP verify`. No schema change was made, so no data is restored.
+2. `STEP install "$PREV_SHA"`, then `STEP verify`. The movements tools make no schema change, so no data is restored. A release with pots and other debts: read step 6 of [finance-household.md](finance-household.md) before starting.

@@ -40,13 +40,14 @@ from ..store.receivables_repo import (
     AlreadyRevoked, DuplicateAlias, DuplicateReceipt, ReceivablesRepository,
 )
 from ..store.repo import FinanceRepository, IdempotencyConflict
-from . import commands, proposals, views
+from . import commands, household_proposals, proposals, views
 from .commands import CommandRefused, Ctx, changed
 from .corrections import record_opening
 from .funding import AlreadyLinked, ask_link_funding, link_choice
 from .ledger import ValidationError, receivables_view
 from .matcher import ask_previous_unpaid, close_settled_questions, resolve_explain_incoming
 from .model import CounterpartyKind, EntryKind, Opening, PendingItem, PendingKind
+from .other_debts import other_debts_view
 from .pending import AlreadyResolved, PendingQueue, UnknownPending
 from .proposals import Clarify, Proposal
 from .text import normalize_alias
@@ -58,6 +59,8 @@ SNOOZE = timedelta(days=7)
 CLIENT_KEY_CHARS = 200
 CONFIRM_OPTIONS = ("yes", "correct", "cancel")
 DUPLICATE_OPTIONS = ("other", "same")  # [Es otro] [Es el mismo]
+# commands that say how something is now: told again, it is what the owner wants, not a repeat
+STATES = frozenset({"pot_place"})
 SUPERSEDED = "superseded"  # an old echo replaced by its re-proposal (R63)
 # answers the data overtook (m3): the item resolves as "stale" and is asked again if relevant
 STALE_LINK = frozenset({"exchange_already_paid", "unknown_exchange", "already_linked",
@@ -73,7 +76,7 @@ _DUPLICATE_WORDS = {"other": "yes", "otro": "yes", "es otro": "yes",  # never "y
 _CONFIRM_STATUS = {"cancel": "cancelled", "correct": "needs_correction", "same": "not_recorded"}
 _REVIEW_WORDS = {"confirm": "CONFIRM", "confirmar": "CONFIRM", "yes": "CONFIRM", "si": "CONFIRM",
                  "later": "LATER", "mas tarde": "LATER", "luego": "LATER"}
-_RESULT_REFS = ("exchange_ref", "receipt_ref", "entry_ref", "ref", "counterparty")
+_RESULT_REFS = ("ref", "exchange_ref", "receipt_ref", "entry_ref", "counterparty")
 
 
 @dataclass(frozen=True)
@@ -128,6 +131,15 @@ def _current_defaults(item: PendingItem, p: Proposal, now: datetime) -> bool:
         if abs((stored - today).days) > 1:
             return False
     return True
+
+
+def _recorded_since(ctx: Ctx, conn, item: PendingItem) -> bool:
+    """The open CONFIRM does not say that a fact like its own was recorded since, so "yes"
+    would refuse it. Judged as "yes" does, by the STORED payload: a day filled in by default
+    is the day it was asked, not today."""
+    stored = item.payload
+    return not stored.get("nonce") and household_proposals.recorded(
+        ctx, conn, stored["command"], stored["payload"]) is not None
 
 
 def _confirm_view(item: PendingItem) -> dict:
@@ -273,7 +285,8 @@ class ReceivablesService:
         def read() -> dict:
             ctx = self._ctx()
             with self._rx.read() as conn:
-                view = {"ok": True, **receivables_view(self._rx, conn, self._ws, ctx.now)}
+                view = {"ok": True, **receivables_view(self._rx, conn, self._ws, ctx.now),
+                        "other_debts": other_debts_view(self._rx, conn, self._ws)}
                 if counterparty is None:
                     return view
                 cp = proposals.counterparty(ctx, conn, counterparty, "counterparty",
@@ -377,6 +390,45 @@ class ReceivablesService:
         return self._propose(actor, lambda ctx, conn: proposals.reallocation(
             ctx, conn, receipt_ref, allocations), client_key)
 
+    def propose_keep_in_pot(self, delegation: str | None, exchange_ref: str, pot: str,
+                            new_pot: bool = False, place: str | None = None,
+                            kept_on: str | None = None, *, client_key: str | None = None) -> dict:
+        actor = self._authorize(delegation, "CREATE")
+        return self._propose(actor, lambda ctx, conn: household_proposals.keep_in_pot(
+            ctx, conn, exchange_ref, pot, new_pot, place, kept_on), client_key)
+
+    def propose_pay_from_pot(self, delegation: str | None, pot: str, amount: str, currency: str,
+                             description: str, paid_on: str | None = None,
+                             payment: dict | None = None, *,
+                             client_key: str | None = None) -> dict:
+        actor = self._authorize(delegation, "CREATE")
+        return self._propose(actor, lambda ctx, conn: household_proposals.pay_from_pot(
+            ctx, conn, actor, pot, amount, currency, description, paid_on, payment), client_key)
+
+    def propose_pot_place(self, delegation: str | None, pot: str, place: str, *,
+                          client_key: str | None = None) -> dict:
+        actor = self._authorize(delegation, "CREATE")
+        return self._propose(actor, lambda ctx, conn: household_proposals.pot_place(
+            ctx, conn, pot, place), client_key)
+
+    def propose_debt(self, delegation: str | None, who: str, direction: str, amount: str,
+                     currency: str, started_on: str | None = None,
+                     monthly_amount: str | None = None, ends_on: str | None = None,
+                     note: str | None = None, payments: list[dict] | None = None, *,
+                     client_key: str | None = None) -> dict:
+        actor = self._authorize(delegation, "CREATE")
+        return self._propose(actor, lambda ctx, conn: household_proposals.record_debt(
+            ctx, conn, actor, who, direction, amount, currency, started_on, monthly_amount,
+            ends_on, note, payments), client_key)
+
+    def propose_debt_entry(self, delegation: str | None, debt_ref: str, kind: str, amount: str,
+                           on: str | None = None, note: str | None = None,
+                           payment: dict | None = None, *,
+                           client_key: str | None = None) -> dict:
+        actor = self._authorize(delegation, "CREATE")
+        return self._propose(actor, lambda ctx, conn: household_proposals.debt_entry(
+            ctx, conn, actor, debt_ref, kind, amount, on, note, payment), client_key)
+
     def _propose(self, actor: str, prepare: Callable[[Ctx, object], Proposal],
                  client_key: str | None) -> dict:
         """One CONFIRM, or the open one for the same content. With ``client_key`` the answer
@@ -396,22 +448,28 @@ class ReceivablesService:
         return self._guard(run)
 
     def _open_confirm(self, ctx: Ctx, conn, p: Proposal) -> dict:
-        """A command already completed with this key today, an exchange with the same VES
-        reference, or an open exchange CONFIRM with it, makes the proposal a
-        ``possible_duplicate`` whose payload carries a nonce ([Es otro]). An open CONFIRM for
-        the same content whose defaulted date is stale is resolved ``superseded`` (no
-        intervention) and replaced by this one, so only one of them can record (R63)."""
+        """A command already completed with this key today, a natural duplicate
+        (``Proposal.duplicate_of``), or an open exchange CONFIRM with the same VES reference,
+        makes the proposal a ``possible_duplicate`` whose payload carries a nonce ([Es otro]).
+        One of ``STATES`` is never a duplicate: it carries the nonce, so that "yes" records it
+        again, and is asked as a new one.
+        An open CONFIRM for the same content whose defaulted date is stale is resolved
+        ``superseded`` (no intervention) and replaced by this one, so only one of them can
+        record (R63); so is one of a payout, a debt or an entry of it that was recorded since,
+        which "yes" refuses."""
         key = content_key(p.command, p.payload, ctx.now)
         dedupe = f"CONFIRM:{lookup_key(p)}"
         item = self._rx.pending_by_dedupe(conn, self._ws, dedupe)
-        if item is not None and not _current_defaults(item, p, ctx.now):
+        if item is not None and (not _current_defaults(item, p, ctx.now)
+                                 or _recorded_since(ctx, conn, item)):
             self._queue.resolve(conn, self._ws, item.code, SUPERSEDED, human=False)
             logger.info("receivables proposal superseded: command=%s", p.command)
             item = None
         if item is None:
             done = self._rx.command_result(conn, self._ws, key)
             duplicate_of = p.duplicate_of or self._open_ves_confirm(conn, p)
-            repeated = done is not None or duplicate_of is not None
+            again = done is not None or duplicate_of is not None
+            repeated = again and p.command not in STATES
             status = "possible_duplicate" if repeated else "confirmation_required"
             echo = p.echo if not repeated else {
                 **p.echo, "duplicate_of": duplicate_of or _result_ref(done)}
@@ -419,7 +477,7 @@ class ReceivablesService:
                 conn, self._ws, PendingKind.CONFIRM,
                 DUPLICATE_OPTIONS if repeated else CONFIRM_OPTIONS,
                 {"command": p.command, "payload": p.payload, "key": key,
-                 "nonce": uuid.uuid4().hex[:12] if repeated else None,
+                 "nonce": uuid.uuid4().hex[:12] if again else None,
                  "status": status, "echo": echo, "high_value": p.high_value}, dedupe)
             # the proposal's answer shows it: the cron only re-sends it if unanswered
             self._rx.mark_pending_delivered(conn, self._ws, item.code, ctx.now, resolve=False)
@@ -509,7 +567,7 @@ class ReceivablesService:
             def effect(conn) -> dict:
                 self._queue.resolve(conn, self._ws, item.code, "yes", human=True)
                 if not stored.get("nonce"):
-                    self._no_ves_duplicate(conn, stored)
+                    self._no_duplicate(ctx, conn, stored)
                 return commands.execute(ctx, conn, stored["command"], stored["payload"])
 
             out = self._run(actor, key, stored["command"], stored["payload"], effect)
@@ -521,15 +579,19 @@ class ReceivablesService:
             return {"ok": True, "status": _CONFIRM_STATUS[value], "code": item.code}
         return self._answer(actor, item, value, close)
 
-    def _no_ves_duplicate(self, conn, stored: dict) -> None:
-        """At "yes", an exchange whose VES reference a live exchange already has is a
-        ``possible_duplicate``; the CONFIRM stays open (R43)."""
-        h = stored["payload"].get("ves_reference_hash") if stored["command"] == "exchange" \
-            else None
-        same = self._rx.exchange_by_ves_hash(conn, self._ws, h) if h else None
-        if same is not None:
+    def _no_duplicate(self, ctx: Ctx, conn, stored: dict) -> None:
+        """At "yes", an exchange whose VES reference a live exchange already has, or a payout, a
+        debt or an entry of it like a live one (``household_proposals.recorded``), recorded
+        since the proposal, is a ``possible_duplicate``; the CONFIRM stays open (R43)."""
+        payload, ref = stored["payload"], None
+        if stored["command"] == "exchange" and payload.get("ves_reference_hash"):
+            same = self._rx.exchange_by_ves_hash(conn, self._ws, payload["ves_reference_hash"])
+            ref = f"C{same.number}" if same is not None else None
+        else:
+            ref = household_proposals.recorded(ctx, conn, stored["command"], payload)
+        if ref is not None:
             raise CommandRefused({"ok": False, "error": "possible_duplicate",
-                                  "duplicate_of": f"C{same.number}"})
+                                  "duplicate_of": ref})
 
     def _link(self, ctx: Ctx, actor: str, item: PendingItem, value: str) -> dict:
         """LINK_FUNDING / PREVIOUS_UNPAID. A stale answer (the exchange was paid or reversed,
@@ -561,7 +623,8 @@ class ReceivablesService:
         queue.resolve(conn, ws, item.code, "stale", human=False)
         if item.kind is PendingKind.PREVIOUS_UNPAID:
             ex = rx.exchange_by_ref(conn, ws, item.payload.get("exchange_ref") or "")
-            if ex is not None and rx.live_funding_for_exchange(conn, ex.id) is None:
+            if (ex is not None and rx.live_funding_for_exchange(conn, ex.id) is None
+                    and rx.exchange_pot_ref(conn, ex.id) is None):
                 after = item.payload.get("after_ref") or f"C{ex.number}"
                 return {"ok": True, "status": "asked_again",
                         "code": ask_previous_unpaid(rx, conn, ws, ex, after, queue, ctx.now).code}
@@ -571,6 +634,7 @@ class ReceivablesService:
         mv = rx.movement_current(conn, ws, movement) if movement else None
         if (mv is not None and mv.currency == "EUR" and mv.amount_minor < 0
                 and rx.live_funding_for_movement(conn, mv.id) is None
+                and rx.movement_link(conn, mv.id) is None
                 and rx.movement_role(conn, mv.id) is None):
             return {"ok": True, "status": "asked_again",
                     "code": ask_link_funding(rx, conn, ws, mv.id, queue).code}

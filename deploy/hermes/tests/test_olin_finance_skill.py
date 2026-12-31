@@ -34,7 +34,11 @@ MCP_URL = "http://127.0.0.1:9934/gateway/finance/"
 # The skill is hidden from the index unless every one of these is connected (spec §8.3).
 REQUIRED_TOOLS = ("finance_overview", "finance_receivables", "finance_record_exchange",
                   "finance_record_receipt", "finance_resolve_pending", "finance_pending",
-                  "finance_movements", "finance_summary")
+                  "finance_movements", "finance_summary", "finance_keep_in_pot",
+                  "finance_pay_from_pot", "finance_set_pot_place", "finance_record_debt",
+                  "finance_debt_entry")
+HOUSEHOLD_TOOLS = REQUIRED_TOOLS[-5:]
+RUNBOOK_HOUSEHOLD = ROOT / "docs" / "runbooks" / "finance-household.md"
 MONEY = re.compile(r"(?:[€$£]\s?\d|\d[\d.,]*\s?(?:€|EUR|USD|VES)\b)")
 
 
@@ -130,7 +134,7 @@ def test_skill_covers_every_refusal_code_the_mcp_server_returns():
 
 def test_skill_covers_every_receivables_tool_and_error_code():
     tools = _mcp_tools(RECEIVABLES_TOOLS)
-    assert len(tools) == 14
+    assert len(tools) == 19
     body = _body()
     for tool in tools:
         assert _hermes_mcp_name("finance", tool) in body, tool
@@ -520,7 +524,7 @@ def test_memory_scan_counts_cron_output_files_and_verify_counts_tools():
     assert not re.search(r"\b(cat|less|head|tail)\b[^\n]*cron/output", text)  # counts only
     verify = _case(text, "verify")
     assert "tail -n 20" not in verify
-    assert "(expect 17)" in verify
+    assert "(expect 22)" in verify
 
 
 # --- fix round 1: the I2 runbook -----------------------------------------------------------
@@ -593,7 +597,7 @@ def test_skill_teaches_a_negative_fund_opening_as_advancing():
             in what_to_pass)
     confirmations = _flat(_section(_body(), "## Confirmations")).lower()
     assert '"guardas <held>' in confirmations
-    assert '"lo estás adelantando tú: <held>' in confirmations
+    assert '"le estás adelantando: <held>' in confirmations
 
 
 def test_checklist_marks_the_node_assumptions_as_verified():
@@ -682,9 +686,9 @@ def test_skill_shows_the_partner_option():
     assert "`PARTNER`" in body and "Es del socio (un favor)" in body
 
 
-def test_skill_version_is_2_1_0():
+def test_skill_version_is_2_2_0():
     front, _ = _split()
-    assert re.search(r"^version: 2\.1\.0$", front, re.M)
+    assert re.search(r"^version: 2\.2\.0$", front, re.M)
 
 
 def test_movements_runbook_has_smoke_timing_census_and_partner_rollback_check():
@@ -744,3 +748,175 @@ def test_skill_explains_a_null_exchange_ref_and_the_stale_flag():
     flat = _flat(_body())
     assert "`ref` is the F<n>, or null" in flat and "same `ref` is the same split" in flat
     assert "`accounts` `stale`" in flat
+
+
+# --- pots and other debts (skill 2.2.0) ------------------------------------------------------
+
+POTS = "## Pots and other debts"
+
+
+def test_skill_teaches_pots_and_other_debts():
+    front, body = _split()
+    section = _flat(_section(body, POTS))
+    for tool in HOUSEHOLD_TOOLS:
+        name = _hermes_mcp_name("finance", tool)
+        assert name in section and name in front, tool
+    for phrase in ('"guárdalo en el pote de <alias>"', '"saca … del pote de <alias>"',
+                   '"<alias> me debe … aparte de los cambios"', '"pagué … del préstamo"',
+                   "`new_pot` true only after the owner says to create it",
+                   "¿es de los cambios o una deuda aparte?", "le estás adelantando",
+                   "Ask for the date and the account instead of guessing",
+                   "money the owner holds for others",
+                   "what each relative owes does not change"):
+        assert phrase in section, phrase
+    assert not re.search(r"\d{3,}", section)
+
+
+def test_skill_old_rules_allow_for_pots_and_other_debts():
+    body = _body()
+    flat = _flat(body)
+    tools = _flat(_section(body, "## Exchanges: which tool"))
+    for phrase in ("For what a person owes from the exchanges, never record a bank payment",
+                   "Finance does not match those by itself", "`OPEN`, `PAID` or `POT`",
+                   "`W<n>`, `D<n>`, `D<n>-<k>`", "turns an exchange debt into a gift",
+                   'a correction to `"0"`'):
+        assert phrase in tools, phrase
+    confirmations = _flat(_section(body, "## Confirmations"))
+    assert "`W<n>`, `D<n>` or `D<n>-<k>`" in confirmations
+    owes = _flat(_section(body, "## Who owes what"))
+    for phrase in ("`other_debts`", "`OWED_TO_ME`", "`I_OWE`", "le estás adelantando",
+                   "Otras deudas (aparte de los cambios)", "never add them to the exchange"):
+        assert phrase in owes, phrase
+    linked = _row(body, "already_linked")
+    assert "`W<n>`" in linked and "`D<n>`" in linked
+    assert "| `OTHER_DEBT` |" in body
+    summary = flat[flat.index("### Summary:"):flat.index("## Who owes what")]
+    assert "`other_debt`" in summary and "in the USD block" in summary
+
+
+def test_household_runbook_covers_backup_setting_checks_and_rollback():
+    text = RUNBOOK_HOUSEHOLD.read_text(encoding="utf-8")
+    for needle in ("finance-movements.md", "episteck-backup.service",
+                   "FINANCE_DEFAULT_HELP_PERSON", "finance.env", "[OWN TERMINAL]",
+                   "22 (expect 22)", "PREV_SHA", "owner's permission"):
+        assert needle in text, needle
+    rollback = _flat(_section(text, "## 6. Rollback"))
+    assert "owed again" in rollback and "Tell the owner first" in rollback
+    schema = (FINANCE / "store" / "household_schema.py").read_text(encoding="utf-8")
+    for table in re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)\(", schema):
+        assert f"'{table}'" in text, table
+
+
+def test_skill_keeps_each_debt_in_its_own_currency():
+    section = _flat(_section(_body(), POTS))
+    for phrase in ("`amount` is in the debt's `currency`, as `other_debts` gives it",
+                   "ask how much of the debt it covers, and never convert", "bolívares",
+                   "`currency` (`USD` or `EUR`; ask if not said), `started_on`"):
+        assert phrase in section, phrase
+    # The reason: the tool takes no currency for an entry.
+    source = RECEIVABLES_TOOLS.read_text(encoding="utf-8")
+    signature = re.search(r"def finance_debt_entry\((.*?)\) -> dict", source, re.S).group(1)
+    assert "currency" not in signature
+
+
+def test_skill_has_no_dead_end_for_pots_and_other_debts():
+    body = _body()
+    section = _flat(_section(body, POTS))
+    for phrase in ("`finance_set_pot_place` back to `place_before`",
+                   "Only when keeping an exchange",
+                   "`NOT_EXCHANGE`, with `remember` false"):
+        assert phrase in section, phrase
+    not_found = _flat(_row(body, "not_found"))
+    for phrase in ("shared account", "without `payment`", "count as their income or spending",
+                   "without the owner's yes"):
+        assert phrase in not_found, phrase
+    owes = _flat(_section(body, "## Who owes what"))
+    total = owes[owes.index('"¿Cuánto me deben en total?"'):]
+    assert "`to_fix`" in total[:total.index("Give no single total")]
+    assert "written name" in owes and "call again without `counterparty`" in owes
+    money = _flat(_section(body, '## "¿Dónde está mi dinero?"'))
+    assert "`amount` above zero" in money and "le estás adelantando" in money
+    assert "lo estás adelantando" not in body
+    assert "help only when the line is for somebody" in _flat(body)
+
+
+def test_skill_follows_a_named_bank_payment_until_it_posts():
+    body, source = _body(), _receivables_source()
+    section = _flat(_section(body, POTS))
+    for phrase in ("Money that came in can be named only once the bank has posted it",
+                   "Money that went out can be named while it is still pending",
+                   "Finance may ask first what it was"):
+        assert phrase in section, phrase
+    assert '{"reason": "pending"}' in source
+    assert "wait until it posts, then propose again" in _row(body, "pending")
+    notice = _row(body, "booked_amount_changed")
+    assert "<ref>: <amount_before> → <amount_after> <currency>" in notice
+    assert "Lo que registré no ha cambiado" in notice
+    for key in ("amount_before", "amount_after"):
+        assert f'"{key}"' in source and f"`{key}`" in body, key
+    keys = _flat(_section(body, "## Notices"))
+    for phrase in ("`mcp__finance__finance_reverse` of the `ref`", "record it again",
+                   "Undoing a `D<n>` takes its entries with it",
+                   "When what was recorded is already right, there is nothing to do"):
+        assert phrase in keys, phrase
+
+
+def test_skill_says_what_a_debt_given_away_does_to_the_month():
+    body = _body()
+    given = _flat(_section(body, POTS))
+    given = given[given.index("**A debt given away**"):given.index("**How it was paid.**")]
+    for phrase in ("Nothing paid back: propose `mcp__finance__finance_reverse` of the `D<n>`",
+                   "counts as the owner's spending again",
+                   'Part paid back: settle it with a `CORRECTION` to `"0"`',
+                   "the gift will not show in the month or in the family help",
+                   'A debt the owner owes and no longer has to pay: a `CORRECTION` to `"0"`'):
+        assert phrase in given, phrase
+    assert "also when the owner gives it away" not in _flat(body)
+
+
+def test_skill_offers_what_a_pot_holds_in_another_currency():
+    section = _flat(_section(_body(), POTS))
+    assert '"other_balances"' in _receivables_source()
+    for phrase in ("`other_balances` (what the pot holds in its other currencies",
+                   "ask how much of that currency to take out instead; never convert"):
+        assert phrase in section, phrase
+
+
+def test_skill_never_calls_a_mixed_transfer_not_exchange_nor_hides_candidates():
+    body = _body()
+    section = _flat(_section(body, POTS))
+    for phrase in ("the money will count as their income",
+                   "Never `NOT_EXCHANGE` when part of that transfer pays the exchanges",
+                   "naming the person records the whole transfer for the exchanges"):
+        assert phrase in section, phrase
+    assert "or be in a shared account" in _row(body, "not_found")
+    owes = _flat(_section(body, "## Who owes what"))
+    assert "When nothing is there either, still show the `candidates`" in owes
+
+
+def test_skill_tells_two_accounts_of_one_bank_apart():
+    body = _body()
+    named = '"<institution> <currency> <type>"'
+    assert f"{named} when two accounts share bank and currency" in _flat(
+        _section(body, "## Who owes what"))
+    money = _flat(_section(body, '## "¿Dónde está mi dinero?"'))
+    assert f"({named}) is only the one with that `currency` and `type`" in money
+
+
+def test_household_runbook_closes_confirmations_before_a_rollback():
+    text = RUNBOOK_HOUSEHOLD.read_text(encoding="utf-8")
+    rollback = _flat(_section(text, "## 6. Rollback"))
+    for phrase in ("Close the open confirmations first, while the new image still runs",
+                   "answers `internal_error` and nothing is written",
+                   'The owner answers "Aún no", never with a payment',
+                   "undo its `W<n>`, or its `F<n>` if that payment was not for it",
+                   "the owner's part counts twice in the summary, in EUR and in USD"):
+        assert phrase in rollback, phrase
+    assert rollback.index("Close the open confirmations") < rollback.index("then the image")
+
+
+def test_movements_runbook_asks_for_the_skill_that_is_released():
+    text = RUNBOOK_MOVEMENTS.read_text(encoding="utf-8")
+    assert "2.1.0" not in text and "2.2.0" in text
+    rollback = _flat(_section(RUNBOOK_HOUSEHOLD.read_text(encoding="utf-8"), "## 6. Rollback"))
+    assert "still sits in the pot's balance" in rollback

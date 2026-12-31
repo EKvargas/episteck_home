@@ -64,8 +64,8 @@ def _validate(repo: ReceivablesRepository, conn, ws: str, kind: ReceiptKind, pay
 def _check_movement(repo: ReceivablesRepository, conn, ws: str, movement_id: str,
                     currency: str, amount_minor: int) -> None:
     """A receipt's bank movement (R30): the current version (BOOKED successor followed) of an
-    incoming movement in the receipt's currency and amount, with no live receipt, funding or
-    role on its root. Refusals are ``ValidationError("movement")`` with a ``reason``."""
+    incoming movement in the receipt's currency and amount, with no live receipt, funding,
+    role or link on its root. Refusals are ``ValidationError("movement")`` with a ``reason``."""
     mv = repo.movement_current(conn, ws, movement_id)
     if mv is None:
         raise ValidationError("movement", {"reason": "unknown"})
@@ -82,6 +82,8 @@ def _check_movement(repo: ReceivablesRepository, conn, ws: str, movement_id: str
             "amount": format_minor(amount_minor, currency)})
     if repo.live_funding_for_movement(conn, movement_id) is not None:
         raise ValidationError("movement", {"reason": "funded"})
+    if repo.movement_link(conn, movement_id) is not None:
+        raise ValidationError("movement", {"reason": "linked"})
     if repo.movement_role(conn, movement_id) is not None:
         raise ValidationError("movement", {"reason": "classified"})
 

@@ -4,8 +4,8 @@ Scoping: reads that take ``ws`` are workspace-scoped. Reads keyed by a globally 
 are id-scoped and take no workspace: ``current_lines``, ``exchange_lines``,
 ``live_funding_for_exchange``,
 ``live_funding_for_movement``, ``funding_shares``, ``live_receipt_for_movement``,
-``movement_role``, ``live_role_ids_for_movement``, ``movement_root``, ``movement_rowid`` and
-``is_live``.
+``movement_role``, ``live_role_ids_for_movement``, ``movement_root``, ``movement_rowid``,
+``exchange_pot_ref``, ``movement_link`` and ``is_live``.
 ``usd_per_eur_on`` reads the global ECB table. Callers pass only ids they obtained from a
 workspace-scoped read.
 
@@ -45,6 +45,7 @@ IGNORE: Literal["IGNORE"] = "IGNORE"
 REVOCABLE_TABLES = frozenset({
     "exchange", "funding", "funding_share", "ledger_entry", "receipt", "allocation",
     "payer_rule", "movement_role", "partner_identifier",
+    "pot_move", "other_debt", "other_debt_entry", "movement_link",
 })
 
 
@@ -256,6 +257,11 @@ class ReceivablesRepository:
         conn.execute("UPDATE counterparty SET opening=? WHERE workspace_id=? AND id=?",
                      (opening.value if opening else None, ws, cp_id))
 
+    def set_settles_to(self, conn, ws: str, cp_id: str, value: str) -> None:
+        """Where a pot's money is: an account id or ``CASH_ABROAD`` (working state)."""
+        conn.execute("UPDATE counterparty SET settles_to=? WHERE workspace_id=? AND id=?",
+                     (value, ws, cp_id))
+
     # --- exchanges and fundings --------------------------------------------------
     def insert_exchange(self, conn, ex: Exchange, lines: Sequence[ExchangeLine]) -> None:
         self._check_lines(ex.id, lines)
@@ -295,10 +301,13 @@ class ReceivablesRepository:
         return [_line(r) for r in rows]
 
     def open_exchanges(self, conn, ws: str) -> list[Exchange]:
+        """The live exchanges still owed to the partner: neither paid nor kept in a pot."""
         rows = conn.execute(
             f"SELECT e.* FROM exchange e WHERE e.workspace_id=? AND {_live('exchange', 'e')} "
             "AND NOT EXISTS (SELECT 1 FROM funding_exchange fe JOIN funding f ON f.id=fe.funding_id "
-            f"WHERE fe.exchange_id=e.id AND {_live('funding', 'f')}) ORDER BY e.number",
+            f"WHERE fe.exchange_id=e.id AND {_live('funding', 'f')}) "
+            "AND NOT EXISTS (SELECT 1 FROM pot_move p WHERE p.exchange_id=e.id "
+            f"AND p.kind='KEEP' AND {_live('pot_move', 'p')}) ORDER BY e.number",
             (ws,)).fetchall()
         return [_exchange(r) for r in rows]
 
@@ -902,6 +911,22 @@ class ReceivablesRepository:
             seen.add(nxt)
             current = nxt
 
+    # --- household facts read by the receivables side ----------------------------
+    def exchange_pot_ref(self, conn, exchange_id: str) -> str | None:
+        """``W<n>`` of the live KEEP that holds this exchange in a pot."""
+        r = conn.execute(
+            f"SELECT p.number FROM pot_move p WHERE p.exchange_id=? AND p.kind='KEEP' "
+            f"AND {_live('pot_move', 'p')} ORDER BY p.rowid LIMIT 1", (exchange_id,)).fetchone()
+        return f"W{r['number']}" if r else None
+
+    def movement_link(self, conn, movement_id: str) -> str | None:
+        """Root-aware: the ref this movement (or its PENDING/BOOKED sibling) is tied to."""
+        r = conn.execute(
+            f"SELECT m.ref FROM movement_link m WHERE m.movement_id=? "
+            f"AND {_live('movement_link', 'm')} ORDER BY m.rowid LIMIT 1",
+            (self.movement_root(conn, movement_id),)).fetchone()
+        return r["ref"] if r else None
+
     def movement_by_id(self, conn, ws: str, movement_id: str) -> domain.Movement | None:
         """That row itself (no successor followed); ``None`` if unknown."""
         r = conn.execute("SELECT * FROM movement WHERE workspace_id=? AND id=?",
@@ -923,8 +948,8 @@ class ReceivablesRepository:
         return _movement(r) if r is not None else None
 
     def unlinked_partner_payments(self, conn, ws: str) -> list[domain.Movement]:
-        """Current outgoing EUR movements to a live partner IBAN whose root has no live role
-        and no live funding, oldest first. A superseded PENDING row shows as its successor."""
+        """Current outgoing EUR movements to a live partner IBAN whose root has no live role,
+        funding or link, oldest first. A superseded PENDING row shows as its successor."""
         rows = conn.execute(
             "SELECT m.* FROM movement m WHERE m.workspace_id=? AND m.currency='EUR' "
             "AND m.amount_minor<0 AND m.id NOT IN (SELECT supersedes_id FROM movement "
@@ -934,7 +959,8 @@ class ReceivablesRepository:
             (ws,)).fetchall()
         return [m for m in map(_movement, rows)
                 if self.movement_role(conn, m.id) is None
-                and self.live_funding_for_movement(conn, m.id) is None]
+                and self.live_funding_for_movement(conn, m.id) is None
+                and self.movement_link(conn, m.id) is None]
 
     def movements_after(self, conn, ws: str, rowid: int) -> list[tuple[int, domain.Movement]]:
         rows = conn.execute("SELECT rowid AS rid, * FROM movement WHERE workspace_id=? "
@@ -997,7 +1023,8 @@ class ReceivablesRepository:
     def interpretation_facts(self, conn, ws: str) -> InterpretationFacts:
         """Everything ``interpret`` needs, each map built with the same "live" conditions as the
         single-row method it mirrors (``live_funding_for_movement``, ``live_receipt_for_movement``,
-        ``movement_role``, ``pending_by_dedupe``, ``rule_for``, ``movement_root``)."""
+        ``movement_role``, ``pending_by_dedupe``, ``rule_for``, ``movement_root``,
+        ``movement_link``)."""
         supersedes = {r["id"]: r["supersedes_id"] for r in conn.execute(
             "SELECT id, supersedes_id FROM movement WHERE workspace_id=? "
             "AND supersedes_id IS NOT NULL", (ws,))}
@@ -1054,9 +1081,23 @@ class ReceivablesRepository:
             "ON c.id=a.counterparty_id AND c.workspace_id=a.workspace_id "
             "WHERE a.workspace_id=? AND c.kind=? ORDER BY a.rowid",
             (ws, CounterpartyKind.PERSON.value))}
+        links: dict[str, str] = {}
+        link_labels: dict[str, str] = {}
+        for r in conn.execute(  # oldest live link wins; D<n>-<k> carries the label of D<n>
+                "SELECT m.movement_id, m.ref, COALESCE(c.label, d.label) AS label "
+                "FROM movement_link m "
+                "LEFT JOIN pot_move p ON p.workspace_id=m.workspace_id AND m.ref='W'||p.number "
+                "LEFT JOIN counterparty c ON c.id=p.pot_id "
+                "LEFT JOIN other_debt d ON d.workspace_id=m.workspace_id "
+                "AND (m.ref='D'||d.number OR m.ref LIKE 'D'||d.number||'-%') "
+                f"WHERE m.workspace_id=? AND {_live('movement_link', 'm')} ORDER BY m.rowid",
+                (ws,)):
+            links.setdefault(r["movement_id"], r["ref"])
+            link_labels[r["ref"]] = r["label"]
         return InterpretationFacts(
             supersedes, fundings, receipts, roles, questions, self.partner_hashes(conn, ws),
-            frozenset(self.own_hashes(conn, ws)), rules, counterparties, person_names)
+            frozenset(self.own_hashes(conn, ws)), rules, counterparties, person_names, links,
+            link_labels)
 
     def current_movements_between(self, conn, ws: str, account_ids: Sequence[str], since: date,
                                   until: date) -> list[tuple[int, domain.Movement]]:

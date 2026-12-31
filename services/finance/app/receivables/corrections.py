@@ -18,7 +18,9 @@ from ..money import format_minor
 from ..store.receivables_repo import MAX_LINE_POSITION, ReceivablesRepository
 from .allocation import OpenLine
 from .explain import ask_explain_incoming
-from .funding import FundingSplit, funding_day, reverse_funding, split_funding, write_eur_charges
+from .funding import (
+    FundingSplit, funding_day, refuse_kept, reverse_funding, split_funding, write_eur_charges,
+)
 from .ledger import (
     DEBT_CURRENCIES, LineInput, ValidationError, charge_usd_lines, new_lines, reverse_entry,
     validate_lines,
@@ -27,14 +29,16 @@ from .model import (
     OWNER, Counterparty, CounterpartyKind, EntryKind, Exchange, ExchangeLine, Funding,
     LedgerEntry, Opening, Receipt, ReceiptKind,
 )
+from .other_debts import undo_debt
 from .pending import PendingQueue
+from .pots import undo_pot_move
 from .receipts import (
     consume_credits, release_charges, release_opening, reverse_receipt_adjustments,
 )
 
 Touched = list[tuple[str, str]]  # (payer id, currency) whose credits are applied again
 
-_FACT_REF = re.compile(r"([CFRE])(\d{1,9})", re.IGNORECASE | re.ASCII)
+_FACT_REF = re.compile(r"[CFREW]\d{1,9}|D\d{1,9}(-\d{1,9})?", re.IGNORECASE | re.ASCII)
 _EXCHANGE_TARGET = re.compile(r"\s*(C\d{1,9})\s*:\s*(.+?)\s*", re.IGNORECASE | re.ASCII)
 _DEBTORS = (CounterpartyKind.PERSON, CounterpartyKind.FUND)
 
@@ -75,13 +79,15 @@ def correct_exchange(repo: ReceivablesRepository, conn, ws: str, exchange_id: st
     ``total_usd_minor`` ``None`` lets the total follow the new lines; a given total must equal
     their sum. A paid exchange keeps its funding and EUR: shares and EUR charges are recomputed
     for every exchange of that funding (the implied rate changes for all of them). Refused
-    below what was already applied to a payer (§6.8 limit) and while a line is forgiven.
+    below what was already applied to a payer (§6.8 limit), while a line is forgiven and while
+    the exchange is kept in a pot (the pot holds the total it had).
     ``queue`` is required (R30): re-applied credits close their small differences with a notice.
     Returns the exchange; its header total stays the registration figure.
     """
     ex = repo.exchange_by_id(conn, ws, exchange_id)
     if ex is None:
         raise ValidationError("exchange")
+    refuse_kept(repo, conn, ex.id)
     if not lines:
         raise ValidationError("lines")
     if len(lines) > MAX_LINE_POSITION + 1:
@@ -328,14 +334,14 @@ def record_opening(repo: ReceivablesRepository, conn, ws: str, cp_id: str, curre
 def reverse(repo: ReceivablesRepository, conn, ws: str, ref: str, reason: str,
             queue: PendingQueue, now: datetime) -> dict:
     """Undoes one fact by its human ref: ``F<n>`` a funding, ``R<n>`` a receipt, ``E<n>`` an
-    OPENING/ADJUSTMENT/FORGIVE, ``C<n>`` an exchange without a live funding, and
+    OPENING/ADJUSTMENT/FORGIVE, ``C<n>`` an exchange neither paid nor kept in a pot, ``W<n>``
+    a pot move, ``D<n>`` a debt outside the exchanges, ``D<n>-<k>`` one entry of it, and
     ``<label> rule`` (or ``rule:<label>``) the payer rules that send money to that counterparty.
     """
     text = ref.strip()
-    m = _FACT_REF.fullmatch(text)
-    if m:
+    if _FACT_REF.fullmatch(text):
         handler = {"F": _reverse_funding, "R": _reverse_receipt, "E": _reverse_entry,
-                   "C": _reverse_exchange}[m[1].upper()]
+                   "C": _reverse_exchange, "W": undo_pot_move, "D": undo_debt}[text[0].upper()]
         return handler(repo, conn, ws, text, reason, queue, now)
     low = text.lower()
     label = text[5:] if low.startswith("rule:") else text[:-5] if low.endswith(" rule") else ""
@@ -428,6 +434,7 @@ def _reverse_exchange(repo: ReceivablesRepository, conn, ws: str, ref: str, reas
     funding = repo.live_funding_for_exchange(conn, ex.id)
     if funding is not None:  # reverse the funding first (F<n>)
         raise ValidationError("funded", {"funding_ref": f"F{funding.number}"})
+    refuse_kept(repo, conn, ex.id)  # undo the pot move first (W<n>)
     charges = [*repo.effective_charges_for_exchange(conn, ws, ex.id, "USD"),
                *repo.effective_charges_for_exchange(conn, ws, ex.id, "EUR")]
 
