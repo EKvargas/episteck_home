@@ -1,5 +1,5 @@
 import type { DebtRow, FinanceDashboard } from '@/integration/finance/finance-contract';
-import { rateText, toFixText } from '@/integration/finance/finance-copy';
+import { rateText, referenceText, toFixText } from '@/integration/finance/finance-copy';
 import { amount, approx } from '@/integration/finance/finance-format';
 import { barShares, debtLine, debtSums, noneOwed, ownAndMarket } from './finance-view';
 import { Legend, LineChart, type Series } from './LineChart';
@@ -33,8 +33,12 @@ function DebtRows({ rows, today, bars = false }: { rows: DebtRow[]; today: strin
 function Rates({ rates }: { rates: FinanceDashboard['rates'] }) {
   const { days, own, market } = ownAndMarket(rates.exchanges);
   const comparison = rateText(rates.averageDiffPct);
-  const series: Series[] = [{ name: 'Tu tasa', tone: 'own', values: own }];
-  if (market.some((value) => value !== null)) series.unshift({ name: 'Dólar paralelo', tone: 'other', values: market });
+  const reference = referenceText(rates);
+  const series: Series[] = [
+    { name: 'Dólar paralelo', tone: 'other', values: market, gap: 'sin referencia' }, { name: 'Tu tasa', tone: 'own', values: own },
+  ];
+  // The market keeps its place in the value box; without any rate it has no line to explain.
+  const drawn = series.filter(({ values }) => values.some((value) => value !== null));
   return (
     <section className={styles.card}>
       <div>
@@ -46,12 +50,12 @@ function Rates({ rates }: { rates: FinanceDashboard['rates'] }) {
           {comparison !== null && (
             <p><b>{comparison.lead}</b> <span className={styles.muted}>{comparison.rest}</span></p>
           )}
-          <Legend items={[...series].reverse()} />
+          <Legend items={drawn.reverse()} />
           <LineChart
             places={days} series={series} format={(value) => amount(Math.round(value * 100), 'VES')}
             ends={[days[0], days[days.length - 1]]} dots
           />
-          <p className={styles.muted}>Referencia: DolarApi. No es una oferta.</p>
+          {reference !== null && <p className={styles.muted}>{reference}</p>}
         </>
       )}
     </section>

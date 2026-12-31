@@ -1,10 +1,10 @@
-import type { FinanceDashboard, HeldMoney, Pot } from '@/integration/finance/finance-contract';
+import type { FinanceDashboard } from '@/integration/finance/finance-contract';
 import { placeText } from '@/integration/finance/finance-copy';
 import { amount } from '@/integration/finance/finance-format';
-import { moveLine, potsNote, potSums } from './finance-view';
+import { noPotsText, potCards, potsNote, potSums } from './finance-view';
 import styles from './finance.module.css';
 
-function PotCard({ pot }: { pot: Pot }) {
+function PotCard({ pot }: { pot: ReturnType<typeof potCards>[number] }) {
   const { label, currency, balanceMinor: balance, moves } = pot;
   const advanced = balance !== null && balance < 0;
   // An advanced pot has no money to be anywhere; one of unknown balance only says a place it has.
@@ -22,25 +22,22 @@ function PotCard({ pot }: { pot: Pot }) {
       </div>
       {moves.length > 0 && (
         <ul className={styles.rows}>
-          {moves.map((move, i) => {
-            const line = moveLine(move, currency);
-            return (
-              <li key={`${move.ref} ${i}`}>
-                <b>{line.what}</b>
-                <b className={styles.number}>{line.amount}</b>
-                <small>{line.when}</small>
-              </li>
-            );
-          })}
+          {moves.map((move, i) => (
+            <li key={i}>
+              <b>{move.what}</b>
+              <b className={styles.number}>{move.amount}</b>
+              <small>{move.when}</small>
+            </li>
+          ))}
         </ul>
       )}
     </section>
   );
 }
 
-export function PotsTab({ pots, held }: { pots: FinanceDashboard['pots']; held: HeldMoney[] }) {
-  const [first, ...rest] = potSums(held);
-  const note = potsNote(held);
+export function PotsTab({ pots, have }: { pots: FinanceDashboard['pots']; have: FinanceDashboard['have'] }) {
+  const [first, ...rest] = potSums(have.held);
+  const note = potsNote(have);
   return (
     <>
       <section className={styles.card}>
@@ -54,11 +51,11 @@ export function PotsTab({ pots, held }: { pots: FinanceDashboard['pots']; held: 
           )}
         </div>
         {pots.length === 0
-          ? <p>No guardas dinero de nadie</p>
+          ? <p>{noPotsText(have.held)}</p>
           : <p className={styles.muted}>Es de tu familia, no tuyo.{note !== null && ` ${note}`}</p>}
       </section>
       {/* A pot is a label and a currency: the same person can have two. */}
-      {pots.map((pot) => <PotCard key={`${pot.label} ${pot.currency}`} pot={pot} />)}
+      {potCards(pots).map((pot) => <PotCard key={`${pot.label} ${pot.currency}`} pot={pot} />)}
     </>
   );
 }

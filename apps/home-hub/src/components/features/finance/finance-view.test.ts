@@ -1,22 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fullDashboard } from '../../../../test-support/finance-fixtures.mjs';
+import { aheadDashboard, fullDashboard, savingsPotDashboard } from '../../../../test-support/finance-fixtures.mjs';
 import { approx } from '../../../integration/finance/finance-format.ts';
-import { parseFinanceDashboard, type Account, type DebtRow, type FinanceDashboard, type HeldMoney, type SpendingMonth } from '../../../integration/finance/finance-contract.ts';
 import {
-  accountState, barShares, debtLine, firstLabelAt, hasModifier, helpAmounts, helpShares, inAccountsText, largestFirst, moveLine,
-  noneOwed, ownAndMarket, paceLines, parseTab, peopleText, periodView, potsNote, staleRateText, trendRange, unvaluedText, updatedText,
-  wholeEuros,
+  parseFinanceDashboard, type Account, type DebtRow, type FinanceDashboard, type HeldMoney, type OpenItem, type Pot, type SpendingMonth,
+} from '../../../integration/finance/finance-contract.ts';
+import {
+  accountState, barShares, connectionsFirst, debtLine, debtSums, firstLabelAt, hasModifier, helpAmounts, helpShares, inAccountsText,
+  largestFirst, moveLine, noneOwed, noPotsText, ownAndMarket, paceLines, parseTab, peopleText, periodView, potCards, potsNote, potSums,
+  shortText, staleRateText, trendRange, unvaluedText, updatedText, wholeEuros,
 } from './finance-view.ts';
 
 const NB = '\u00a0';
 const TODAY = '2026-11-20';
 
-const full = (): FinanceDashboard => {
-  const parsed = parseFinanceDashboard(fullDashboard());
+const parse = (body: unknown): FinanceDashboard => {
+  const parsed = parseFinanceDashboard(body);
   assert.ok(parsed);
   return parsed;
 };
+const full = () => parse(fullDashboard());
 
 const month = (name: string, over: Partial<SpendingMonth> = {}): SpendingMonth => ({
   month: name, from: `${name}-01`, to: `${name}-30`, ownEurMinor: 0, helpEurMinor: 0, totalEurMinor: 0, incomeEurMinor: 0,
@@ -169,30 +172,147 @@ const held = (over: Partial<HeldMoney> = {}): HeldMoney => ({
   reason: null, ...over,
 });
 
+test('debtSums: one sum per currency over everybody, the largest in euros first', () => {
+  const { debts } = full();
+  assert.deepEqual(debtSums(debts.owedToMe), [`710${NB}$`, `71${NB}€`]);
+  assert.deepEqual(debtSums(debts.iOwe), [`300${NB}€`, `110${NB}$`]);
+  assert.deepEqual(debtSums([debt({ totalMinor: 90000 }), debt({ currency: 'EUR', totalMinor: 100, eurMinor: 100 })]), [`1${NB}€`, `900${NB}$`]);
+  assert.deepEqual(debtSums([]), []);
+});
+
+test('potSums: what the pots hold; no person, no empty or advanced pot and no unknown balance', () => {
+  // Fondo F 845 $, Pote P 40 € and 30 $ advanced, Pote Q unknown, and 50 $ that Familiar B paid ahead.
+  assert.deepEqual(potSums(full().have.held), [`845${NB}$`, `40${NB}€`]);
+  assert.deepEqual(potSums(parse(aheadDashboard()).have.held), []);
+  assert.deepEqual(potSums([held({ amountMinor: 0 }), held({ amountMinor: -3000 }), held({ amountMinor: null })]), []);
+  assert.deepEqual(potSums([held(), held({ label: 'Pote Q', amountMinor: 2000, subtracted: false, reason: 'cash_abroad' })]), [`30${NB}$`]);
+});
+
+const valued = (name: string, eurMinor: number | null) => ({ name, eurMinor }) as Account;
+/** Banco Uno counts in the total; Banco Tres is an account without a value in euros. */
+const haveOf = (rows: HeldMoney[], over: Partial<FinanceDashboard['have']> = {}) =>
+  ({ totalEurMinor: 100000, accounts: [valued('Banco Uno', 100000), valued('Banco Tres', null)], held: rows, ...over }) as FinanceDashboard['have'];
+
 test('potsNote says whether the pots are taken off the total', () => {
+  const potsNoteOf = (rows: HeldMoney[], over: Partial<FinanceDashboard['have']> = {}) => potsNote(haveOf(rows, over));
   const kept = held({ label: 'Pote Q', subtracted: false, reason: 'unknown_balance', amountMinor: null, place: null });
-  assert.equal(potsNote([held()]), 'Ya está restado de «Lo que tienes».');
-  assert.equal(potsNote([kept]), 'Todavía no está restado de «Lo que tienes».');
-  assert.equal(potsNote([held(), kept, { ...kept, label: 'Pote R' }]), 'Ya está restado de «Lo que tienes», salvo Pote Q y Pote R.');
+  assert.equal(potsNoteOf([held()]), 'Ya está restado de «Lo que tienes».');
+  assert.equal(potsNoteOf([kept]), 'Todavía no está restado de «Lo que tienes».');
+  assert.equal(potsNoteOf([held(), kept, { ...kept, label: 'Pote R' }]), 'Ya está restado de «Lo que tienes», salvo Pote Q y Pote R.');
   // Money in cash, or in an account the total leaves out, was never in the total.
   const outside = [
     held({ place: 'CASH_ABROAD', subtracted: false, reason: 'cash_abroad' }), held({ subtracted: false, reason: 'unknown_place' }),
   ];
-  assert.equal(potsNote(outside), 'No está en «Lo que tienes».');
-  assert.equal(potsNote([held(), ...outside]), 'Ya está restado de «Lo que tienes».');
+  assert.equal(potsNoteOf(outside), 'No está en «Lo que tienes».');
+  assert.equal(potsNoteOf([held(), ...outside]), 'Ya está restado de «Lo que tienes».');
   // Nothing of anyone else's: an empty pot, an advanced one, a personal credit.
-  assert.equal(potsNote([
+  assert.equal(potsNoteOf([
     held({ amountMinor: 0 }), held({ amountMinor: -3000, subtracted: false, reason: 'advanced' }), held({ kind: 'PREPAYMENT' }),
   ]), null);
+  // Also when nobody has said how much is there: the place is enough.
+  for (const place of ['CASH_ABROAD', 'Banco Tres']) {
+    assert.equal(potsNoteOf([{ ...kept, place }]), 'No está en «Lo que tienes».', place);
+    assert.equal(potsNoteOf([held(), { ...kept, place }]), 'Ya está restado de «Lo que tienes».', place);
+  }
+  // Two accounts called Banco Uno and only one of them in the total: nothing to say that could be false.
+  const twins = { accounts: [valued('Banco Uno', 100000), valued('Banco Uno', null)] };
+  const either = { ...kept, place: 'Banco Uno' };
+  assert.equal(potsNoteOf([either], twins), null);
+  assert.equal(potsNoteOf([held(), either], twins), 'Ya está restado de «Lo que tienes», salvo Pote Q.');
+  // There is no total to be in.
+  assert.equal(potsNoteOf([kept], { totalEurMinor: null }), null);
+});
+
+test('potsNote of the payloads written by Finance', () => {
+  assert.equal(potsNote(full().have), 'Ya está restado de «Lo que tienes», salvo Pote P y Pote Q.');
+  assert.equal(potsNote(parse(savingsPotDashboard()).have), 'Ya está restado de «Lo que tienes», salvo Pote Q.');
+});
+
+test('noPotsText: what somebody paid ahead is money of others too', () => {
+  const ahead = parse(aheadDashboard());
+  assert.deepEqual(ahead.pots, []);
+  assert.equal(noPotsText(ahead.have.held), 'No hay potes. Lo que otros te adelantaron está en Cuentas.');
+  assert.equal(noPotsText([]), 'No guardas dinero de nadie');
+  const credit = held({ kind: 'PREPAYMENT', label: 'Familiar A' });
+  assert.equal(noPotsText([{ ...credit, amountMinor: 0 }]), 'No guardas dinero de nadie');
+  // Not taken off, so Cuentas does not name it.
+  assert.equal(noPotsText([{ ...credit, place: null, subtracted: false, reason: 'unknown_place' }]), 'No hay potes.');
+});
+
+const pot = (over: Partial<Pot> = {}): Pot => ({
+  label: 'Pote P', currency: 'USD', balanceMinor: 1000, place: 'Banco Uno', advanced: false, moves: [], ...over,
+});
+const moveOf = (on: string, ref: string) => ({ on, kind: 'OUT' as const, amountMinor: 1000, what: `Gasto ${ref}`, ref });
+
+test('potCards: an empty currency without moves is not a card, unless the pot has nothing else', () => {
+  const [usd, empty] = [pot(), pot({ currency: 'EUR', balanceMinor: 0 })];
+  const shown = (...pots: Pot[]) => potCards(pots).map(({ label, currency }) => `${label} ${currency}`);
+  assert.deepEqual(shown(empty, usd), ['Pote P USD']);
+  assert.deepEqual(shown(usd, { ...empty, moves: [moveOf('2026-11-18', 'W1')] }), ['Pote P USD', 'Pote P EUR']);
+  assert.deepEqual(shown(empty, { ...empty, currency: 'USD' }), ['Pote P EUR']);
+  assert.deepEqual(shown(empty, { ...usd, label: 'Pote Q' }), ['Pote P EUR', 'Pote Q USD']);
+  assert.deepEqual(shown(...full().pots), ['Fondo F USD', 'Pote P EUR', 'Pote P USD', 'Pote Q USD']);
+  assert.deepEqual(potCards([]), []);
+});
+
+test('potCards: a pot of unknown balance is one card with the moves of all its currencies, newest first', () => {
+  const [inEuros, inDollars, other] = [
+    pot({ currency: 'EUR', balanceMinor: null, moves: [moveOf('2026-11-18', 'W2'), moveOf('2026-11-02', 'W1')] }),
+    pot({ balanceMinor: null, moves: [moveOf('2026-11-13', 'W3')] }), pot({ label: 'Pote Q', balanceMinor: null }),
+  ];
+  const [card, second, ...none] = potCards([inEuros, inDollars, other]);
+  assert.deepEqual([card.label, card.balanceMinor, card.place, second.label, none.length], ['Pote P', null, 'Banco Uno', 'Pote Q', 0]);
+  assert.deepEqual(card.moves.map(({ when, amount: change }) => [when, change]),
+    [['18 nov', `−${NB}10${NB}€`], ['13 nov', `−${NB}10${NB}$`], ['2 nov', `−${NB}10${NB}€`]]);
+});
+
+test('connectionsFirst: a bank that stopped goes before every question, the rest keeps its order', () => {
+  const body = fullDashboard();
+  const [question, connection] = body.open_items;
+  body.open_items = [question, { ...question, code: 'P3' }, { ...question, code: 'P4' }, connection, { ...connection, facts: { ...connection.facts, name: 'Bank Two' } }];
+  const { openItems } = parse(body);
+  assert.deepEqual(connectionsFirst(openItems).map((item: OpenItem) => item.code ?? (item.kind === 'CONNECTION' && item.facts.name)),
+    ['Banco Uno', 'Bank Two', 'P2', 'P3', 'P4']);
+  assert.equal(openItems[0].code, 'P2');
+  assert.deepEqual(connectionsFirst([]), []);
+});
+
+test('shortText: a month that is only in progress is not short of data', () => {
+  const { spending } = full();
+  const text = (over: Partial<SpendingMonth>) => shortText(periodView([{ ...spending[0], ...over }, spending[1], spending[2]], 'this'));
+  assert.equal(text({}), 'Faltan movimientos de una cuenta sin conexión. Falta saber de qué cambio es un pago a tu socio.');
+  assert.equal(text({ incompleteReasons: ['in_progress'] }), null);
+  assert.equal(text({ incompleteReasons: ['in_progress'], unvalued: ['VES'] }), 'Sin contar lo que está en VES: no hay tasa para pasarlo a euros.');
 });
 
 test('inAccountsText: what the accounts hold and how much of it is not yours', () => {
   const have = full().have;
-  assert.equal(inAccountsText(have), `En tus cuentas hay ≈${NB}7.955${NB}€. De eso, 895${NB}$ son de otros.`);
+  assert.equal(inAccountsText(have), `En tus cuentas hay ≈${NB}7.955${NB}€. De eso, 50${NB}$ son de Familiar B y 845${NB}$ de los potes.`);
   const pots = { ...have, held: have.held.filter((row) => row.kind === 'POT') };
   assert.equal(inAccountsText(pots), `En tus cuentas hay ≈${NB}7.955${NB}€. De eso, 845${NB}$ son de los potes.`);
+  assert.equal(inAccountsText(parse(savingsPotDashboard()).have),
+    `En tus cuentas hay ≈${NB}7.955${NB}€. De eso, 50${NB}$ son de Familiar B, 845${NB}$ de los potes y 40${NB}€ de los potes.`);
+  const ahead = parse(aheadDashboard()).have;
+  assert.equal(inAccountsText(ahead), `En tus cuentas hay ≈${NB}1.000${NB}€. De eso, 70${NB}$ son de Familiar A y 50${NB}€ de Familiar B.`);
+  // Credits first, the largest in euros first, one entry per person and currency.
+  assert.equal(inAccountsText({ ...ahead, held: [
+    held({ amountMinor: 80000, eurMinor: 72727 }), ...ahead.held.toReversed(), held({ kind: 'PREPAYMENT', label: 'Familiar B', amountMinor: 1000, eurMinor: 909 }),
+  ] }), `En tus cuentas hay ≈${NB}1.000${NB}€. De eso, 70${NB}$ son de Familiar A, 50${NB}€ de Familiar B, 10${NB}$ de Familiar B y 800${NB}$ de los potes.`);
   assert.equal(inAccountsText({ ...have, held: [] }), null);
   assert.equal(inAccountsText({ ...have, inAccountsEurMinor: null }), null);
+});
+
+test('inAccountsText: more kept for others than the accounts hold is not a part of them', () => {
+  const have = { ...parse(aheadDashboard()).have, inAccountsEurMinor: 20000, totalEurMinor: -52727 };
+  const pots = [held({ amountMinor: 80000, eurMinor: 72727 })];
+  assert.equal(inAccountsText({ ...have, held: pots }), `En tus cuentas hay ≈${NB}200${NB}€ y guardas 800${NB}$ para otros.`);
+  assert.equal(inAccountsText({ ...have, held: [...pots, held({ currency: 'EUR', amountMinor: 5000, eurMinor: 5000 })] }),
+    `En tus cuentas hay ≈${NB}200${NB}€ y guardas 800${NB}$ y 50${NB}€ para otros.`);
+  // Whose it is, here too.
+  assert.equal(inAccountsText({ ...have, held: [...have.held, ...pots] }),
+    `En tus cuentas hay ≈${NB}200${NB}€ y guardas 70${NB}$ de Familiar A, 50${NB}€ de Familiar B y 800${NB}$ de los potes.`);
+  assert.equal(inAccountsText({ ...have, held: pots, totalEurMinor: 0 }),
+    `En tus cuentas hay ≈${NB}200${NB}€. De eso, 800${NB}$ son de los potes.`);
 });
 
 const account = (over: Partial<Account> = {}): Account => ({

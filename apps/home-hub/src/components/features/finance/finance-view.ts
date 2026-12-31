@@ -1,8 +1,8 @@
 /** What the finance tabs show, worked out from the payload. No React here, so all of it is tested without a browser. */
-import { exchangesText, incompleteText } from '../../../integration/finance/finance-copy.ts';
+import { exchangesText, incompleteText, inTotal } from '../../../integration/finance/finance-copy.ts';
 import {
   exponent, type Account, type DebtRow, type FinanceDashboard, type HeldMoney, type HelpPerson, type IncompleteReason,
-  type Pot, type RatedExchange, type SpendingMonth,
+  type OpenItem, type Pot, type RatedExchange, type SpendingMonth,
 } from '../../../integration/finance/finance-contract.ts';
 import { age, amount, approx, isOld, shortDay, signed } from '../../../integration/finance/finance-format.ts';
 import { spanishList } from '../../../integration/nutrition/nutrition-format.ts';
@@ -148,27 +148,50 @@ const potRows = (held: HeldMoney[]) => held.filter((row) => row.kind === 'POT');
 /** What the pots hold, per currency. A pot below zero holds nothing. */
 export const potSums = (held: HeldMoney[]) => largestFirst(potRows(held).filter((row) => (row.amountMinor ?? 0) > 0));
 
-/** Whether the pots are taken off the total. `null`: they hold nothing. */
-export function potsNote(held: HeldMoney[]): string | null {
+/** Whether the pots are taken off the total. `null`: they hold nothing, there is no total, or nobody can tell. */
+export function potsNote({ totalEurMinor, accounts, held }: FinanceDashboard['have']): string | null {
   const full = potRows(held).filter((row) => row.amountMinor === null || row.amountMinor > 0);
-  if (full.length === 0) return null;
-  // Cash, or an account the total leaves out: that money was never in the total.
-  const outside = (row: HeldMoney) => row.reason === 'cash_abroad' || (row.reason === 'unknown_place' && row.place !== null);
-  const inside = full.filter((row) => !row.subtracted && !outside(row));
-  if (!full.some((row) => row.subtracted)) {
-    return inside.length ? 'Todavía no está restado de «Lo que tienes».' : 'No está en «Lo que tienes».';
+  if (totalEurMinor === null || full.length === 0) return null;
+  // Not taken off, and not known to be outside the total.
+  const left = full.filter((row) => !row.subtracted && inTotal(row, accounts) !== false);
+  if (full.some((row) => row.subtracted)) {
+    const except = left.length ? `, salvo ${spanishList([...new Set(left.map((row) => row.label))])}` : '';
+    return `Ya está restado de «Lo que tienes»${except}.`;
   }
-  const except = inside.length ? `, salvo ${spanishList([...new Set(inside.map((row) => row.label))])}` : '';
-  return `Ya está restado de «Lo que tienes»${except}.`;
+  if (left.length === 0) return 'No está en «Lo que tienes».';
+  return left.some((row) => inTotal(row, accounts)) ? 'Todavía no está restado de «Lo que tienes».' : null;
 }
 
-/** What the accounts hold against the total. `null`: the same as the total, or no value in euros. */
-export function inAccountsText({ inAccountsEurMinor, held }: FinanceDashboard['have']): string | null {
-  const subtracted = held.filter((row) => row.subtracted && row.amountMinor !== 0);
-  if (inAccountsEurMinor === null || subtracted.length === 0) return null;
-  // A person's credit is taken off too, and it is not a pot.
-  const whose = subtracted.some((row) => row.kind === 'PREPAYMENT') ? 'de otros' : 'de los potes';
-  return `En tus cuentas hay ${approx(inAccountsEurMinor)}. De eso, ${spanishList(largestFirst(subtracted))} son ${whose}.`;
+/** What people paid ahead: money of others in the accounts, and no pot. */
+const creditRows = (held: HeldMoney[]) => held.filter((row) => row.kind === 'PREPAYMENT' && (row.amountMinor ?? 0) > 0);
+
+/** What Potes says without any pot. Only a credit that was taken off is named in Cuentas. */
+export function noPotsText(held: HeldMoney[]): string {
+  const credits = creditRows(held);
+  if (credits.length === 0) return 'No guardas dinero de nadie';
+  return credits.some((row) => row.subtracted) ? 'No hay potes. Lo que otros te adelantaron está en Cuentas.' : 'No hay potes.';
+}
+
+/** What the accounts hold against the total, and whose the rest is. `null`: the same as the total, or no value in euros. */
+export function inAccountsText({ totalEurMinor, inAccountsEurMinor, held }: FinanceDashboard['have']): string | null {
+  const subtracted = held.filter((row) => row.subtracted);
+  const pots = largestFirst(potRows(subtracted).filter((row) => row.amountMinor !== 0));
+  // One row per person and currency.
+  const credits = creditRows(subtracted).sort((a, b) => (b.eurMinor ?? 0) - (a.eurMinor ?? 0))
+    .map((row) => ({ sum: amount(row.amountMinor ?? 0, row.currency), of: `de ${row.label}` }));
+  if (inAccountsEurMinor === null || pots.length + credits.length === 0) return null;
+
+  const inAccounts = `En tus cuentas hay ${approx(inAccountsEurMinor)}`;
+  const parts = [...credits, ...pots.map((sum) => ({ sum, of: 'de los potes' }))];
+  // More than the accounts hold cannot be a part of what they hold.
+  if (totalEurMinor !== null && totalEurMinor < 0) {
+    const kept = credits.length ? spanishList(parts.map(({ sum, of }) => `${sum} ${of}`)) : `${spanishList(pots)} para otros`;
+    return `${inAccounts} y guardas ${kept}.`;
+  }
+  const whose = credits.length
+    ? spanishList(parts.map(({ sum, of }, i) => `${sum} ${i === 0 ? 'son ' : ''}${of}`))
+    : `${spanishList(pots)} son de los potes`;
+  return `${inAccounts}. De eso, ${whose}.`;
 }
 
 /** The day of the rate behind the euros, when it is an old one. */
@@ -187,6 +210,31 @@ export function moveLine({ on, kind, amountMinor, what, ref }: Pot['moves'][numb
     amount: kind === 'OTHER' ? amount(change, currency) : signed(change, currency),
   };
 }
+
+/**
+ * The cards of Potes. Finance sends a pot once per currency: one that is empty and never moved is not shown beside
+ * another of the same pot, and a pot of unknown balance is one card with the moves of all its currencies.
+ */
+export function potCards(pots: Pot[]) {
+  return [...new Set(pots.map((pot) => pot.label))].flatMap((label) => {
+    const rows = pots.filter((pot) => pot.label === label);
+    const used = rows.filter((pot) => pot.balanceMinor !== 0 || pot.moves.length > 0);
+    const shown = used.length > 0 ? used : rows.slice(0, 1);
+    const unknown = shown.filter((pot) => pot.balanceMinor === null);
+    return shown.filter((pot) => pot.balanceMinor !== null || pot === unknown[0]).map((pot) => ({
+      ...pot,
+      moves: (pot === unknown[0] ? unknown : [pot])
+        .flatMap(({ moves, currency }) => moves.map((move) => ({ on: move.on, ...moveLine(move, currency) })))
+        .sort((a, b) => b.on.localeCompare(a.on)),
+    }));
+  });
+}
+
+// ---- open items
+
+/** A bank that stopped makes every figure doubtful, so it goes before the questions; the rest keeps its order. */
+export const connectionsFirst = (items: OpenItem[]): OpenItem[] =>
+  items.toSorted((a, b) => Number(b.kind === 'CONNECTION') - Number(a.kind === 'CONNECTION'));
 
 // ---- spending
 

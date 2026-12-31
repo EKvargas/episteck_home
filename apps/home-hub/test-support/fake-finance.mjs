@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { emptyDashboard, fullDashboard, staleDashboard } from './finance-fixtures.mjs';
+import { aheadDashboard, emptyDashboard, fullDashboard, savingsPotDashboard, staleDashboard } from './finance-fixtures.mjs';
 
 /** What the Hub asked for with a delegation, by run: refused requests too. */
 const calls = new Map();
@@ -40,6 +40,8 @@ createServer((request, response) => {
     case 'fin-slow': return setTimeout(() => json(200, fullDashboard()), 2_500);
     case 'fin-empty': return json(200, emptyDashboard());
     case 'fin-stale': return json(200, staleDashboard());
+    case 'fin-savings-pot': return json(200, savingsPotDashboard());
+    case 'fin-ahead': return json(200, aheadDashboard());
     case 'fin-bad': return json(200, badDashboard());
     case 'fin-denied': return json(403, { detail: 'ACCESS_DENIED' });
     case 'fin-down': return json(503, { detail: 'SERVICE_UNAVAILABLE' });

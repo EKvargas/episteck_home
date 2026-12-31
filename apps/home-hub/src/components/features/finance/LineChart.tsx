@@ -135,6 +135,8 @@ export interface Series {
   tone: Tone;
   /** One per place; `null` leaves a gap. */
   values: (number | null)[];
+  /** What the value box and the text alternative say in a gap; without it the series is left out there. */
+  gap?: string;
   /** Places drawn lighter. */
   lighter?: boolean[];
 }
@@ -177,9 +179,10 @@ export function LineChart({ places, series, format, ends, zero = false, dots = f
     return { x: lines[0].points[i].x, y: tops.length ? Math.min(...tops) : null };
   });
   // In the order of the legend: the last one drawn is the first one named.
-  const rows = (place: number) => [...lines].reverse().flatMap(({ name, tone, values }) => {
+  const rows = (place: number) => [...lines].reverse().flatMap(({ name, tone, values, gap }) => {
     const value = values[place];
-    return value === null ? [] : [{ name, tone, value: format(value) }];
+    const text = value === null ? gap : format(value);
+    return text === undefined ? [] : [{ name, tone, value: text }];
   });
   const alt = places
     .map((place, i) => (stops[i].y === null ? null : `${place}: ${rows(i).map(({ name, value }) => `${name} ${value}`).join(', ')}`))

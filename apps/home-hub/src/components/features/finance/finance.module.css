@@ -78,6 +78,10 @@
 /* A title beside sums that may stack: on the line of the first one. */
 .titleLine { align-items: baseline; }
 
+/* Closer inside than the other cards: with all their warnings the three leave room for the first open item on a phone. */
+.door { gap: 0.35rem; }
+.door .muted { line-height: 1.35; }
+
 /* The title is the button; its tap area is the whole card. */
 .door button {
   display: flex;

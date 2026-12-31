@@ -33,6 +33,38 @@ export const emptyDashboard = () => ({
   open_items: [],
 });
 
+/** The full one with Pote P kept in the savings account, which Finance names by its type. */
+export function savingsPotDashboard() {
+  const body = fullDashboard();
+  const place = 'Banco Uno EUR SAVINGS';
+  const [, , inEuros, advanced] = body.have.held;
+  Object.assign(inEuros, { place, subtracted: true, reason: null });
+  advanced.place = place;
+  for (const pot of body.pots.filter(({ label }) => label === 'Pote P')) pot.place = place;
+  body.have.total_eur_minor -= inEuros.eur_minor;
+  for (const day of body.history) day.eur_minor -= inEuros.eur_minor;
+  return body;
+}
+
+/** Two people who paid ahead and no pot, one connection of two banks that fails, an exchange without a parallel rate. */
+export function aheadDashboard() {
+  const body = emptyDashboard();
+  const credit = (label, currency, amount_minor, amount, eur_minor) => ({
+    label, kind: 'PREPAYMENT', currency, amount_minor, amount, eur_minor, place: 'Banco Uno', subtracted: true, reason: null,
+  });
+  body.have.accounts.push(account({
+    name: 'Bank Two', currency: 'USD', amount_minor: null, amount: null, eur_minor: null, as_of: null, status: 'NO_DATA',
+  }));
+  body.have.held = [credit('Familiar A', 'USD', 7000, '70.00', 6364), credit('Familiar B', 'EUR', 5000, '50.00', 5000)];
+  body.have.total_eur_minor = 88636;
+  body.history[0].eur_minor = 88636;
+  body.rates.exchanges = [{ ref: 'C1', on: '2026-11-08', own: '44.00', market: null, market_on: null, diff_pct: null }];
+  body.open_items = [{
+    code: null, kind: 'CONNECTION', facts: { name: 'Banco Uno, Bank Two', status: 'FAILING', last_success_on: '2026-11-20' },
+  }];
+  return body;
+}
+
 /** The empty one with a bank that stopped answering and a debt that is months old. */
 export function staleDashboard() {
   const body = emptyDashboard();

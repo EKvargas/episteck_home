@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fullDashboard } from '../../../test-support/finance-fixtures.mjs';
-import { parseFinanceDashboard, type FinanceDashboard, type HeldMoney, type OpenItem, type SpendingMonth } from './finance-contract.ts';
+import { aheadDashboard, fullDashboard, savingsPotDashboard } from '../../../test-support/finance-fixtures.mjs';
+import { parseFinanceDashboard, type Account, type FinanceDashboard, type HeldMoney, type OpenItem, type SpendingMonth } from './finance-contract.ts';
 import {
   exchangesText, heldNote, incompleteText, LIGHTER_TREND, NO_EUR_BALANCES, openItemCode, openItemText, paceText,
-  placeText, rateText, toFixText,
+  placeText, rateText, referenceText, toFixText,
 } from './finance-copy.ts';
 
 const NB = '\u00a0';
@@ -18,7 +18,12 @@ const held = (over: Partial<HeldMoney> = {}): HeldMoney => ({
   subtracted: false, reason: null, ...over,
 });
 const subtracted = (over: Partial<HeldMoney> = {}) => held({ subtracted: true, ...over });
-const note = (...rows: HeldMoney[]) => heldNote({ held: rows } as FinanceDashboard['have']);
+const account = (name: string, currency: string, eurMinor: number | null) => ({ name, currency, eurMinor }) as Account;
+/** Banco Uno counts in the total; Banco Tres is an account without a value in euros. */
+const accounts = [account('Banco Uno', 'EUR', 100000), account('Banco Tres', 'VES', null)];
+const have = (held: HeldMoney[], over: Partial<FinanceDashboard['have']> = {}) =>
+  ({ totalEurMinor: 100000, accounts, held, ...over }) as FinanceDashboard['have'];
+const note = (...rows: HeldMoney[]) => heldNote(have(rows));
 
 test('money that was subtracted: in pots, or for others when a person has credit', () => {
   assert.equal(note(subtracted({ amountMinor: 148000 })), `Sin contar 1.480${NB}$ que guardas en potes`);
@@ -64,12 +69,12 @@ test('one sentence per case, in order, without a final period', () => {
       held({ label: 'Pote R', reason: 'unknown_place', place: null }),
       held({ label: 'Pote Q', reason: 'unknown_balance', amountMinor: null }),
       held({ reason: 'no_rate', currency: 'GBP', amountMinor: 8000, eurMinor: null }),
-      held({ reason: 'cash_abroad' }),
+      held({ reason: 'cash_abroad', place: 'CASH_ABROAD' }),
       subtracted(),
     ),
     `Sin contar 200${NB}$ que guardas en potes. Aparte: 200${NB}$ en efectivo de Pote P. ` +
     `Incluye 80${NB}GBP de Pote P: no hay tasa para descontarlos. ` +
-    'Incluye dinero de otros: falta decir cuánto hay en Pote Q. Incluye dinero de otros: falta decir dónde está Pote R');
+    'Incluye dinero de otros: falta decir cuánto hay en Pote Q y dónde está Pote R');
 });
 
 test('several pots share a sentence, each named once', () => {
@@ -77,15 +82,17 @@ test('several pots share a sentence, each named once', () => {
     held({ label, currency, reason: 'unknown_balance', amountMinor: null });
   assert.equal(note(unknown('Pote P'), unknown('Pote P', 'EUR'), unknown('Pote Q'), unknown('Pote R')),
     'Incluye dinero de otros: falta decir cuánto hay en Pote P, Pote Q y Pote R');
-  assert.equal(note(held({ reason: 'cash_abroad' }), held({ label: 'Pote Q', reason: 'cash_abroad', amountMinor: 1000 })),
+  const abroad = { reason: 'cash_abroad', place: 'CASH_ABROAD' } as const;
+  assert.equal(note(held(abroad), held({ ...abroad, label: 'Pote Q', amountMinor: 1000 })),
     `Aparte: 210${NB}$ en efectivo de Pote P y Pote Q`);
 });
 
 test('the held note of the payload written by Finance', () => {
-  const have = parseFinanceDashboard(fullDashboard())!.have;
-  assert.equal(heldNote(have),
-    `Sin contar 895${NB}$ que guardas para otros. Incluye dinero de otros: falta decir cuánto hay en Pote Q. ` +
-    'Incluye dinero de otros: falta decir dónde está Pote P');
+  assert.equal(heldNote(parseFinanceDashboard(fullDashboard())!.have),
+    `Sin contar 895${NB}$ que guardas para otros. ` +
+    'Incluye dinero de otros: falta decir cuánto hay en Pote Q y dónde está Pote P');
+  assert.equal(heldNote(parseFinanceDashboard(savingsPotDashboard())!.have),
+    `Sin contar 895${NB}$ y 40${NB}€ que guardas para otros. Incluye dinero de otros: falta decir cuánto hay en Pote Q`);
 });
 
 test('incoming money', () => {
@@ -149,6 +156,20 @@ test('a bank connection', () => {
   assert.equal(of('STALE', { name: null }), 'Un banco no manda datos desde el 2 dic.');
   assert.equal(of('REAUTH_DUE', { name: null }), 'El permiso de un banco caduca pronto.');
   assert.equal(of(null, { name: null }), 'Un banco necesita atención.');
+});
+
+test('a connection of several banks: Finance joins their names with a comma', () => {
+  const [item] = parseFinanceDashboard(aheadDashboard())!.openItems;
+  assert.equal(openItemText(item), 'Banco Uno y Bank Two no mandan datos desde el 20 nov.');
+  const of = (status: Facts<'CONNECTION'>['status'], lastSuccessOn: string | null = '2026-12-02', name = 'Banco Uno, Bank Two') =>
+    say('CONNECTION', { name, status, lastSuccessOn });
+  assert.equal(of('STALE'), 'Banco Uno y Bank Two no mandan datos desde el 2 dic.');
+  assert.equal(of('STALE', null), 'Banco Uno y Bank Two todavía no han mandado datos.');
+  assert.equal(of('REAUTH_REQUIRED'), 'Vuelve a conectar Banco Uno y Bank Two. Sin datos desde el 2 dic.');
+  assert.equal(of('REAUTH_REQUIRED', null), 'Vuelve a conectar Banco Uno y Bank Two. Todavía no han mandado datos.');
+  assert.equal(of('REAUTH_DUE'), 'El permiso de Banco Uno y Bank Two caduca pronto.');
+  assert.equal(of('OTHER'), 'Banco Uno y Bank Two necesitan atención.');
+  assert.equal(of('FAILING', null, 'Banco Uno, Bank Two, Banco Tres'), 'Banco Uno, Bank Two y Banco Tres todavía no han mandado datos.');
 });
 
 test('the code line', () => {
@@ -244,11 +265,56 @@ test('an empty sender from Finance leaves no gap', () => {
 });
 
 test('cash abroad without an amount has no sentence', () => {
-  assert.equal(note(held({ reason: 'cash_abroad', amountMinor: null })), null);
+  assert.equal(note(held({ reason: 'cash_abroad', place: 'CASH_ABROAD', amountMinor: null })), null);
 });
 
 test('money without a rate and without an amount has no sentence', () => {
   assert.equal(note(held({ reason: 'no_rate', amountMinor: null })), null);
+});
+
+test('money outside the total is never said to be in it: the place decides before the reason', () => {
+  for (const reason of ['unknown_balance', 'unknown_place', 'cash_abroad', 'no_rate', 'other'] as const) {
+    const unknown = { reason, amountMinor: null, eurMinor: null };
+    assert.equal(note(held({ ...unknown, place: 'CASH_ABROAD' })), null, reason);
+    assert.equal(note(held({ ...unknown, place: 'Banco Tres' })), null, reason);
+  }
+  // What is known to be in cash is still said, beside what is missing.
+  assert.equal(note(
+    held({ reason: 'cash_abroad', place: 'CASH_ABROAD' }),
+    held({ label: 'Pote Q', reason: 'unknown_balance', amountMinor: null, place: 'CASH_ABROAD' }),
+    held({ label: 'Pote R', reason: 'unknown_balance', amountMinor: null, place: null }),
+  ), `Aparte: 200${NB}$ en efectivo de Pote P. Incluye dinero de otros: falta decir cuánto hay en Pote R`);
+});
+
+test('two accounts of one bank share their name: when only one counts, the note does not say where the money is', () => {
+  const twins = [account('Banco Uno', 'EUR', 100000), account('Banco Uno', 'VES', null)];
+  const unknown = held({ label: 'Pote Q', reason: 'unknown_balance', amountMinor: null });
+  assert.equal(heldNote(have([unknown], { accounts: twins })), 'Falta decir cuánto hay en Pote Q');
+  // Finance looks for a rate only after it has found the account in the total.
+  assert.equal(heldNote(have([held({ reason: 'no_rate', currency: 'GBP', amountMinor: 8000, eurMinor: null })], { accounts: twins })),
+    `Incluye 80${NB}GBP de Pote P: no hay tasa para descontarlos`);
+});
+
+test('a reason this page does not know comes first in the same sentence', () => {
+  assert.equal(note(
+    held({ label: 'Pote Q', reason: 'unknown_balance', amountMinor: null }), held({ label: 'Pote S', reason: 'other' }),
+    held({ label: 'Pote R', reason: 'unknown_place', place: null }),
+  ), 'Incluye dinero de otros: Pote S; falta decir cuánto hay en Pote Q y dónde está Pote R');
+});
+
+test('without a total in euros there is nothing the note could be about', () => {
+  const rows = [held({ reason: 'unknown_balance', amountMinor: null, place: null }), held({ reason: 'cash_abroad', place: 'CASH_ABROAD' })];
+  assert.notEqual(heldNote(have(rows)), null);
+  assert.equal(heldNote(have(rows, { totalEurMinor: null })), null);
+});
+
+test('the reference is named only beside a market rate', () => {
+  const { rates } = parseFinanceDashboard(fullDashboard())!;
+  assert.equal(rates.source, 'dolarapi:paralelo');
+  assert.equal(referenceText(rates), 'Referencia: DolarApi. No es una oferta.');
+  assert.equal(referenceText({ ...rates, source: 'otra:fuente' }), 'Referencia: otra:fuente. No es una oferta.');
+  assert.equal(referenceText({ ...rates, exchanges: [] }), null);
+  assert.equal(referenceText(parseFinanceDashboard(aheadDashboard())!.rates), null);
 });
 
 test('a known place outside the total is not asked for', () => {

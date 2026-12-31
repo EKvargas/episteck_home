@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyDashboard, fullDashboard, staleDashboard } from '../../../test-support/finance-fixtures.mjs';
+import { emptyDashboard, fullDashboard, savingsPotDashboard, staleDashboard } from '../../../test-support/finance-fixtures.mjs';
 import { exponent, parseFinanceDashboard } from './finance-contract.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the wire body is edited freely here */
@@ -25,10 +25,9 @@ test('the synthetic payload written by Finance parses', () => {
   assert.equal(parsed.have.held[3].reason, 'advanced');
   assert.equal(parsed.history.length, 11);
   assert.equal(parsed.debts.owedToMe[0].other[0].monthlyMinor, 5000);
-  assert.equal(parsed.debts.totals.iOwe[1].exchangesMinor, 11000);
   assert.deepEqual(parsed.debts.toFix, [{ exchangeRef: 'C2', counterparty: 'Familiar B' }]);
   assert.equal(parsed.pots[2].balanceMinor, -3000);
-  assert.equal(parsed.rates.exchanges[1].diffPct, '-1.9');
+  assert.equal(parsed.rates.exchanges[1].market, '52.00');
   assert.equal(parsed.spending[0].byCurrency[0].incomeMinor, 320000);
   assert.equal(parsed.helpYear.people[1].byCurrency[0].amountMinor, 2867);
   assert.deepEqual(parsed.openItems, [
@@ -83,7 +82,6 @@ test('a missing or wrong field anywhere structural is refused', () => {
     ['debts.owed_to_me.0.exchanges.count', -1],
     ['debts.owed_to_me.0.other.0.monthly', '50.005'],
     ['debts.owed_to_me.0.other.0.started_on', null],
-    ['debts.totals.owed_to_me.0.other_minor', '0'],
     ['debts.to_fix.0.exchange_ref', null],
     ['pots.0.advanced', undefined],
     ['pots.0.moves.0.amount_minor', null],
@@ -195,8 +193,8 @@ test('the whole payload written by Finance becomes exactly this', () => {
       staleRates: false,
       unvalued: ['VES'],
       accounts: [
-        account('Banco Uno EUR CURRENT', 'EUR', 'CURRENT', 431000, 431000, fresh, 'FRESH', false),
-        account('Banco Uno EUR SAVINGS', 'EUR', 'SAVINGS', 150000, 150000, '2026-11-10T06:00:00+00:00', 'STALE', true),
+        account('Banco Uno EUR corriente', 'EUR', 'CURRENT', 431000, 431000, fresh, 'FRESH', false),
+        account('Banco Uno EUR ahorro', 'EUR', 'SAVINGS', 150000, 150000, '2026-11-10T06:00:00+00:00', 'STALE', true),
         account('Bank Two', 'USD', 'CURRENT', 236000, 214545, fresh, 'FRESH', false),
         account('Banco Uno', 'VES', 'CURRENT', 900000, null, fresh, 'FRESH', false),
       ],
@@ -246,16 +244,6 @@ test('the whole payload written by Finance becomes exactly this', () => {
           exchanges: { amountMinor: 11000, count: 1, oldestOn: '2026-11-13' }, other: [],
         },
       ],
-      totals: {
-        owedToMe: [
-          { currency: 'EUR', totalMinor: 7100, exchangesMinor: 7100, otherMinor: 0 },
-          { currency: 'USD', totalMinor: 71000, exchangesMinor: 21000, otherMinor: 50000 },
-        ],
-        iOwe: [
-          { currency: 'EUR', totalMinor: 30000, exchangesMinor: 0, otherMinor: 30000 },
-          { currency: 'USD', totalMinor: 11000, exchangesMinor: 11000, otherMinor: 0 },
-        ],
-      },
       toFix: [{ exchangeRef: 'C2', counterparty: 'Familiar B' }],
     },
     pots: [
@@ -282,9 +270,9 @@ test('the whole payload written by Finance becomes exactly this', () => {
       month: '2026-11',
       averageDiffPct: '-1.9',
       exchanges: [
-        { ref: 'C1', on: '2026-10-08', own: '38.13', market: null, marketOn: null, diffPct: null },
-        { ref: 'C2', on: '2026-11-13', own: '51.00', market: '52.00', marketOn: '2026-11-12', diffPct: '-1.9' },
-        { ref: 'C3', on: '2026-11-16', own: '54.29', market: null, marketOn: null, diffPct: null },
+        { ref: 'C1', on: '2026-10-08', own: '38.13', market: null },
+        { ref: 'C2', on: '2026-11-13', own: '51.00', market: '52.00' },
+        { ref: 'C3', on: '2026-11-16', own: '54.29', market: null },
       ],
     },
     spending: [
@@ -345,6 +333,46 @@ test('an account without data, a debt without a euro value and signed opening mo
   assert.deepEqual([parsed.pots[0].moves[0].amountMinor, parsed.pots[1].moves[0].amountMinor], [-2000, 0]);
 });
 
+test('an account told apart by its type says it in Spanish, and so does the place of what is kept there', () => {
+  const parsed = parseFinanceDashboard(savingsPotDashboard())!;
+  assert.deepEqual(parsed.have.accounts.map(({ name }) => name),
+    ['Banco Uno EUR corriente', 'Banco Uno EUR ahorro', 'Bank Two', 'Banco Uno']);
+  assert.deepEqual(parsed.have.held.map(({ place }) => place),
+    ['Bank Two', 'Bank Two', 'Banco Uno EUR ahorro', 'Banco Uno EUR ahorro', null]);
+  assert.deepEqual(parsed.pots.map(({ place }) => place), ['Bank Two', 'Banco Uno EUR ahorro', 'Banco Uno EUR ahorro', null]);
+});
+
+test('only the last word of an account name changes, and only when it is the type of that account', () => {
+  const nameOf = (name: string, type: string) =>
+    parseFinanceDashboard({ ...emptyDashboard(), have: { ...emptyDashboard().have, accounts: [{ ...emptyDashboard().have.accounts[0], name, type }] } })!
+      .have.accounts[0].name;
+  for (const [type, word] of [
+    ['CURRENT', 'corriente'], ['SAVINGS', 'ahorro'], ['BROKER_CASH', 'efectivo del bróker'], ['SECURITIES', 'inversiones'],
+    ['EMPLOYEE_PLAN', 'plan de empleo'], ['CASH', 'efectivo'],
+  ]) assert.equal(nameOf(`Banco Uno EUR ${type}`, type), `Banco Uno EUR ${word}`);
+  assert.equal(nameOf('Banco Uno EUR PENSION', 'PENSION'), 'Banco Uno EUR PENSION');
+  assert.equal(nameOf('Banco Uno EUR constructor', 'constructor'), 'Banco Uno EUR constructor');
+  assert.equal(nameOf('Banco Uno EUR SAVINGS', 'CURRENT'), 'Banco Uno EUR SAVINGS');
+  assert.equal(nameOf('CASH Uno SAVINGS EUR SAVINGS', 'SAVINGS'), 'CASH Uno SAVINGS EUR ahorro');
+  assert.equal(nameOf('Banco MYCASH', 'CASH'), 'Banco MYCASH');
+  assert.equal(nameOf('Banco Uno', 'CURRENT'), 'Banco Uno');
+});
+
+test('a place that is no account of the list stays as sent', () => {
+  const body: any = savingsPotDashboard();
+  body.have.held[0].place = 'Banco Tres EUR SAVINGS';
+  body.pots[0].place = 'CASH_ABROAD';
+  const parsed = parseFinanceDashboard(body)!;
+  assert.deepEqual([parsed.have.held[0].place, parsed.pots[0].place], ['Banco Tres EUR SAVINGS', 'CASH_ABROAD']);
+});
+
+test('what the page does not use cannot refuse it', () => {
+  for (const [path, value] of [
+    ['debts.totals', undefined], ['debts.totals.owed_to_me.0.other_minor', '0'], ['debts.totals.i_owe.0.currency', 'x'],
+    ['rates.exchanges.1.market_on', 'x'], ['rates.exchanges.1.diff_pct', '1.234'], ['rates.exchanges.1.diff_pct', undefined],
+  ] as const) assert.ok(parseFinanceDashboard(withValue(path, value)), path);
+});
+
 test('spending is three consecutive months, newest first, starting with the month of today', () => {
   const months = (today: string, names: string[]) => {
     const body: any = emptyDashboard();
@@ -390,7 +418,6 @@ test('a refusal names the field of our contract, with list positions as N and no
     ['history.3.eur_minor', 1.5, 'history.N.eur_minor'],
     ['debts.owed_to_me.0.other.0.monthly', '50.005', 'debts.owed_to_me.N.other.N.monthly'],
     ['debts.owed_to_me.0.exchanges.count', -1, 'debts.owed_to_me.N.exchanges.count'],
-    ['debts.totals.i_owe.0.currency', 'x', 'debts.totals.i_owe.N.currency'],
     ['pots.0.moves.0.on', 'x', 'pots.N.moves.N.on'],
     ['rates.exchanges.0.own', 1, 'rates.exchanges.N.own'],
     ['spending.0.by_currency.0.own.amount_minor', 'x', 'spending.N.by_currency.N.own.amount_minor'],

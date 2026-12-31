@@ -353,14 +353,68 @@ test('Resumen: the three cards and the first open item fit in 390 x 844', async 
   await open(page, 'fin-full');
   const nav = await bottomNav(page).boundingBox();
   for (const title of ['Lo que tienes', 'Deudas', 'Este mes']) {
-    const card = panel(page, 'Resumen').locator('section').filter({ has: page.getByRole('button', { name: title }) });
-    await expect(card).toHaveCount(1);
-    const box = await card.boundingBox();
+    const door = panel(page, 'Resumen').locator('section').filter({ has: page.getByRole('button', { name: title }) });
+    await expect(door).toHaveCount(1);
+    const box = await door.boundingBox();
     expect(box!.y + box!.height, title).toBeLessThanOrEqual(nav!.y);
   }
   const first = await page.locator('#finance-open-items li').first().boundingBox();
   expect(first!.y + first!.height, 'first open item').toBeLessThanOrEqual(nav!.y);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+const card = (page: Page, name: string, title: string) =>
+  panel(page, name).locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+
+test('Resumen says what its figures leave out: a share to fix, an incomplete month, a bank that stopped', async ({ page }) => {
+  await open(page, 'fin-full');
+  await expect(card(page, 'Resumen', 'Deudas').locator('p').filter({ hasText: '2 personas' }).locator('+ p')).toHaveText('Falta fijar una parte');
+  await expect(card(page, 'Resumen', 'Este mes')).toContainText('Faltan datos: el motivo está en Gastos.');
+  await expect(page.locator('#finance-open-items li')).toHaveText([
+    'Banco Uno no manda datos desde el 10 nov.', 'Pagaste 60 € a tu socio el 19 nov. ¿De qué cambio?Responde a Olin con P2',
+  ]);
+
+  // Without anything to fix or to miss there is no such line.
+  await open(page, 'fin-empty');
+  await expect(panel(page, 'Resumen')).not.toContainText(/Falta fijar|Faltan datos/);
+});
+
+test('an account told apart by its type has a Spanish name on every tab', async ({ page }) => {
+  await open(page, 'fin-savings-pot');
+  await tab(page, 'Potes').click();
+  await expect(card(page, 'Potes', 'Pote P').first()).toContainText('En Banco Uno EUR ahorro');
+  await tab(page, 'Cuentas').click();
+  await expect(panel(page, 'Cuentas').getByRole('listitem').filter({ hasText: 'Banco Uno EUR ahorro' })).toContainText('1.500 €');
+  await expect(finance(page)).not.toContainText(/[A-Z]+_[A-Z]+|CURRENT|SAVINGS/);
+});
+
+test('money that people paid ahead is named, and two banks behind one connection are plural', async ({ page }) => {
+  await open(page, 'fin-ahead');
+  await expect(panel(page, 'Resumen')).toContainText('Banco Uno y Bank Two no mandan datos desde el 20 nov.');
+  await tab(page, 'Potes').click();
+  await expect(panel(page, 'Potes')).toContainText('No hay potes. Lo que otros te adelantaron está en Cuentas.');
+  await expect(panel(page, 'Potes')).not.toContainText('No guardas dinero de nadie');
+  await tab(page, 'Cuentas').click();
+  await expect(panel(page, 'Cuentas')).toContainText('En tus cuentas hay ≈ 1.000 €. De eso, 70 $ son de Familiar A y 50 € de Familiar B.');
+});
+
+test('an exchange without a parallel rate says so, and the source is named only beside one', async ({ page }) => {
+  await open(page, 'fin-full', '/app/finance?tab=deudas');
+  const rates = card(page, 'Deudas', 'Tu tasa y el mercado');
+  await expect(rates).toContainText('Referencia: DolarApi. No es una oferta.');
+  await expect(chart(rates)).toHaveAttribute('aria-label', [
+    '8 oct: Tu tasa 38,13 VES, Dólar paralelo sin referencia', '13 nov: Tu tasa 51 VES, Dólar paralelo 52 VES',
+    '16 nov: Tu tasa 54,29 VES, Dólar paralelo sin referencia',
+  ].join('; ').replace(/ VES/g, '\u00a0VES'));
+  await chart(rates).focus();
+  await page.keyboard.press('Home');
+  await expect(valueBox(page)).toContainText('Dólar paralelo sin referencia');
+
+  await open(page, 'fin-ahead', '/app/finance?tab=deudas');
+  await expect(chart(rates)).toHaveAttribute('aria-label', '8 nov: Tu tasa 44\u00a0VES, Dólar paralelo sin referencia');
+  await expect(rates).not.toContainText(/Referencia:|DolarApi/);
+  // There is no line of it, so the legend does not promise one.
+  await expect(rates.getByRole('listitem')).toHaveText(['Tu tasa']);
 });
 
 test('six menu labels fit at 360 px without overlap, and no tab scrolls sideways', async ({ page }) => {

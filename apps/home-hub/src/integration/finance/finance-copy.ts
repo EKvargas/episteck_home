@@ -1,6 +1,6 @@
 /** The sentences of the finance page. A fact that is `null` leaves its part out of the sentence. */
 import { spanishList } from '../nutrition/nutrition-format.ts';
-import type { FinanceDashboard, HeldMoney, OpenItem, SpendingMonth } from './finance-contract.ts';
+import type { Account, FinanceDashboard, HeldMoney, OpenItem, SpendingMonth } from './finance-contract.ts';
 import { amount, monthName, percent, shortDay } from './finance-format.ts';
 
 type Comparison = { lead: string; rest: string };
@@ -30,19 +30,22 @@ function openingText({ counterparty, isPot }: ItemOf<'REVIEW_OPENING'>['facts'])
 }
 
 function connectionText({ name, status, lastSuccessOn }: ItemOf<'CONNECTION'>['facts']): string {
-  const bank = name ?? 'un banco';
-  const Bank = name ?? 'Un banco';
+  // Finance joins the banks behind one connection with a comma.
+  const banks = name?.split(', ') ?? [];
+  const bank = name === null ? 'un banco' : spanishList(banks);
+  const Bank = name === null ? 'Un banco' : bank;
+  const n = banks.length > 1 ? 'n' : '';
   const since = lastSuccessOn === null ? null : shortDay(lastSuccessOn);
   switch (status) {
     case 'REAUTH_REQUIRED':
-      return `Vuelve a conectar ${bank}. ${since === null ? 'Todavía no ha mandado datos.' : `Sin datos desde el ${since}.`}`;
+      return `Vuelve a conectar ${bank}. ${since === null ? `Todavía no ha${n} mandado datos.` : `Sin datos desde el ${since}.`}`;
     case 'FAILING':
     case 'STALE':
-      return since === null ? `${Bank} todavía no ha mandado datos.` : `${Bank} no manda datos desde el ${since}.`;
+      return since === null ? `${Bank} todavía no ha${n} mandado datos.` : `${Bank} no manda${n} datos desde el ${since}.`;
     case 'REAUTH_DUE':
       return `El permiso de ${bank} caduca pronto.`;
     default:
-      return `${Bank} necesita atención.`;
+      return `${Bank} necesita${n} atención.`;
   }
 }
 
@@ -85,19 +88,34 @@ function sums(rows: HeldMoney[]): string {
 
 const labels = (rows: HeldMoney[]) => spanishList([...new Set(rows.map((row) => row.label))]);
 
+/**
+ * Whether money that was not taken off is still in the total. Its place decides, before the reason and also when
+ * its balance is unknown: cash, or an account that the total leaves out, was never in it. `null`: two accounts of
+ * the same name, only one of them in the total, so nobody can tell.
+ */
+export function inTotal({ place, reason }: HeldMoney, accounts: Account[]): boolean | null {
+  if (place === null) return true;
+  if (place === 'CASH_ABROAD' || reason === 'unknown_place') return false;
+  const named = accounts.filter((account) => account.name === place);
+  if (named.every((account) => account.eurMinor === null)) return false;
+  // Finance looks for a rate only after it has found the account in the total.
+  return named.every((account) => account.eurMinor !== null) || reason === 'no_rate' ? true : null;
+}
+
 /** What the total leaves out, or still holds, of other people's money. `null`: nothing to say. */
-export function heldNote(have: FinanceDashboard['have']): string | null {
-  const rows = have.held.filter((row) => row.amountMinor !== 0);
+export function heldNote({ totalEurMinor, accounts, held }: FinanceDashboard['have']): string | null {
+  if (totalEurMinor === null) return null;
+  const rows = held.filter((row) => row.amountMinor !== 0);
   const subtracted = rows.filter((row) => row.subtracted);
   const kept = rows.filter((row) => !row.subtracted && row.reason !== 'advanced');
-  const because = (reason: HeldMoney['reason']) => kept.filter((row) => row.reason === reason);
-  const abroad = because('cash_abroad');
+  const abroad = kept.filter((row) => row.place === 'CASH_ABROAD' && row.amountMinor !== null);
+  const inside = kept.filter((row) => inTotal(row, accounts));
+  const because = (reason: HeldMoney['reason']) => inside.filter((row) => row.reason === reason);
   const unpriced = because('no_rate');
   const noBalance = because('unknown_balance');
-  const unplaced = because('unknown_place');
-  // With a place, the money sits in an account outside the total: nothing is missing.
-  const noPlace = unplaced.filter((row) => row.place === null);
-  const rest = kept.filter((row) => ![...abroad, ...unpriced, ...noBalance, ...unplaced].includes(row));
+  const noPlace = because('unknown_place');
+  const rest = inside.filter((row) => ![...unpriced, ...noBalance, ...noPlace].includes(row));
+  const unclear = kept.filter((row) => inTotal(row, accounts) === null);
 
   const sentences: string[] = [];
   const left = sums(subtracted);
@@ -109,10 +127,12 @@ export function heldNote(have: FinanceDashboard['have']): string | null {
   if (cash) sentences.push(`Aparte: ${cash} en efectivo de ${labels(abroad)}`);
   const unvalued = sums(unpriced);
   if (unvalued) sentences.push(`Incluye ${unvalued} de ${labels(unpriced)}: no hay tasa para descontarlos`);
-  const others = 'Incluye dinero de otros: ';
-  if (noBalance.length) sentences.push(`${others}falta decir cuánto hay en ${labels(noBalance)}`);
-  if (noPlace.length) sentences.push(`${others}falta decir dónde está ${labels(noPlace)}`);
-  if (rest.length) sentences.push(`${others}${labels(rest)}`);
+  const missing = [
+    noBalance.length ? `cuánto hay en ${labels(noBalance)}` : '', noPlace.length ? `dónde está ${labels(noPlace)}` : '',
+  ].filter(Boolean).join(' y ');
+  const others = [labels(rest), missing && `falta decir ${missing}`].filter(Boolean).join('; ');
+  if (others) sentences.push(`Incluye dinero de otros: ${others}`);
+  if (unclear.length) sentences.push(`Falta decir cuánto hay en ${labels(unclear)}`);
   return sentences.length ? sentences.join('. ') : null;
 }
 
@@ -165,6 +185,15 @@ export function rateText(averageDiffPct: string | null): Comparison | null {
     ? 'Igual que el paralelo'
     : `${percent(String(size))} por ${difference < 0 ? 'debajo' : 'encima'} del paralelo`;
   return { lead, rest: 'en promedio este mes' };
+}
+
+const SOURCES: Record<string, string> = { dolarapi: 'DolarApi' };
+
+/** Under the rates: whose market rate it is (Finance sends `dolarapi:paralelo`). `null`: no exchange has one. */
+export function referenceText({ source, exchanges }: FinanceDashboard['rates']): string | null {
+  if (exchanges.every((exchange) => exchange.market === null)) return null;
+  const [site] = source.split(':');
+  return `Referencia: ${Object.hasOwn(SOURCES, site) ? SOURCES[site] : source}. No es una oferta.`;
 }
 
 /** Under the debts owed to the person: a share of an exchange that has no euro value yet. */

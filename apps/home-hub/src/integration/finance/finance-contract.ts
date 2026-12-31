@@ -2,7 +2,8 @@
  * Finance's GET /dashboard, checked and in camelCase. Amounts are integers in the minor units of their
  * currency; rates and percents stay decimal strings. The server's formatted text is not kept.
  *
- * A missing or wrong structural field refuses the whole payload. Extra fields are ignored. A newer Finance
+ * A missing or wrong structural field refuses the whole payload. Extra fields, and those of Finance that the
+ * page does not use (`debts.totals`, `market_on`, `diff_pct`), are ignored. A newer Finance
  * may add values to the enums typed here with `'OTHER'` or `'other'`, and new kinds of open item: the page
  * keeps working with the generic one. A fact of an open item that is missing or wrong is `null`.
  */
@@ -16,6 +17,7 @@ export type IncompleteReason =
 export type PotMoveKind = 'IN' | 'OUT' | 'START' | 'OTHER';
 
 export interface Account {
+  /** The bank, or bank, currency and type where the bank has two accounts in one currency. Not unique. */
   name: string;
   currency: string;
   type: string;
@@ -55,13 +57,6 @@ export interface DebtRow {
   }[];
 }
 
-export interface DebtTotal {
-  currency: string;
-  totalMinor: number;
-  exchangesMinor: number;
-  otherMinor: number;
-}
-
 export interface Pot {
   label: string;
   currency: string;
@@ -77,8 +72,6 @@ export interface RatedExchange {
   on: string;
   own: string;
   market: string | null;
-  marketOn: string | null;
-  diffPct: string | null;
 }
 
 export interface SpendingMonth {
@@ -130,7 +123,6 @@ export interface FinanceDashboard {
   debts: {
     owedToMe: DebtRow[];
     iOwe: DebtRow[];
-    totals: { owedToMe: DebtTotal[]; iOwe: DebtTotal[] };
     toFix: { exchangeRef: string; counterparty: string }[];
   };
   pots: Pot[];
@@ -236,6 +228,32 @@ const account = record((o): Account => ({
   stale: field(o, 'stale', bool),
 }));
 
+/** How an account of each type is called, in Spanish; a type that is not here keeps its own word. */
+const ACCOUNT_TYPES: Record<string, string> = {
+  CURRENT: 'corriente', SAVINGS: 'ahorro', BROKER_CASH: 'efectivo del bróker', SECURITIES: 'inversiones',
+  EMPLOYEE_PLAN: 'plan de empleo', CASH: 'efectivo',
+};
+
+/** Finance ends the name of an account with its type when the bank has another one in that currency. */
+function spanishName({ name, type }: Account): string {
+  return Object.hasOwn(ACCOUNT_TYPES, type) && name.endsWith(` ${type}`)
+    ? name.slice(0, -type.length) + ACCOUNT_TYPES[type]
+    : name;
+}
+
+/** The account names in Spanish, also where a pot or a held row names one as its place: both stay equal. */
+function withSpanishNames(page: FinanceDashboard): FinanceDashboard {
+  const { have, pots } = page;
+  const names = new Map(have.accounts.map((one) => [one.name, spanishName(one)]));
+  const placed = <T extends { place: string | null }>(row: T): T =>
+    ({ ...row, place: row.place === null ? null : names.get(row.place) ?? row.place });
+  return {
+    ...page,
+    have: { ...have, accounts: have.accounts.map((one) => ({ ...one, name: spanishName(one) })), held: have.held.map(placed) },
+    pots: pots.map(placed),
+  };
+}
+
 const held = record((o): HeldMoney => ({
   label: field(o, 'label', text),
   kind: field(o, 'kind', heldKind),
@@ -270,13 +288,6 @@ const debtRow = record((o): DebtRow => {
   };
 });
 
-const debtTotal = record((o): DebtTotal => ({
-  currency: field(o, 'currency', currency),
-  totalMinor: field(o, 'total_minor', int),
-  exchangesMinor: field(o, 'exchanges_minor', int),
-  otherMinor: field(o, 'other_minor', int),
-}));
-
 const pot = record((o): Pot => ({
   label: field(o, 'label', text),
   currency: field(o, 'currency', currency),
@@ -297,8 +308,6 @@ const ratedExchange = record((o): RatedExchange => ({
   on: field(o, 'on', day),
   own: field(o, 'own', decimal),
   market: field(o, 'market', nullable(decimal)),
-  marketOn: field(o, 'market_on', nullable(day)),
-  diffPct: field(o, 'diff_pct', nullable(decimal)),
 }));
 
 const ownAmount = record((o) => field(o, 'amount_minor', int));
@@ -429,10 +438,6 @@ const dashboard = record((o): FinanceDashboard => {
     debts: field(o, 'debts', record((debts) => ({
       owedToMe: field(debts, 'owed_to_me', listOf(debtRow)),
       iOwe: field(debts, 'i_owe', listOf(debtRow)),
-      totals: field(debts, 'totals', record((totals) => ({
-        owedToMe: field(totals, 'owed_to_me', listOf(debtTotal)),
-        iOwe: field(totals, 'i_owe', listOf(debtTotal)),
-      }))),
       toFix: field(debts, 'to_fix', listOf(record((t) => ({
         exchangeRef: field(t, 'exchange_ref', text),
         counterparty: field(t, 'counterparty', text),
@@ -462,7 +467,7 @@ const dashboard = record((o): FinanceDashboard => {
  */
 export function parseFinanceDashboard(body: unknown, onRefused?: (field: string) => void): FinanceDashboard | null {
   try {
-    return dashboard(body);
+    return withSpanishNames(dashboard(body));
   } catch (error) {
     onRefused?.((error instanceof Refusal && error.path) || 'body');
     return null;

@@ -4,7 +4,7 @@ import { CaretRight } from '@phosphor-icons/react';
 import type { FinanceDashboard } from '@/integration/finance/finance-contract';
 import { heldNote, NO_EUR_BALANCES, openItemCode, openItemText } from '@/integration/finance/finance-copy';
 import { approx } from '@/integration/finance/finance-format';
-import { debtSums, noneOwed, peopleText, periodView, type FinanceTab } from './finance-view';
+import { connectionsFirst, debtSums, noneOwed, peopleText, periodView, shortText, type FinanceTab } from './finance-view';
 import styles from './finance.module.css';
 
 const FIRST_ITEMS = 3;
@@ -92,6 +92,7 @@ export function SummaryTab({ data, openTab }: { data: FinanceDashboard; openTab:
         <div className={styles.two}>
           <DebtSide label="Te deben" sums={debtSums(debts.owedToMe)} none={noneOwed(debts.toFix).summary}>
             <p className={styles.muted}>{peopleText(debts.owedToMe)}</p>
+            {debts.toFix.length > 0 && <p className={styles.muted}>Falta fijar una parte</p>}
           </DebtSide>
           <DebtSide label="Tú debes" sums={debtSums(debts.iOwe)} none="No debes nada" />
         </div>
@@ -107,8 +108,9 @@ export function SummaryTab({ data, openTab }: { data: FinanceDashboard; openTab:
             <p className={styles.figure}>{approx(month.netEurMinor)}</p>
           </div>
         </div>
+        {shortText(month) !== null && <p className={styles.muted}>Faltan datos: el motivo está en Gastos.</p>}
       </DoorCard>
-      <OpenItems items={openItems} />
+      <OpenItems items={connectionsFirst(openItems)} />
     </>
   );
 }
