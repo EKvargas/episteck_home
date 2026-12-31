@@ -154,12 +154,14 @@ export function potsNote({ totalEurMinor, accounts, held }: FinanceDashboard['ha
   if (totalEurMinor === null || full.length === 0) return null;
   // Not taken off, and not known to be outside the total.
   const left = full.filter((row) => !row.subtracted && inTotal(row, accounts) !== false);
+  const salvo = (rows: HeldMoney[]) => (rows.length ? `, salvo ${spanishList([...new Set(rows.map((row) => row.label))])}` : '');
   if (full.some((row) => row.subtracted)) {
-    const except = left.length ? `, salvo ${spanishList([...new Set(left.map((row) => row.label))])}` : '';
-    return `Ya está restado de «Lo que tienes»${except}.`;
+    return `Ya está restado de «Lo que tienes»${salvo(left)}.`;
   }
-  if (left.length === 0) return 'No está en «Lo que tienes».';
-  return left.some((row) => inTotal(row, accounts)) ? 'Todavía no está restado de «Lo que tienes».' : null;
+  const inside = left.filter((row) => inTotal(row, accounts));
+  // Some are outside: the sentence covers every pot, so it needs to know where each of the others is.
+  if (left.length < full.length) return inside.length === left.length ? `No está en «Lo que tienes»${salvo(inside)}.` : null;
+  return inside.length ? 'Todavía no está restado de «Lo que tienes».' : null;
 }
 
 /** What people paid ahead: money of others in the accounts, and no pot. */

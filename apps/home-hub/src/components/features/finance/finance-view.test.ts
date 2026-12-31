@@ -223,6 +223,25 @@ test('potsNote says whether the pots are taken off the total', () => {
   assert.equal(potsNoteOf([kept], { totalEurMinor: null }), null);
 });
 
+test('potsNote with nothing taken off names the pot that is still in the total', () => {
+  // Banco Uno holds 1.000 € and counts in the total; nothing here was taken off it.
+  const abroad = held({ amountMinor: 20000, eurMinor: 18000, place: 'CASH_ABROAD', subtracted: false, reason: 'cash_abroad' });
+  const unknown = held({ label: 'Pote Q', amountMinor: null, eurMinor: null, place: null, subtracted: false, reason: 'unknown_balance' });
+  const salvo = 'No está en «Lo que tienes», salvo Pote Q.';
+
+  assert.equal(potsNote(haveOf([abroad, unknown])), salvo);
+  // In an account that the total leaves out.
+  assert.equal(potsNote(haveOf([{ ...abroad, place: 'Banco Tres', reason: 'unknown_balance' }, unknown])), salvo);
+  // One pot in two currencies is named once.
+  const unpriced = { ...unknown, amountMinor: 5000, place: 'Banco Uno', reason: 'no_rate' as const };
+  assert.equal(potsNote(haveOf([abroad, unpriced, { ...unpriced, currency: 'VES' }])), salvo);
+  // Beside a pot nobody can tell, nothing can be said about all of them.
+  const twins = { accounts: [valued('Banco Uno', 100000), valued('Banco Uno', null)] };
+  const either = { ...unknown, label: 'Pote R', place: 'Banco Uno' };
+  assert.equal(potsNote(haveOf([abroad, either], twins)), null);
+  assert.equal(potsNote(haveOf([abroad, unknown, either], twins)), null);
+});
+
 test('potsNote of the payloads written by Finance', () => {
   assert.equal(potsNote(full().have), 'Ya está restado de «Lo que tienes», salvo Pote P y Pote Q.');
   assert.equal(potsNote(parse(savingsPotDashboard()).have), 'Ya está restado de «Lo que tienes», salvo Pote Q.');
