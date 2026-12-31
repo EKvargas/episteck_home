@@ -90,8 +90,9 @@ def _day(month, day, year=2026):
 
 
 def _populate(env):
-    """Every block once. Two people owe (one also apart), the owner owes the partner and one
-    debt apart, one pot is held and one advanced, an account is stale."""
+    """Every block once. Two people owe (one also apart, one also from an opening alone), the
+    owner owes the partner and one debt apart, a line is to fix, an account is stale. Of the
+    pots one is held, one advanced, one has no known place and one no known balance."""
     env.base.add_account(make_account(
         aid="acc-old", institution="Banco Uno", type=domain.AccountType.SAVINGS))
     env.base.add_account(make_account(aid="acc-ves", institution="Banco Uno", currency="VES"))
@@ -107,6 +108,11 @@ def _populate(env):
         env.repo.insert_counterparty(c, Counterparty(
             "g", WS, CounterpartyKind.FUND, "Pote P", "ACTIVE", opening=Opening.CONFIRMED),
             ["Pote P"])
+        env.repo.insert_counterparty(c, Counterparty(
+            "h", WS, CounterpartyKind.FUND, "Pote Q", "ACTIVE", opening=Opening.UNKNOWN),
+            ["Pote Q"])
+        env.opening(c, "g", "EUR", 4000)  # held, in no known place
+        env.opening(c, "a", "EUR", 2500)  # owed from before any exchange
         env.opening(c, "f", "USD", 80000, "acc-usd")  # held, in a connected account
         env.opening(c, "b", "USD", -5000, "acc-usd")  # paid ahead: held too
         pay_out(env.repo, c, WS, "g", "USD", 3000, _day(11, 18), "Gasto P", None, env.q,
@@ -138,7 +144,8 @@ def _populate(env):
         paid = env.add(c, -21000, _day(10, 9), name="Socio", text="transfer", iban=PARTNER_IBAN)
         create_funding(env.repo, c, WS, [paid], [first.id], env.q, env.now)
         # C2: still owed to the partner
-        env.change(c, [LineInput("a", 9000)], _day(11, 13), ves=459000)
+        env.change(c, [LineInput("a", 9000), LineInput("b", 2000, "EUR")],  # EUR: to fix
+                   _day(11, 13), ves=561000)
         # C3: kept in the pot
         kept = env.change(c, [LineInput(OWNER, 7000, beneficiary_note="Familiar A")],
                           _day(11, 16), ves=380000)
@@ -182,11 +189,10 @@ def test_one_authorization_and_no_write(env):
 
 
 def test_opening_the_page_does_not_bind_pending_items(env):  # Review Focus 5
-    code = _page(env)["open_items"][0]["code"]
-    seen = env.item(code)
-    assert seen.resolved_at is None
-    _page(env)
-    after = env.item(code)
+    with env.repo.read() as c:  # read before the page is ever opened
+        [seen] = [p for p in env.repo.pending_open(c, WS) if p.requires_answer]
+    assert _page(env)["open_items"][0]["code"] == seen.code
+    after = env.item(seen.code)
     assert (after.shown_digest, after.delivered_at) == (seen.shown_digest, seen.delivered_at)
 
 
@@ -202,15 +208,16 @@ def test_anyone_but_the_owner_is_refused(env, authz):
 
 
 def test_a_hidden_account_reaches_no_block(env):
+    before = _page(env)
     env.base.add_account(make_account(aid="acc-hid", institution="Banco Uno",
                                       owner_person_ids=("PSN-2",)))
     env.balance("acc-hid", 77700, _day(11, 20))
     with env.repo.tx() as c:
         env.add(c, -55500, _day(11, 11), acc="acc-hid")
     page = _page(env)
-    text = json.dumps(page)
-    assert "77700" not in text and "55500" not in text
-    assert "hidden_accounts" in page["spending"][0]["incomplete_reasons"]
+    for month in page["spending"]:  # the one thing the page says about it
+        month["incomplete_reasons"].remove("hidden_accounts")
+    assert page == before
 
 
 # --- one page, the chat's figures -----------------------------------------------------------
@@ -233,14 +240,18 @@ def test_the_household_exercises_every_block(env):
     have = page["have"]
     assert have["unvalued"] == ["VES"] and any(a["stale"] for a in have["accounts"])
     assert {(h["kind"], h["reason"]) for h in have["held"]} >= {
-        ("POT", None), ("POT", "advanced"), ("PREPAYMENT", None)}
+        ("POT", None), ("POT", "advanced"), ("PREPAYMENT", None), ("POT", "unknown_place"),
+        ("POT", "unknown_balance")}
     assert len(page["history"]) == 11
     debts = page["debts"]
-    assert [r["label"] for r in debts["owed_to_me"]] == ["Familiar A", "Familiar B"]
+    assert [(r["label"], r["currency"], r["exchanges"]["count"]) for r in debts["owed_to_me"]
+            ] == [("Familiar A", "USD", 2), ("Familiar B", "EUR", 1), ("Familiar A", "EUR", 0)]
+    assert debts["to_fix"] == [{"exchange_ref": "C2", "counterparty": "Familiar B"}]
     assert debts["owed_to_me"][0]["other"] and {r["label"] for r in debts["i_owe"]} == {
         "Socio", "Familiar B"}
-    assert [(p["label"], p["advanced"]) for p in page["pots"]] == [
-        ("Fondo F", False), ("Pote P", True)]
+    assert [(p["label"], p["currency"], p["advanced"]) for p in page["pots"]] == [
+        ("Fondo F", "USD", False), ("Pote P", "EUR", False), ("Pote P", "USD", True),
+        ("Pote Q", "USD", False)]
     quotes = {r["market"] is None for r in page["rates"]["exchanges"]}
     assert quotes == {True, False}
     assert [m["month"] for m in page["spending"]] == list(MONTHS)
@@ -350,6 +361,21 @@ def test_an_empty_workspace_answers(tmp_path):
     assert [m["total_eur_minor"] for m in page["spending"]] == [0, 0, 0]
 
 
+def test_help_before_the_first_movement_is_in_the_years_total(empty):
+    env = empty
+    with env.repo.tx() as c:
+        env.repo.insert_entry(c, LedgerEntry(
+            "forgive-1", WS, 90, "b", "USD", -2000, EntryKind.FORGIVE, _day(3, 5), "C1"))
+        env.add(c, -700, _day(11, 2))
+    year = _page(env)["help_year"]
+    chat = env.chat.summary(DELEG, "2026")["currencies"]
+    assert {b["currency"]: b["family_help"]["amount_minor"] for b in chat
+            if b["family_help"]["amount_minor"]} == {"USD": 2000}
+    assert [(p["label"], p["by_currency"]) for p in year["people"]] == [
+        ("Familiar B", [{"currency": "USD", "amount_minor": 2000, "amount": "20.00"}])]
+    assert (year["from"], year["total_eur_minor"]) == ("2026-03-05", 1840)
+
+
 # --- the route ------------------------------------------------------------------------------
 def _client(env, service=None):
     return TestClient(create_app(env.finance, dashboard=service or env.dash))
@@ -383,3 +409,11 @@ def test_a_failure_is_500_without_detail(env, monkeypatch, caplog):
     assert answer.headers["cache-control"] == "no-store"
     assert "RuntimeError" in caplog.text
     assert "secret" not in caplog.text and "12.34" not in caplog.text
+
+
+def test_a_result_that_cannot_be_sent_is_the_same_clean_500(env, monkeypatch):
+    monkeypatch.setattr(env.dash, "dashboard", lambda delegation: {"ok": True, "x": float("nan")})
+    answer = _client(env).get("/dashboard", headers={HEADER: DELEG})
+    assert answer.status_code == 500
+    assert answer.json() == {"ok": False, "error": "internal_error"}
+    assert answer.headers["cache-control"] == "no-store"

@@ -28,17 +28,17 @@
       },
       {
         "currency": "USD",
-        "eur_minor": 8182,
+        "eur_minor": 10000,
         "exchanges": {
-          "amount": "90.00",
-          "amount_minor": 9000,
+          "amount": "110.00",
+          "amount_minor": 11000,
           "count": 1,
           "oldest_on": "2026-11-13"
         },
         "label": "Socio",
         "other": [],
-        "total": "90.00",
-        "total_minor": 9000
+        "total": "110.00",
+        "total_minor": 11000
       }
     ],
     "owed_to_me": [
@@ -79,9 +79,28 @@
         "other": [],
         "total": "46.00",
         "total_minor": 4600
+      },
+      {
+        "currency": "EUR",
+        "eur_minor": 2500,
+        "exchanges": {
+          "amount": "25.00",
+          "amount_minor": 2500,
+          "count": 0,
+          "oldest_on": "2026-11-20"
+        },
+        "label": "Familiar A",
+        "other": [],
+        "total": "25.00",
+        "total_minor": 2500
       }
     ],
-    "to_fix": [],
+    "to_fix": [
+      {
+        "counterparty": "Familiar B",
+        "exchange_ref": "C2"
+      }
+    ],
     "totals": {
       "i_owe": [
         {
@@ -93,19 +112,19 @@
         },
         {
           "currency": "USD",
-          "exchanges_minor": 9000,
+          "exchanges_minor": 11000,
           "other_minor": 0,
-          "total": "90.00",
-          "total_minor": 9000
+          "total": "110.00",
+          "total_minor": 11000
         }
       ],
       "owed_to_me": [
         {
           "currency": "EUR",
-          "exchanges_minor": 4600,
+          "exchanges_minor": 7100,
           "other_minor": 0,
-          "total": "46.00",
-          "total_minor": 4600
+          "total": "71.00",
+          "total_minor": 7100
         },
         {
           "currency": "USD",
@@ -188,6 +207,17 @@
         "subtracted": true
       },
       {
+        "amount": "40.00",
+        "amount_minor": 4000,
+        "currency": "EUR",
+        "eur_minor": 4000,
+        "kind": "POT",
+        "label": "Pote P",
+        "place": null,
+        "reason": "unknown_place",
+        "subtracted": false
+      },
+      {
         "amount": "-30.00",
         "amount_minor": -3000,
         "currency": "USD",
@@ -196,6 +226,17 @@
         "label": "Pote P",
         "place": null,
         "reason": "advanced",
+        "subtracted": false
+      },
+      {
+        "amount": null,
+        "amount_minor": null,
+        "currency": "USD",
+        "eur_minor": null,
+        "kind": "POT",
+        "label": "Pote Q",
+        "place": null,
+        "reason": "unknown_balance",
         "subtracted": false
       }
     ],
@@ -338,7 +379,7 @@
           "amount_minor": 80000,
           "kind": "START",
           "on": "2026-11-20",
-          "ref": "E1",
+          "ref": "E3",
           "what": null
         },
         {
@@ -361,6 +402,24 @@
       "place": "Bank Two"
     },
     {
+      "advanced": false,
+      "balance": "40.00",
+      "balance_minor": 4000,
+      "currency": "EUR",
+      "label": "Pote P",
+      "moves": [
+        {
+          "amount": "40.00",
+          "amount_minor": 4000,
+          "kind": "START",
+          "on": "2026-11-20",
+          "ref": "E1",
+          "what": null
+        }
+      ],
+      "place": null
+    },
+    {
       "advanced": true,
       "balance": "-30.00",
       "balance_minor": -3000,
@@ -376,6 +435,15 @@
           "what": "Gasto P"
         }
       ],
+      "place": null
+    },
+    {
+      "advanced": false,
+      "balance": null,
+      "balance_minor": null,
+      "currency": "USD",
+      "label": "Pote Q",
+      "moves": [],
       "place": null
     }
   ],

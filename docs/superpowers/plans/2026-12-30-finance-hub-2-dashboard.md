@@ -39,7 +39,7 @@ Requires plan 1 (`…-1-ledger.md`). Plan 3 consumes the JSON below.
 {
   "ok": true, "as_of": "<iso datetime>", "today": "2026-11-20", "last_sync_at": "<iso>|null",
   "have": {
-    "total_eur_minor": 0, "in_accounts_eur_minor": 0, "rate_date": "…|null", "stale_rates": false,
+    "total_eur_minor": "0|null", "in_accounts_eur_minor": "0|null", "rate_date": "…|null", "stale_rates": false,
     "unvalued": ["VES"],
     "accounts": [{"name", "currency", "type", "amount_minor|null", "amount|null", "eur_minor|null",
                   "as_of|null", "status", "stale"}],
@@ -50,7 +50,7 @@ Requires plan 1 (`…-1-ledger.md`). Plan 3 consumes the JSON below.
   "history": [{"day", "eur_minor", "complete": true}],
   "debts": {
     "owed_to_me": [{"label", "currency", "total_minor", "total", "eur_minor|null",
-                    "exchanges": {"amount_minor", "amount", "count", "oldest_on"},
+                    "exchanges": {"amount_minor", "amount", "count", "oldest_on|null"},
                     "other": [{"ref", "left_minor", "left", "started_on", "monthly|null", "ends_on|null", "note|null"}]}],
     "i_owe": [ /* same shape */ ],
     "totals": {"owed_to_me": [{"currency", "total_minor", "total", "exchanges_minor", "other_minor"}], "i_owe": []},
@@ -69,6 +69,16 @@ Requires plan 1 (`…-1-ledger.md`). Plan 3 consumes the JSON below.
   "open_items": [{"code": "P7|null", "kind", "facts": {}}]
 }
 ```
+
+- `have.total_eur_minor` and `have.in_accounts_eur_minor` are `null` when no account can be valued.
+- `accounts[].status`: `FRESH`, `STALE`, `REAUTH_DUE`, `REAUTH_REQUIRED` or `NO_DATA`.
+- `held` and `pots` can have two rows for one pot, one per currency; an active fund always has a USD row. `held[].amount_minor` and `held[].eur_minor` are negative for an advanced pot. A zero amount has no `reason`; its `eur_minor` is `null` in a currency without a rate.
+- `place` is an account name as in `accounts[].name`, the literal `CASH_ABROAD`, or `null`.
+- A pot move of kind `START` keeps its sign and may be negative; every other kind is positive.
+- `exchanges.oldest_on` is `null` when nothing of the row comes from the ledger. An opening balance gives an amount with `count: 0`, and `oldest_on` is the day it was stated.
+- `monthly` and the amounts in `facts` are text only, in the currency named beside them (`monthly`: the row's `currency`; `facts.usd`: USD). `LINK_FUNDING.amount` is in EUR and has no currency field.
+- `CONNECTION` `facts.status`: `REAUTH_REQUIRED`, `FAILING`, `REAUTH_DUE` or `STALE`.
+- `incomplete_reasons`: `in_progress`, `history_starts_late`, `account_stale`, `hidden_accounts`, `exchanges_without_split`.
 
 ## File Structure
 

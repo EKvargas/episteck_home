@@ -694,6 +694,7 @@ def test_skill_version_is_2_3_0():
 def test_skill_explains_the_two_page_figures_and_never_recalculates_them():
     section = _flat(_section(_body(), "## The Finance page"))
     for phrase in ("When the owner asks about the page's figures", "read only",
+                   "Where the Hub has a Finance page",
                    "not given by the chat tools", "`≈`", "ECB",
                    "approximate EUR total without the money held for others",
                    "approximate EUR spending", "never recalculate", "never add currencies"):

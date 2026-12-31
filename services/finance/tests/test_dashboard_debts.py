@@ -11,6 +11,7 @@ import pytest
 
 from app import domain
 from app.dashboard.convert import RateBook
+from app.dashboard import debts as debts_module
 from app.dashboard.debts import (
     debts_block, open_items_block, partner_rows, pots_block,
 )
@@ -400,12 +401,19 @@ def test_open_items_have_facts_but_no_options_or_ids(env):
     assert no_ids(out)
 
 
-def test_a_missing_value_is_null_and_an_unknown_kind_has_no_facts(env):
+def test_a_missing_value_is_null_and_info_never_appears(env):
     with env.repo.tx() as c:
         env.q.add(c, WS, PendingKind.REVIEW_OPENING, [], {}, "k1")
         env.q.add(c, WS, PendingKind.INFO, [], {"movement_id": "m"}, "k2")
     assert [(i["kind"], i["facts"]) for i in open_items(env)] == [
-        ("REVIEW_OPENING", {"counterparty": None, "is_pot": None}), ("INFO", {})]
+        ("REVIEW_OPENING", {"counterparty": None, "is_pot": None})]
+
+
+def test_an_unknown_kind_has_no_facts(env, monkeypatch):
+    monkeypatch.delitem(debts_module._FACTS, PendingKind.REVIEW_OPENING)
+    with env.repo.tx() as c:
+        env.q.add(c, WS, PendingKind.REVIEW_OPENING, [], {"counterparty": "Pote P"}, "k1")
+    assert [i["facts"] for i in open_items(env)] == [{}]
 
 
 @pytest.mark.parametrize("kw,status", [

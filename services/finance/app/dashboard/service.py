@@ -2,8 +2,9 @@
 blocks. Read only.
 
 One Home request, then the OWNER role, and nothing is read for a refused caller. The ledger,
-movements and pending questions are read on one connection inside one transaction, so the
-page shows one state.
+movements and pending questions are read on one connection inside one transaction, so they
+show one state. Balances, accounts, connections and rates are read on their own connections
+and can be newer.
 """
 from __future__ import annotations
 
@@ -79,7 +80,7 @@ class DashboardService:
             months = month_spans(today)
             year = _period(str(today.year), today)
             loads = {span: load_movements(
-                repo, rx, conn, ws, visible, span.start, span.end, today,
+                rx, conn, ws, visible, span.start, span.end, today,
                 description_rules=self._rules, default_help=self._default_help)
                 for span in (*months, year)}
             labels = {cp.label for cp in rx.list_counterparties(conn, ws)}
@@ -99,6 +100,8 @@ class DashboardService:
 
         new_year = date(today.year, 1, 1)
         started = exchanged + [history_from[a.id] for a in visible if a.id in history_from]
+        # help can be older than every movement, as a debt forgiven before the first sync
+        started += [i.day for i in items[year] if i.group == "help" and i.day.year == today.year]
         synced = [link.last_success_at for a in visible
                   if (link := connections.get(a.connection_id)) and link.last_success_at]
         return {

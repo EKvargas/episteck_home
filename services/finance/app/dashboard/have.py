@@ -41,7 +41,7 @@ class Held:
     opening: str
 
 
-def _held_sign(ledger_minor: int) -> int:
+def held_sign(ledger_minor: int) -> int:
     """A ledger figure as money held: the ledger stores held money as negative."""
     return -ledger_minor
 
@@ -75,7 +75,7 @@ def trend_rows(rx: ReceivablesRepository, conn, ws: str) -> list[Held]:
         if cp is None or cp.kind not in (CounterpartyKind.PERSON, CounterpartyKind.FUND):
             continue
         unknown = cp.kind is CounterpartyKind.FUND and cp.opening in (None, Opening.UNKNOWN)
-        rows.append(_held(cp, currency, None if unknown else _held_sign(balance)))
+        rows.append(_held(cp, currency, None if unknown else held_sign(balance)))
     return rows
 
 
@@ -88,7 +88,7 @@ def held_flows(rx: ReceivablesRepository, conn, ws: str) -> Callable[[Held, date
         key = (held.cp_id, held.currency)
         if key not in read:
             read[key] = rx.flows(conn, ws, *key)
-        return _held_sign(sum(n for on, n in read[key] if on > day))
+        return held_sign(sum(n for on, n in read[key] if on > day))
     return after
 
 
@@ -105,6 +105,8 @@ def _reason(held: Held, counted: Collection[str], book: RateBook,
     """Why a row stays in the total; ``None``: it is taken off."""
     if held.amount_minor is None:
         return "unknown_balance"
+    if held.amount_minor == 0:
+        return None  # nothing of anyone else's to explain
     if held.amount_minor < 0:
         return "advanced"
     if held.place == CASH_ABROAD:
@@ -142,7 +144,7 @@ def have_block(overview: dict, held: Sequence[Held], book: RateBook, today: date
         eur = None if h.amount_minor is None \
             else book.to_eur(h.amount_minor, h.currency, today)
         if reason is None:
-            subtracted += eur
+            subtracted += eur or 0  # a zero needs no rate
         rows.append({
             "label": h.label, "kind": h.kind, "currency": h.currency,
             "amount_minor": h.amount_minor,

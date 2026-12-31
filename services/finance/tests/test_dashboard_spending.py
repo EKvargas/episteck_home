@@ -55,7 +55,7 @@ class Env(ServiceEnv):
         visible = self.base.list_accounts(WS)
         with self.repo.read() as c:
             interp, rows, helps, _history = load_movements(
-                self.base, self.repo, c, WS, visible, span.start, span.end, today,
+                self.repo, c, WS, visible, span.start, span.end, today,
                 description_rules=False, default_help=None)
             facts = self.repo.interpretation_facts(c, WS)
         labels = {cp.label for cp in facts.counterparties.values()}

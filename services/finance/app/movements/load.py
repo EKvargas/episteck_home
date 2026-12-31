@@ -8,7 +8,6 @@ from datetime import date, timedelta
 from .. import domain
 from ..receivables.explain import incoming_key
 from ..store.receivables_repo import ReceivablesRepository
-from ..store.repo import FinanceRepository
 from .help import help_items
 from .interpret import family_senders, interpret
 from .model import (
@@ -16,7 +15,7 @@ from .model import (
 )
 
 
-def load_movements(repo: FinanceRepository, rx: ReceivablesRepository, conn, ws: str,
+def load_movements(rx: ReceivablesRepository, conn, ws: str,
                    visible: Sequence[domain.Account], lo: date, hi: date, today: date, *,
                    description_rules: bool, default_help: str | None,
                    on_facts: Callable[[InterpretationFacts], None] | None = None):

@@ -117,7 +117,7 @@ Only when you passed `valuation_currency="EUR"` and `valuation` is not null:
 
 ## The Finance page
 
-The Finance page of the Hub is read only. When the owner asks about the page's figures: two of
+Where the Hub has a Finance page, it is read only. When the owner asks about the page's figures: two of
 them are not given by the chat tools. The page marks both with `≈` and converts them with the
 ECB reference rates:
 

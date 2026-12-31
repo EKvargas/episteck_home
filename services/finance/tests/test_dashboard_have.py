@@ -11,7 +11,7 @@ import pytest
 
 from app.dashboard.convert import RateBook
 from app.dashboard.have import (
-    have_block, held_flows, held_rows, history_block, trend_rows,
+    Held, have_block, held_flows, held_rows, history_block, trend_rows,
 )
 from app.overview import observation_kind
 from app.receivables.corrections import record_opening
@@ -194,6 +194,26 @@ def test_a_known_pot_in_a_connected_account_is_subtracted(env):
         "reason": None}
     assert (have["total_eur_minor"], have["in_accounts_eur_minor"]) == (160000, 200000)
     assert no_ids(have)
+
+
+def test_an_empty_pot_row_has_no_reason_to_stay_in_the_total(env):
+    money(env)
+    opening(env, amount=5000, currency="EUR", place=None)  # EUR only: the USD row is empty
+    have, _ = blocks(env)
+    row = pot(have)
+    assert (row["amount_minor"], row["place"], row["reason"], row["subtracted"]) == (
+        0, None, None, True)
+    assert pot(have, currency="EUR")["reason"] == "unknown_place"
+    assert have["total_eur_minor"] == have["in_accounts_eur_minor"] == 200000
+
+
+def test_a_zero_in_a_currency_without_a_rate_takes_off_nothing(env):
+    money(env)
+    empty = Held("f", "Fondo F", "POT", "VES", 0, None, None, "CONFIRMED")
+    have = have_block(env.finance.overview(DELEG, "EUR"), [empty], RateBook({}), TODAY)
+    [row] = have["held"]
+    assert (row["eur_minor"], row["reason"], row["subtracted"]) == (None, None, True)
+    assert have["total_eur_minor"] == have["in_accounts_eur_minor"]
 
 
 def test_a_place_has_the_name_of_its_account_row(env):

@@ -22,11 +22,11 @@ def create_dashboard_router(service: DashboardService) -> APIRouter:
     def dashboard(delegation: str | None = Depends(human_session)):
         try:
             result = _authorized(lambda: service.dashboard(delegation))
+            return JSONResponse(result, headers=_NO_STORE)  # serialises here
         except HTTPException as refusal:
             raise HTTPException(refusal.status_code, refusal.detail, _NO_STORE) from None
         except Exception as error:  # never str(error)
             logger.error("dashboard route failed: %s", type(error).__name__)
             return JSONResponse({"ok": False, "error": "internal_error"}, 500, _NO_STORE)
-        return JSONResponse(result, headers=_NO_STORE)
 
     return router

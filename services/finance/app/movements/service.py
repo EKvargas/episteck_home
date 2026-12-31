@@ -219,7 +219,7 @@ class MovementsService:
         return (q["direction"] is None or (mv.amount_minor > 0) == (q["direction"] == "in"))
 
     def _load(self, conn, visible, lo: date, hi: date, today: date):
-        return load_movements(self._repo, self._rx, conn, self._ws, visible, lo, hi, today,
+        return load_movements(self._rx, conn, self._ws, visible, lo, hi, today,
                               description_rules=self._rules, default_help=self._default_help,
                               on_facts=self._warn_unknown_default)
 

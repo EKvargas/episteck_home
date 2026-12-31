@@ -17,7 +17,7 @@ from ..receivables.model import CASH_ABROAD, EntryKind, PendingKind
 from ..store.household_repo import HouseholdRepository
 from ..store.receivables_repo import ReceivablesRepository
 from .convert import RateBook
-from .have import Held
+from .have import Held, held_sign
 
 POT_MOVES = 10
 _SIDES = ("owed_to_me", "i_owe")  # a ``DebtDirection`` in lower case
@@ -113,7 +113,7 @@ def _pot_moves(rx: ReceivablesRepository, conn, ws: str, pot: Held,
     """The newest ledger entries of a pot, each as money in, out or the stated start."""
     out = []
     for entry in rx.recent_entries(conn, ws, pot.cp_id, pot.currency, POT_MOVES):
-        held = -entry.amount_minor  # the ledger stores held money as negative
+        held = held_sign(entry.amount_minor)
         if entry.kind is EntryKind.OPENING:
             kind, amount = "START", held  # below zero: opened already advanced
         else:
@@ -187,7 +187,8 @@ def open_items_block(rx: ReceivablesRepository, conn, ws: str,
     """The questions waiting for an answer, oldest first, then the connections that need
     attention. Only accounts with a row in ``overview`` (the visible ones) count."""
     items = [{"code": p.code, "kind": p.kind.value, "facts": _facts(p.kind, p.payload)}
-             for p in rx.pending_open(conn, ws) if p.requires_answer]
+             for p in rx.pending_open(conn, ws)
+             if p.requires_answer and p.kind is not PendingKind.INFO]
     rows = {row["id"]: row for row in overview["accounts"]}
     behind: dict[str, list[tuple[str, dict]]] = {}
     for account in accounts:
