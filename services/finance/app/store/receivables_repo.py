@@ -719,15 +719,19 @@ class ReceivablesRepository:
             "AND l.kind<>'REVERSAL'", (ws, cp_id, currency)).fetchone()
         return r["out_"], r["in_"], _d(r["since"]) if r["since"] else None
 
-    def flows_after(self, conn, ws: str, cp_id: str, currency: str, day: date) -> int:
-        """Signed Σ of the effective entries later than ``day``: what moved since then. An
+    def flows(self, conn, ws: str, cp_id: str, currency: str) -> list[tuple[date, int]]:
+        """(day, signed Σ) of what moved on each day, oldest first: the effective entries. An
         OPENING states a balance and a REVERSAL undoes an entry, so neither is a movement."""
-        return conn.execute(
-            "SELECT COALESCE(SUM(l.amount_minor),0) AS s FROM ledger_entry l "
+        rows = conn.execute(
+            "SELECT l.effective_on, SUM(l.amount_minor) AS s FROM ledger_entry l "
             "WHERE l.workspace_id=? AND l.counterparty_id=? AND l.currency=? "
-            f"AND l.effective_on>? AND {_effective('l')} "
-            "AND l.kind NOT IN ('OPENING','REVERSAL')",
-            (ws, cp_id, currency, day.isoformat())).fetchone()["s"]
+            f"AND {_effective('l')} AND l.kind NOT IN ('OPENING','REVERSAL') "
+            "GROUP BY l.effective_on ORDER BY l.effective_on", (ws, cp_id, currency)).fetchall()
+        return [(_d(r["effective_on"]), r["s"]) for r in rows]
+
+    def flows_after(self, conn, ws: str, cp_id: str, currency: str, day: date) -> int:
+        """Signed Σ of the ``flows`` later than ``day``."""
+        return sum(n for on, n in self.flows(conn, ws, cp_id, currency) if on > day)
 
     def receipt_remainders(self, conn, ws: str, payer_id: str,
                            currency: str) -> list[tuple[Receipt, int]]:

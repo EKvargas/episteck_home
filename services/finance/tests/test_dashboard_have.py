@@ -9,12 +9,15 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 
 from app.dashboard.convert import RateBook
-from app.dashboard.have import have_block, held_flows, held_rows, history_block
+from app.dashboard.have import (
+    have_block, held_flows, held_rows, history_block, trend_rows,
+)
 from app.overview import observation_kind
 from app.receivables.corrections import record_opening
 from app.receivables.ledger import LineInput
-from app.receivables.model import OWNER, Opening
+from app.receivables.model import OWNER, Opening, ReceiptKind, Verification
 from app.receivables.pots import keep_exchange, pay_out
+from app.receivables.receipts import record_receipt
 from app.service import FinanceService
 from tests.support import make_account, make_balance
 from tests.test_receivables_matcher import D13, ECB
@@ -74,8 +77,8 @@ def blocks(env, today=TODAY):
     with env.repo.read() as c:
         held = held_rows(env.repo, c, WS)
         have = have_block(overview, held, shown, book, today)
-        history = history_block(accounts, balances, held, held_flows(env.repo, c, WS), book,
-                                today)
+        history = history_block(accounts, balances, trend_rows(env.repo, c, WS),
+                                held_flows(env.repo, c, WS), book, today, overview=overview)
     return have, history
 
 
@@ -125,6 +128,23 @@ def test_a_reversed_entry_is_not_a_flow(env):
     env.yes(env.svc.propose_reverse(DELEG, "W1", "mistake"))
     with env.repo.read() as c:
         assert env.repo.flows_after(c, WS, "f", "USD", D14) == 0
+
+
+def test_the_trend_reads_each_counterparty_and_currency_once(env, monkeypatch):
+    money(env, date(2025, 1, 1))
+    opening(env)
+    opening(env, cp="a", amount=-10870, place="acc-eur")
+    payout(env, 10870, D19)
+    read, original = [], env.repo.flows
+
+    def counted(conn, ws, cp_id, currency):
+        read.append((cp_id, currency))
+        return original(conn, ws, cp_id, currency)
+
+    monkeypatch.setattr(env.repo, "flows", counted)
+    _, history = blocks(env)
+    assert len(history) == 400
+    assert sorted(read) == [("a", "USD"), ("f", "USD")]
 
 
 # --- what you have ------------------------------------------------------------------------
@@ -324,3 +344,98 @@ def test_a_stale_account_marks_its_days_incomplete(env):
     _, history = blocks(env)
     # at the end of the 18th its balance is 16 h old, at the end of the 19th 40 h (SLA 36)
     assert [p["complete"] for p in history] == [True, False, True]
+
+
+def test_today_is_complete_when_no_account_is_stale(env):
+    """Read yesterday evening from a bank that refreshes once a day: 14 h old now, 28 h at
+    the end of today, with a 26 h freshness."""
+    env.base.add_account(make_account(aid="acc-day", institution="Banco Dos",
+                                      freshness_sla_hours=26))
+    balance(env, "acc-day", 100, D19, hour=20)
+    have, history = blocks(env)
+    assert have["accounts"][0]["stale"] is False
+    assert [(p["day"], p["complete"]) for p in history] == [
+        ("2026-11-19", True), ("2026-11-20", True)]
+
+
+def test_today_is_incomplete_when_an_account_is_stale(env):
+    money(env, D18)  # 50 h old now
+    _, history = blocks(env)
+    assert history[-1]["complete"] is False
+
+
+@pytest.mark.parametrize("setup", ["no_balance", "ves"])
+def test_a_place_that_is_not_in_the_total_is_unknown(env, setup):
+    money(env, D19)
+    currency = "VES" if setup == "ves" else "EUR"
+    env.base.add_account(make_account(aid="acc-out", currency=currency,
+                                      institution="Banco Dos"))
+    if setup == "ves":
+        balance(env, "acc-out", 500000, D19, currency="VES")
+    opening(env, place="acc-out")
+    have, history = blocks(env)
+    row = pot(have)
+    assert (row["subtracted"], row["reason"], row["place"]) == (
+        False, "unknown_place", "Banco Dos")
+    assert have["total_eur_minor"] == 200000
+    assert by_day(history) == {D19: 200000, TODAY: 200000}
+
+
+def test_a_credit_used_up_is_still_off_the_days_before(env):
+    """1000.00 with 200.00 paid ahead by Familiar A; five days later an exchange uses it up
+    and 200.00 leaves the account: 800.00 on both days (217.40 USD = 200.00 EUR)."""
+    balance(env, "acc-usd", 108700, D14, "USD")
+    with env.repo.tx() as c:
+        env.repo.set_settles_to(c, WS, "a", "acc-usd")
+        record_receipt(env.repo, c, WS, kind=ReceiptKind.CASH, payer_id="a", currency="USD",
+                       amount_minor=21740, received_on=D14,
+                       verification=Verification.OWNER_CONFIRMED, queue=env.q, now=env.now)
+    with env.repo.tx() as c:
+        env.exchange(c, [LineInput("a", 21740)], day=D19)
+    balance(env, "acc-usd", 86960, D19, "USD")
+    have, history = blocks(env)
+    assert [r["label"] for r in have["held"]] == ["Fondo F"]  # no credit today
+    assert have["total_eur_minor"] == 80000
+    assert by_day(history) == {date(2026, 11, d): 80000 for d in range(14, 21)}
+
+
+def test_a_pot_emptied_today_was_full_the_days_before(env):
+    money(env, D19)
+    opening(env)  # 434.80 USD = 400.00
+    payout(env, 43480, TODAY)
+    have, history = blocks(env)
+    assert pot(have)["amount_minor"] == 0
+    assert by_day(history) == {D19: 160000, TODAY: 200000}
+
+
+def test_a_pot_advanced_today_was_held_the_days_before(env):
+    money(env, D19)
+    opening(env, amount=10870)
+    payout(env, 21740, TODAY)
+    have, history = blocks(env)
+    assert pot(have)["reason"] == "advanced"
+    assert by_day(history) == {D19: 190000, TODAY: 200000}
+
+
+@pytest.mark.parametrize("repaid", [0, 10870, 32610])
+def test_a_person_who_only_ever_owed_is_never_subtracted(env, repaid):
+    money(env, D14)
+    with env.repo.tx() as c:
+        env.repo.set_settles_to(c, WS, "a", "acc-usd")
+        env.exchange(c, [LineInput("a", 32610)], day=D15)  # they owe 326.10 USD
+    if repaid:
+        with env.repo.tx() as c:
+            record_receipt(env.repo, c, WS, kind=ReceiptKind.CASH, payer_id="a",
+                           currency="USD", amount_minor=repaid, received_on=D19,
+                           verification=Verification.OWNER_CONFIRMED, queue=env.q, now=env.now)
+    _, history = blocks(env)
+    assert set(by_day(history).values()) == {200000}
+
+
+def test_a_pot_of_unknown_balance_is_never_off_the_trend(env):
+    money(env, D14)
+    with env.repo.tx() as c:
+        env.repo.set_settles_to(c, WS, "f", "acc-usd")
+    deposit(env, 42000, D19)
+    _, history = blocks(env)
+    assert set(by_day(history).values()) == {200000}
