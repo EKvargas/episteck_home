@@ -92,14 +92,15 @@ useradd -m t && su t -c 'python3 -m pytest -q -p no:cacheprovider \
 ```
 
 The `ubuntu:26.04` container run is **still to do before step 3.3** of the per-person rollout.
-The WSL run above does not satisfy that precondition. Command (same tests, the node's OS, run
-as `t`):
+The WSL run above does not satisfy that precondition. Command (the same tests plus those of
+the Finance dashboard listener, the node's OS, run as `t`):
 
 ```bash
 docker run --rm -v "$(pwd -W):/src:ro" -w /src ubuntu:26.04 bash -c \
   "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nginx python3 python3-pytest >/dev/null \
    && useradd -m t && su t -c 'python3 -m pytest -q -p no:cacheprovider \
-   deploy/gateway/tests/test_gateway_integration.py deploy/gateway/tests/test_gateway_lifecycle.py'"
+   deploy/gateway/tests/test_gateway_integration.py deploy/gateway/tests/test_gateway_lifecycle.py \
+   deploy/gateway/tests/test_finance_dashboard_path.py'"
 ```
 
 ## nftables OUTPUT policy
@@ -188,17 +189,13 @@ not). On rollback, restore the previous boot file and restart episteck-gateway-n
 
 `nginx-finance-dashboard.conf` belongs to the node's **system** nginx (`www-data`), not
 to the gateway instance above. It serves `GET /dashboard` on `127.0.0.1:9941` from
-`127.0.0.1:9935/dashboard` and answers 404 to everything else. Not yet installed.
+`127.0.0.1:9935/dashboard` and answers 404 to every other path and method. nginx itself
+answers two kinds of request earlier: 413 to a body over 1 KB and 405 to `TRACE`. Neither
+reaches Finance. Not yet installed.
 
-Load the nft rule first (re-render and load as in "Persist at boot"), so that the listener
-is never open to other local users. Then check that 9941 is free and install the listener:
-
-```bash
-sudo ss -ltnH 'sport = :9941'   # no output means free
-sudo install -m 0644 deploy/gateway/nginx-finance-dashboard.conf \
-  /etc/nginx/conf.d/episteck-finance-dashboard.conf
-sudo nginx -t && sudo systemctl reload nginx
-```
+Install it with [the Finance page's runbook](../../docs/runbooks/finance-hub.md): the nft rule
+first (stage 2), so that the listener is never open to other local users, then the listener
+(stage 3). Its configuration is tested as root, because it belongs to the system nginx.
 
 Probe as the actual Unix users:
 
@@ -213,8 +210,10 @@ sudo -u www-data curl --max-time 3 http://127.0.0.1:9941/dashboard
 
 Expected: `svc-home-hub` gets 401 on `GET /dashboard` (no delegation was sent) and 404 on
 `/overview` and on `POST`, and times out on `9935` (dropped). `home-agent` and `www-data`
-time out on `9941` (dropped). Rollback: remove the installed file, `nginx -t`, reload, and
-restore the previous nft boot file.
+time out on `9941` (dropped).
+
+Rollback, in this order (stage 9 of the runbook): the Hub's previous Quadlet, so that the Hub
+never calls a listener that is gone; then the listener; then the previous nft boot file.
 
 ## Hermes shows "Home MCP not connected" (2026-10-10)
 
