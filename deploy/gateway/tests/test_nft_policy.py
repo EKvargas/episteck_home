@@ -101,14 +101,37 @@ def test_render_step_refuses_an_ana_uid_that_collides_with_a_reserved_uid():
     assert numeric < collision < RENDER.index("sed ")
 
 
+# Every statement of the table, in order. nftables takes the first verdict in the chain, so
+# an added, removed or reordered line can open a port while each expected rule is still there.
+EXPECTED_TABLE = [
+    "table inet episteck_gateway {",
+    "chain output {",
+    "type filter hook output priority 0; policy accept;",
+    "ip daddr 127.0.0.1 tcp dport 9934 meta skuid $HERMES_UID accept",
+    "ip daddr 127.0.0.1 tcp dport 9934 drop",
+    "ip daddr 127.0.0.1 tcp dport 9937 meta skuid $ANA_UID accept",
+    "ip daddr 127.0.0.1 tcp dport 9937 drop",
+    "ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936 } meta skuid $GATEWAY_UID accept",
+    "ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936 } drop",
+    "ip daddr 127.0.0.1 tcp dport 9935 meta skuid $WWW_DATA_UID accept",
+    "ip daddr 127.0.0.1 tcp dport 9935 drop",
+    "ip daddr 127.0.0.1 tcp dport 9941 meta skuid $HOME_HUB_UID accept",
+    "ip daddr 127.0.0.1 tcp dport 9941 drop",
+    "}",
+    "}",
+]
+
+
+def _statements(text):
+    """The policy without comments and blank lines, whitespace normalised."""
+    lines = (" ".join(line.split("#", 1)[0].split()) for line in text.splitlines())
+    return [line for line in lines if line]
+
+
 def test_only_the_hub_reaches_9941():
-    assert "define HOME_HUB_UID = __SVC_HOME_HUB_UID__" in POLICY
-    accept = POLICY.index("dport 9941 meta skuid $HOME_HUB_UID accept")
-    assert accept < POLICY.index("dport 9941 drop")
-    assert "ip daddr 127.0.0.1 tcp dport 9941 meta skuid $HOME_HUB_UID accept" in POLICY
-    assert "ip daddr 127.0.0.1 tcp dport 9941 drop" in POLICY
-    assert POLICY.count("dport 9941") == 2
-    assert "9935 meta skuid $WWW_DATA_UID accept" in POLICY and POLICY.count("dport 9935") == 2  # unchanged
+    statements = _statements(POLICY)
+    assert "define HOME_HUB_UID = __SVC_HOME_HUB_UID__" in statements
+    assert statements[statements.index(EXPECTED_TABLE[0]):] == EXPECTED_TABLE
 
 
 def _bash():
