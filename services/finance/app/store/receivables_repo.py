@@ -719,6 +719,16 @@ class ReceivablesRepository:
             "AND l.kind<>'REVERSAL'", (ws, cp_id, currency)).fetchone()
         return r["out_"], r["in_"], _d(r["since"]) if r["since"] else None
 
+    def flows_after(self, conn, ws: str, cp_id: str, currency: str, day: date) -> int:
+        """Signed Σ of the effective entries later than ``day``: what moved since then. An
+        OPENING states a balance and a REVERSAL undoes an entry, so neither is a movement."""
+        return conn.execute(
+            "SELECT COALESCE(SUM(l.amount_minor),0) AS s FROM ledger_entry l "
+            "WHERE l.workspace_id=? AND l.counterparty_id=? AND l.currency=? "
+            f"AND l.effective_on>? AND {_effective('l')} "
+            "AND l.kind NOT IN ('OPENING','REVERSAL')",
+            (ws, cp_id, currency, day.isoformat())).fetchone()["s"]
+
     def receipt_remainders(self, conn, ws: str, payer_id: str,
                            currency: str) -> list[tuple[Receipt, int]]:
         rows = conn.execute(

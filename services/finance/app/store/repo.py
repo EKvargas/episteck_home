@@ -193,6 +193,22 @@ class FinanceRepository:
             domain.BalanceKind(r["kind"]), _dt(r["as_of"]), _dt(r["observed_at"]),
             r["source_ref"])
 
+    def balance_days(self, workspace_id: str, account_id: str,
+                     kind: domain.BalanceKind) -> list[tuple[date, int, datetime]]:
+        """(UTC day of ``as_of``, amount, ``as_of``) of each day's last observation, the one
+        ``latest_balance`` would have given at its end; oldest day first."""
+        with self.connection() as conn:
+            rows = conn.execute(
+                "SELECT amount_minor, as_of FROM balance_observation WHERE workspace_id=? "
+                "AND account_id=? AND kind=? ORDER BY as_of, observed_at, rowid",
+                (workspace_id, account_id, kind.value)).fetchall()
+        days: dict[date, tuple[date, int, datetime]] = {}
+        for r in rows:
+            as_of = _dt(r["as_of"])
+            day = as_of.astimezone(timezone.utc).date()
+            days[day] = (day, r["amount_minor"], as_of)
+        return [days[day] for day in sorted(days)]
+
     # --- movements (immutable facts) ---------------------------------------------
     def insert_movement_in_tx(self, conn: sqlite3.Connection, m: domain.Movement) -> bool:
         cur = conn.execute(
