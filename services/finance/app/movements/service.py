@@ -20,7 +20,7 @@ from ..store.receivables_repo import ReceivablesRepository
 from ..store.repo import FinanceRepository
 from .accounts import account_rows
 from .help import person_named
-from .load import incomplete_reasons, load_movements
+from .load import incomplete_reasons, load_movements, period_rows
 from .model import (
     DEFAULT_LIMIT, DEFAULT_LOOKBACK_DAYS, MAX_LIMIT, MAX_MONTHS_BACK, MAX_RANGE_DAYS,
     PAIR_WINDOW_DAYS, TEXT_MAX_CHARS, TEXT_MIN_CHARS, Period, movement_day,
@@ -90,6 +90,12 @@ def _amounts(value, currencies) -> dict[str, int]:
     return found
 
 
+def require_owner(rx: ReceivablesRepository, conn, ws: str, grant: ViewGrant) -> None:
+    """After Home's answer: movements and debts are read for the owner only."""
+    if rx.member_role(conn, ws, grant.actor) != OWNER_ROLE:
+        raise AccessDenied()
+
+
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -117,7 +123,7 @@ class MovementsService:
         now = self._clock()
         today = now.date()
         with self._rx.read() as conn:
-            self._owner_only(conn, grant)
+            require_owner(self._rx, conn, self._ws, grant)
             visible, _hidden = grant.visible(self._repo.list_accounts(self._ws))
             try:
                 q = self._query(visible, today, text, amount, account, direction,
@@ -150,7 +156,7 @@ class MovementsService:
         now = self._clock()
         today = now.date()
         with self._rx.read() as conn:
-            self._owner_only(conn, grant)
+            require_owner(self._rx, conn, self._ws, grant)
             visible, hidden = grant.visible(self._repo.list_accounts(self._ws))
             try:
                 span = _period(period, today)
@@ -158,8 +164,7 @@ class MovementsService:
                 return _fail(error)
             interp, rows, helps, history = self._load(conn, visible, span.start, span.end, today)
         by_id = {a.id: a for a in visible}
-        inside = [(mv, interp[mv.id]) for _rowid, mv in rows
-                  if span.start <= movement_day(mv) <= span.end]
+        inside = period_rows(span, rows, interp)
         result = summarize(span, inside, helps, by_id,
                            sorted({a.currency for a in visible}), today)
         listed, unsynced_empty = account_rows(self._repo, self._ws, visible, history, now)
@@ -171,10 +176,6 @@ class MovementsService:
                 "accounts": listed, "hidden_accounts": hidden}
 
     # ---- helpers -----------------------------------------------------------------
-
-    def _owner_only(self, conn, grant: ViewGrant) -> None:
-        if self._rx.member_role(conn, self._ws, grant.actor) != OWNER_ROLE:
-            raise AccessDenied()
 
     def _query(self, visible, today, text, amount, account, direction, since, until, limit):
         q: dict = {"text": None, "amounts": None, "direction": direction}

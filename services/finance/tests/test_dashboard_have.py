@@ -487,3 +487,11 @@ def test_a_past_day_adds_the_accounts_before_rounding(env):
     balance(env, "acc-two", 104, D19, "USD")
     _, history = blocks(env)
     assert by_day(history) == {D19: 191, TODAY: 191}
+
+
+def test_a_total_without_any_series_gives_todays_point(env):
+    money(env)
+    overview = env.finance.overview(DELEG, "EUR")
+    assert history_block([], {}, [], lambda held, day: 0, RateBook({}), TODAY,
+                         overview=overview) == [
+        {"day": "2026-11-20", "eur_minor": 200000, "complete": True}]

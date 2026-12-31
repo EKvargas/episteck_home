@@ -2,7 +2,7 @@
 both show the same figures. Read only."""
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, timedelta
 
 from .. import domain
@@ -11,7 +11,9 @@ from ..store.receivables_repo import ReceivablesRepository
 from ..store.repo import FinanceRepository
 from .help import help_items
 from .interpret import family_senders, interpret
-from .model import PAIR_WINDOW_DAYS, InterpretationFacts, Period
+from .model import (
+    PAIR_WINDOW_DAYS, Interpretation, InterpretationFacts, Period, movement_day,
+)
 
 
 def load_movements(repo: FinanceRepository, rx: ReceivablesRepository, conn, ws: str,
@@ -33,6 +35,14 @@ def load_movements(repo: FinanceRepository, rx: ReceivablesRepository, conn, ws:
         on_facts(facts)
     helps = help_items(rx, conn, ws, facts, default_help)
     return (interp, rows, helps, rx.history_from(conn, ws))
+
+
+def period_rows(span: Period, rows: Sequence[tuple[int, domain.Movement]],
+                interp: Mapping[str, Interpretation]
+                ) -> list[tuple[domain.Movement, Interpretation]]:
+    """The loaded rows dated inside ``span``, each with its meaning."""
+    return [(mv, interp[mv.id]) for _rowid, mv in rows
+            if span.start <= movement_day(mv) <= span.end]
 
 
 def incomplete_reasons(span: Period, today: date, listed: Sequence[dict], unsynced_empty: bool,

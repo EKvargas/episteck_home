@@ -1,6 +1,6 @@
 # Runbook: Finance movements and summary on Nuremberg
 
-**Status:** prepared, not run. **Node:** `episteck-node1` (Nuremberg). **Date written:** 2026-11-20.
+**Status:** run on 2026-12-31 with pots and other debts (image `408ecc8`, skill 2.2.0). The chat smoke of step 5 was not run by the agent. **Node:** `episteck-node1` (Nuremberg). **Date written:** 2026-11-20.
 **Prerequisite:** I2 is live ([finance-i2-exchanges.md](finance-i2-exchanges.md), every step). `SHA` is a `main` commit that contains the movements PRs and Olin skill 2.2.0.
 **Released together with pots and other debts** (skill 2.2.0): follow [finance-household.md](finance-household.md), which adds its own steps around these.
 

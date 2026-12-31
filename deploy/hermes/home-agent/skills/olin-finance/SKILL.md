@@ -1,7 +1,7 @@
 ---
 name: olin-finance
 description: "Household money: balances, family exchanges, who owes what."
-version: 2.2.0
+version: 2.3.0
 author: Episteck
 license: Proprietary (Episteck)
 platforms: [linux]
@@ -114,6 +114,21 @@ Only when you passed `valuation_currency="EUR"` and `valuation` is not null:
   (`basis`), not what a bank would pay.
 - List the currencies in `unvalued` as not included (VES is never valued).
 - If `stale_rates` is true, say the rates are old.
+
+## The Finance page
+
+The Finance page of the Hub is read only. When the owner asks about the page's figures: two of
+them are not given by the chat tools. The page marks both with `≈` and converts them with the
+ECB reference rates:
+
+- the approximate EUR total without the money held for others (pots, and what a person paid
+  ahead). Money held is taken off only when its amount and its account are known; otherwise it
+  stays in and the page says why.
+- approximate EUR spending, per month.
+
+Explain what they are. You never recalculate them, estimate them or state one from memory or a
+screenshot, and you still never add currencies. The chat's figures stay what the tools return:
+`valuation` counts the money held for others, and `finance_summary` is per currency.
 
 ## Exchanges: which tool
 

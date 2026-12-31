@@ -182,7 +182,7 @@ def history_block(accounts: Sequence[domain.Account], balances: Mapping[str, lis
         return {"day": day.isoformat(), "eur_minor": accounts_eur - off, "complete": complete}
 
     days = {a.id: [day for day, _, _ in rows] for a, rows in series}
-    first = max(rows[0][0] for _, rows in series)
+    first = max((rows[0][0] for _, rows in series), default=today)
     day = max(first, today - timedelta(days=HISTORY_DAYS - 1))
     points = []
     while day < today:

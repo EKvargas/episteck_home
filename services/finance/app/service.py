@@ -90,6 +90,22 @@ def authorize_view(repo: FinanceRepository, authorizer: Authorizer, workspace_id
     return ViewGrant(actor, allowed)
 
 
+def read_overview(repo: FinanceRepository, workspace_id: str,
+                  visible: Sequence[domain.Account], now: datetime,
+                  valuation_currency: str | None = None) -> dict:
+    """The overview of accounts already authorized. The chat and the Hub page share it, so
+    their total is one figure."""
+    observations = {}
+    for account in visible:
+        kind = observation_kind(account)
+        observations[account.id] = (
+            repo.latest_balance(workspace_id, account.id, kind) if kind else None
+        )
+    connections = {c.id: c for c in repo.list_connections(workspace_id)}
+    rates = repo.latest_fx_rates() if valuation_currency else None
+    return compute_overview(visible, observations, connections, now, rates, valuation_currency)
+
+
 class FinanceService:
     def __init__(self, repo: FinanceRepository, authorizer: Authorizer, workspace_id: str,
                  clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
@@ -104,15 +120,7 @@ class FinanceService:
             raise UnsupportedValuation()
         accounts = self._repo.list_accounts(self._workspace_id)
         visible, hidden = grant.visible(accounts)
-        observations = {}
-        for account in visible:
-            kind = observation_kind(account)
-            observations[account.id] = (
-                self._repo.latest_balance(self._workspace_id, account.id, kind) if kind else None
-            )
-        connections = {c.id: c for c in self._repo.list_connections(self._workspace_id)}
-        rates = self._repo.latest_fx_rates() if valuation_currency else None
-        result = compute_overview(visible, observations, connections, self._clock(),
-                                  rates, valuation_currency)
+        result = read_overview(self._repo, self._workspace_id, visible, self._clock(),
+                               valuation_currency)
         result["hidden_accounts"] = hidden
         return result

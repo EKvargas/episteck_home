@@ -686,9 +686,19 @@ def test_skill_shows_the_partner_option():
     assert "`PARTNER`" in body and "Es del socio (un favor)" in body
 
 
-def test_skill_version_is_2_2_0():
+def test_skill_version_is_2_3_0():
     front, _ = _split()
-    assert re.search(r"^version: 2\.2\.0$", front, re.M)
+    assert re.search(r"^version: 2\.3\.0$", front, re.M)
+
+
+def test_skill_explains_the_two_page_figures_and_never_recalculates_them():
+    section = _flat(_section(_body(), "## The Finance page"))
+    for phrase in ("When the owner asks about the page's figures", "read only",
+                   "not given by the chat tools", "`≈`", "ECB",
+                   "approximate EUR total without the money held for others",
+                   "approximate EUR spending", "never recalculate", "never add currencies"):
+        assert phrase in section, phrase
+    assert not MONEY.search(section) and "available" not in section
 
 
 def test_movements_runbook_has_smoke_timing_census_and_partner_rollback_check():

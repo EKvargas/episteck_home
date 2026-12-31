@@ -1,6 +1,6 @@
 # Runbook: pots and other debts on Nuremberg
 
-**Status:** prepared, not run. **Node:** `episteck-node1` (Nuremberg). **Date written:** 2026-12-31.
+**Status:** run on 2026-12-31 (image `408ecc8`, skill 2.2.0, together with the movements release). `FINANCE_DEFAULT_HELP_PERSON` is not set (optional, step 2); the chat checks of step 4 were not run by the agent. **Node:** `episteck-node1` (Nuremberg). **Date written:** 2026-12-31.
 **Prerequisite:** I2 is live ([finance-i2-exchanges.md](finance-i2-exchanges.md), every step). `SHA` is a `main` commit that contains the movements PRs, the household ledger and Olin skill 2.2.0.
 
 One-sentence summary: released in one image with the pending movements release ([finance-movements.md](finance-movements.md)): back up, set one private setting, run that runbook's steps with this `SHA`, then check the new things.
@@ -112,3 +112,31 @@ Above `0`, the owner chooses: leave them and keep the warning above, or undo the
 Then step 7 of [finance-movements.md](finance-movements.md): its `PARTNER_SIDE` check, then Hermes first, then the image. The data is not restored from the backup: that would lose everything recorded since.
 
 **After rolling forward again:** ask Olin for the exchanges. A kept one that was paid in the meantime shows as `PAID` and still names its pot: undo its `W<n>`, or its `F<n>` if that payment was not for it. Until one of them is undone, the owner's part counts twice in the summary, in EUR and in USD.
+
+## 7. Later release: the Finance page's read `[! OK]`
+
+`GET /dashboard`, the one owner-only read for the Hub's Finance page, with Olin skill 2.3.0. The page itself is released later. `SHA` is a `main` commit that contains the read; `PREV_SHA` is the image the units run now (`408ecc8` after the release above). One new table, `market_rate` (additive; no existing table is altered). No new setting and no new chat tool.
+
+1. Step 1 (backup and build) with the new `SHA`, and check that the backup succeeded.
+2. Step 3 (install, skill and timing), without step 2: nothing changes in `finance.env`. `HSTEP verify` still prints `finance tools listed: 22 (expect 22)`.
+3. Smoke check, without a session:
+
+```bash
+$SSH "sudo -n runuser -u www-data -- curl -sS --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:9935/dashboard"   # 401
+```
+
+4. After the next sync (06:20 or 18:20 UTC), which stores the parallel rate and 90 days of ECB rates, count them `[CLAUDE]`:
+
+```bash
+PYRO <<'PY'
+import sqlite3, sys
+db = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
+print("market rate days:", db.execute("SELECT COUNT(*) FROM market_rate").fetchone()[0])
+print("ECB rate days:", db.execute("SELECT COUNT(DISTINCT date) FROM fx_rate").fetchone()[0])
+print("integrity:", db.execute("PRAGMA integrity_check").fetchone()[0])
+PY
+```
+
+**Verify:** `401`; then `market rate days` above 0, `ECB rate days` 60 or more and `integrity: ok`.
+
+**Rollback:** the previous image and its skill, Hermes first, as in step 7 of [finance-movements.md](finance-movements.md) with `PREV_SHA` (its `PARTNER_SIDE` count is not needed here: both images know that role). The previous image ignores the new table; no data is restored.
