@@ -46,18 +46,25 @@ def observation_kind(account: domain.Account) -> domain.BalanceKind | None:
     return None  # LEDGER-derived balances arrive with the ledger (not I1)
 
 
+def consent_state(conn: domain.Connection, now: datetime) -> str | None:
+    """``REAUTH_REQUIRED``, ``REAUTH_DUE`` (also when consent ends soon), else ``None``."""
+    expired = conn.consent_expires_at is not None and conn.consent_expires_at <= now
+    if conn.status is domain.ConnectionStatus.REAUTH_REQUIRED or expired:
+        return REAUTH_REQUIRED
+    soon = (conn.consent_expires_at is not None
+            and conn.consent_expires_at - now <= REAUTH_WARNING)
+    if conn.status is domain.ConnectionStatus.REAUTH_DUE or soon:
+        return REAUTH_DUE
+    return None
+
+
 def account_status(account: domain.Account, obs: domain.BalanceObservation | None,
             conn: domain.Connection | None, now: datetime) -> str:
     if obs is None or observation_kind(account) is None:
         return NO_DATA
-    if conn is not None:
-        expired = conn.consent_expires_at is not None and conn.consent_expires_at <= now
-        if conn.status is domain.ConnectionStatus.REAUTH_REQUIRED or expired:
-            return REAUTH_REQUIRED
-        soon = (conn.consent_expires_at is not None
-                and conn.consent_expires_at - now <= REAUTH_WARNING)
-        if conn.status is domain.ConnectionStatus.REAUTH_DUE or soon:
-            return REAUTH_DUE
+    consent = None if conn is None else consent_state(conn, now)
+    if consent:
+        return consent
     if now - obs.as_of > timedelta(hours=account.freshness_sla_hours):
         return STALE
     return FRESH

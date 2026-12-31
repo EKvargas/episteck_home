@@ -9,6 +9,8 @@ Rules (proposal §5.1, §6.7, §6.8):
 
 ``python -m app.sync`` performs one pass, then runs the I2 matcher (even if a connection
 failed), and exits non-zero if any connection or the matcher failed, so systemd records it.
+The public rate histories are read last, so a slow feed delays neither; their failure
+never changes the result.
 """
 from __future__ import annotations
 
@@ -22,7 +24,8 @@ from datetime import date, datetime, timedelta, timezone
 
 from . import domain
 from .connectors.base import Connector, ConnectorError, ErrorKind, RawMovement
-from .connectors.ecb import refresh_rates
+from .connectors.dolarapi import DolarApiRates, refresh_market_rates
+from .connectors.ecb import backfill_rates, refresh_rates
 from .receivables.matcher import Matcher
 from .receivables.pending import PendingQueue
 from .store.receivables_repo import ReceivablesRepository
@@ -60,19 +63,20 @@ def fingerprint(m: RawMovement, ordinal: int) -> str:
 
 class SyncEngine:
     def __init__(self, repo: FinanceRepository, connectors: Mapping[str, Connector], *,
-                 ecb=None, clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+                 ecb=None, market: DolarApiRates | None = None,
+                 clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
                  lookback_days: int = 30) -> None:
         self._repo = repo
         self._connectors = connectors
         self._ecb = ecb
+        self._market = market
         self._clock = clock
         self._lookback = timedelta(days=lookback_days)
 
     # --- public -------------------------------------------------------------------
     def run(self, workspace_id: str) -> SyncReport:
         report = SyncReport()
-        workspace = self._repo.get_workspace(workspace_id)
-        if workspace is None or workspace.status is not domain.WorkspaceStatus.ACTIVE:
+        if not self._active(workspace_id):
             return report
         if self._ecb is not None:
             refresh_rates(self._repo, self._ecb)  # never raises; old rates simply stay
@@ -80,6 +84,19 @@ class SyncEngine:
         for connection in self._repo.list_connections(workspace_id):
             report.results.append(self._sync_connection(connection, accounts))
         return report
+
+    def refresh_history(self, workspace_id: str) -> None:
+        """Past ECB days and the parallel rate: the last step of a sync, after the matcher."""
+        if not self._active(workspace_id):
+            return
+        if self._ecb is not None:
+            backfill_rates(self._repo, self._ecb, self._clock().date())  # never raises
+        if self._market is not None:
+            refresh_market_rates(self._repo, self._market, self._clock().date())  # never raises
+
+    def _active(self, workspace_id: str) -> bool:
+        workspace = self._repo.get_workspace(workspace_id)
+        return workspace is not None and workspace.status is domain.WorkspaceStatus.ACTIVE
 
     # --- one connection -----------------------------------------------------------
     def _sync_connection(self, connection: domain.Connection,
@@ -184,6 +201,10 @@ def _default_ecb():
     return EcbRates()
 
 
+def _default_market() -> DolarApiRates:
+    return DolarApiRates()
+
+
 def main() -> int:
     """One sync pass for the configured workspace; non-zero exit if any connection failed."""
     from .config import Settings
@@ -196,12 +217,13 @@ def main() -> int:
     repo = FinanceRepository(settings.db_path, pepper=settings.pepper)
     engine = SyncEngine(repo, build_connectors(repo, settings.workspace_id, settings.secrets_dir,
                                            eb_access_cap=settings.eb_access_cap),
-                        ecb=_default_ecb())
+                        ecb=_default_ecb(), market=_default_market())
     started = datetime.now(timezone.utc)
     report = engine.run(settings.workspace_id)
     for result in report.results:  # statuses only: no ids of people, no amounts
         logger.info("connection %s: %s", result.connection_id, result.status)
     matched = _run_matcher(repo, settings.workspace_id, settings.description_rules, started)
+    engine.refresh_history(settings.workspace_id)
     return 1 if report.any_failed or not matched else 0
 
 

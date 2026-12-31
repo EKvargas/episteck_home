@@ -1,0 +1,955 @@
+{
+  "as_of": "2026-11-20T10:00:00+00:00",
+  "debts": {
+    "i_owe": [
+      {
+        "currency": "EUR",
+        "eur_minor": 30000,
+        "exchanges": {
+          "amount": "0.00",
+          "amount_minor": 0,
+          "count": 0,
+          "oldest_on": null
+        },
+        "label": "Familiar B",
+        "other": [
+          {
+            "ends_on": null,
+            "left": "300.00",
+            "left_minor": 30000,
+            "monthly": null,
+            "note": null,
+            "ref": "D2",
+            "started_on": "2026-10-15"
+          }
+        ],
+        "total": "300.00",
+        "total_minor": 30000
+      },
+      {
+        "currency": "USD",
+        "eur_minor": 10000,
+        "exchanges": {
+          "amount": "110.00",
+          "amount_minor": 11000,
+          "count": 1,
+          "oldest_on": "2026-11-13"
+        },
+        "label": "Socio",
+        "other": [],
+        "total": "110.00",
+        "total_minor": 11000
+      }
+    ],
+    "owed_to_me": [
+      {
+        "currency": "USD",
+        "eur_minor": 64545,
+        "exchanges": {
+          "amount": "210.00",
+          "amount_minor": 21000,
+          "count": 2,
+          "oldest_on": "2026-10-08"
+        },
+        "label": "Familiar A",
+        "other": [
+          {
+            "ends_on": "2027-07-01",
+            "left": "500.00",
+            "left_minor": 50000,
+            "monthly": "50.00",
+            "note": "Cuota",
+            "ref": "D1",
+            "started_on": "2026-09-01"
+          }
+        ],
+        "total": "710.00",
+        "total_minor": 71000
+      },
+      {
+        "currency": "EUR",
+        "eur_minor": 4600,
+        "exchanges": {
+          "amount": "46.00",
+          "amount_minor": 4600,
+          "count": 1,
+          "oldest_on": "2026-10-08"
+        },
+        "label": "Familiar B",
+        "other": [],
+        "total": "46.00",
+        "total_minor": 4600
+      },
+      {
+        "currency": "EUR",
+        "eur_minor": 2500,
+        "exchanges": {
+          "amount": "25.00",
+          "amount_minor": 2500,
+          "count": 0,
+          "oldest_on": "2026-11-20"
+        },
+        "label": "Familiar A",
+        "other": [],
+        "total": "25.00",
+        "total_minor": 2500
+      }
+    ],
+    "to_fix": [
+      {
+        "counterparty": "Familiar B",
+        "exchange_ref": "C2"
+      }
+    ],
+    "totals": {
+      "i_owe": [
+        {
+          "currency": "EUR",
+          "exchanges_minor": 0,
+          "other_minor": 30000,
+          "total": "300.00",
+          "total_minor": 30000
+        },
+        {
+          "currency": "USD",
+          "exchanges_minor": 11000,
+          "other_minor": 0,
+          "total": "110.00",
+          "total_minor": 11000
+        }
+      ],
+      "owed_to_me": [
+        {
+          "currency": "EUR",
+          "exchanges_minor": 7100,
+          "other_minor": 0,
+          "total": "71.00",
+          "total_minor": 7100
+        },
+        {
+          "currency": "USD",
+          "exchanges_minor": 21000,
+          "other_minor": 50000,
+          "total": "710.00",
+          "total_minor": 71000
+        }
+      ]
+    }
+  },
+  "have": {
+    "accounts": [
+      {
+        "amount": "4310.00",
+        "amount_minor": 431000,
+        "as_of": "2026-11-20T06:00:00+00:00",
+        "currency": "EUR",
+        "eur_minor": 431000,
+        "name": "Banco Uno EUR CURRENT",
+        "stale": false,
+        "status": "FRESH",
+        "type": "CURRENT"
+      },
+      {
+        "amount": "1500.00",
+        "amount_minor": 150000,
+        "as_of": "2026-11-10T06:00:00+00:00",
+        "currency": "EUR",
+        "eur_minor": 150000,
+        "name": "Banco Uno EUR SAVINGS",
+        "stale": true,
+        "status": "STALE",
+        "type": "SAVINGS"
+      },
+      {
+        "amount": "2360.00",
+        "amount_minor": 236000,
+        "as_of": "2026-11-20T06:00:00+00:00",
+        "currency": "USD",
+        "eur_minor": 214545,
+        "name": "Bank Two",
+        "stale": false,
+        "status": "FRESH",
+        "type": "CURRENT"
+      },
+      {
+        "amount": "9000.00",
+        "amount_minor": 900000,
+        "as_of": "2026-11-20T06:00:00+00:00",
+        "currency": "VES",
+        "eur_minor": null,
+        "name": "Banco Uno",
+        "stale": false,
+        "status": "FRESH",
+        "type": "CURRENT"
+      }
+    ],
+    "held": [
+      {
+        "amount": "50.00",
+        "amount_minor": 5000,
+        "currency": "USD",
+        "eur_minor": 4545,
+        "kind": "PREPAYMENT",
+        "label": "Familiar B",
+        "place": "Bank Two",
+        "reason": null,
+        "subtracted": true
+      },
+      {
+        "amount": "845.00",
+        "amount_minor": 84500,
+        "currency": "USD",
+        "eur_minor": 76818,
+        "kind": "POT",
+        "label": "Fondo F",
+        "place": "Bank Two",
+        "reason": null,
+        "subtracted": true
+      },
+      {
+        "amount": "40.00",
+        "amount_minor": 4000,
+        "currency": "EUR",
+        "eur_minor": 4000,
+        "kind": "POT",
+        "label": "Pote P",
+        "place": null,
+        "reason": "unknown_place",
+        "subtracted": false
+      },
+      {
+        "amount": "-30.00",
+        "amount_minor": -3000,
+        "currency": "USD",
+        "eur_minor": -2727,
+        "kind": "POT",
+        "label": "Pote P",
+        "place": null,
+        "reason": "advanced",
+        "subtracted": false
+      },
+      {
+        "amount": null,
+        "amount_minor": null,
+        "currency": "USD",
+        "eur_minor": null,
+        "kind": "POT",
+        "label": "Pote Q",
+        "place": null,
+        "reason": "unknown_balance",
+        "subtracted": false
+      }
+    ],
+    "in_accounts_eur_minor": 795545,
+    "rate_date": "2026-11-16",
+    "stale_rates": false,
+    "total_eur_minor": 714182,
+    "unvalued": [
+      "VES"
+    ]
+  },
+  "help_year": {
+    "from": "2026-09-01",
+    "people": [
+      {
+        "by_currency": [
+          {
+            "amount": "103.00",
+            "amount_minor": 10300,
+            "currency": "USD"
+          }
+        ],
+        "eur_minor": 9400,
+        "label": "Familiar A"
+      },
+      {
+        "by_currency": [
+          {
+            "amount": "28.67",
+            "amount_minor": 2867,
+            "currency": "EUR"
+          }
+        ],
+        "eur_minor": 2867,
+        "label": "Familiar B"
+      },
+      {
+        "by_currency": [
+          {
+            "amount": "14.00",
+            "amount_minor": 1400,
+            "currency": "EUR"
+          }
+        ],
+        "eur_minor": 1400,
+        "label": "Otros"
+      }
+    ],
+    "total_eur_minor": 13667,
+    "year": 2026
+  },
+  "history": [
+    {
+      "complete": true,
+      "day": "2026-11-10",
+      "eur_minor": 701794
+    },
+    {
+      "complete": false,
+      "day": "2026-11-11",
+      "eur_minor": 701794
+    },
+    {
+      "complete": false,
+      "day": "2026-11-12",
+      "eur_minor": 701794
+    },
+    {
+      "complete": false,
+      "day": "2026-11-13",
+      "eur_minor": 701794
+    },
+    {
+      "complete": false,
+      "day": "2026-11-14",
+      "eur_minor": 701794
+    },
+    {
+      "complete": false,
+      "day": "2026-11-15",
+      "eur_minor": 712594
+    },
+    {
+      "complete": false,
+      "day": "2026-11-16",
+      "eur_minor": 704546
+    },
+    {
+      "complete": false,
+      "day": "2026-11-17",
+      "eur_minor": 706819
+    },
+    {
+      "complete": false,
+      "day": "2026-11-18",
+      "eur_minor": 706819
+    },
+    {
+      "complete": false,
+      "day": "2026-11-19",
+      "eur_minor": 706819
+    },
+    {
+      "complete": false,
+      "day": "2026-11-20",
+      "eur_minor": 714182
+    }
+  ],
+  "last_sync_at": "2026-11-20T06:20:00+00:00",
+  "ok": true,
+  "open_items": [
+    {
+      "code": "P2",
+      "facts": {
+        "amount": "60.00",
+        "on": "2026-11-19"
+      },
+      "kind": "LINK_FUNDING"
+    },
+    {
+      "code": null,
+      "facts": {
+        "last_success_on": "2026-11-10",
+        "name": "Banco Uno",
+        "status": "STALE"
+      },
+      "kind": "CONNECTION"
+    }
+  ],
+  "pots": [
+    {
+      "advanced": false,
+      "balance": "845.00",
+      "balance_minor": 84500,
+      "currency": "USD",
+      "label": "Fondo F",
+      "moves": [
+        {
+          "amount": "800.00",
+          "amount_minor": 80000,
+          "kind": "START",
+          "on": "2026-11-20",
+          "ref": "E3",
+          "what": null
+        },
+        {
+          "amount": "25.00",
+          "amount_minor": 2500,
+          "kind": "OUT",
+          "on": "2026-11-17",
+          "ref": "W2",
+          "what": "Gasto F"
+        },
+        {
+          "amount": "70.00",
+          "amount_minor": 7000,
+          "kind": "IN",
+          "on": "2026-11-16",
+          "ref": "W3",
+          "what": "C3"
+        }
+      ],
+      "place": "Bank Two"
+    },
+    {
+      "advanced": false,
+      "balance": "40.00",
+      "balance_minor": 4000,
+      "currency": "EUR",
+      "label": "Pote P",
+      "moves": [
+        {
+          "amount": "40.00",
+          "amount_minor": 4000,
+          "kind": "START",
+          "on": "2026-11-20",
+          "ref": "E1",
+          "what": null
+        }
+      ],
+      "place": null
+    },
+    {
+      "advanced": true,
+      "balance": "-30.00",
+      "balance_minor": -3000,
+      "currency": "USD",
+      "label": "Pote P",
+      "moves": [
+        {
+          "amount": "30.00",
+          "amount_minor": 3000,
+          "kind": "OUT",
+          "on": "2026-11-18",
+          "ref": "W1",
+          "what": "Gasto P"
+        }
+      ],
+      "place": null
+    },
+    {
+      "advanced": false,
+      "balance": null,
+      "balance_minor": null,
+      "currency": "USD",
+      "label": "Pote Q",
+      "moves": [],
+      "place": null
+    }
+  ],
+  "rates": {
+    "average_diff_pct": "-1.9",
+    "exchanges": [
+      {
+        "diff_pct": null,
+        "market": null,
+        "market_on": null,
+        "on": "2026-10-08",
+        "own": "38.13",
+        "ref": "C1"
+      },
+      {
+        "diff_pct": "-1.9",
+        "market": "52.00",
+        "market_on": "2026-11-12",
+        "on": "2026-11-13",
+        "own": "51.00",
+        "ref": "C2"
+      },
+      {
+        "diff_pct": null,
+        "market": null,
+        "market_on": null,
+        "on": "2026-11-16",
+        "own": "54.29",
+        "ref": "C3"
+      }
+    ],
+    "month": "2026-11",
+    "source": "dolarapi:paralelo"
+  },
+  "spending": [
+    {
+      "by_currency": [
+        {
+          "currency": "EUR",
+          "help": {
+            "amount": "10.00",
+            "amount_minor": 1000
+          },
+          "income": {
+            "amount": "3200.00",
+            "amount_minor": 320000
+          },
+          "own": {
+            "amount": "1025.00",
+            "amount_minor": 102500
+          }
+        },
+        {
+          "currency": "USD",
+          "help": {
+            "amount": "70.00",
+            "amount_minor": 7000
+          },
+          "income": {
+            "amount": "0.00",
+            "amount_minor": 0
+          },
+          "own": {
+            "amount": "45.00",
+            "amount_minor": 4500
+          }
+        }
+      ],
+      "daily": [
+        {
+          "day": "2026-11-01",
+          "total_eur_minor": 0
+        },
+        {
+          "day": "2026-11-02",
+          "total_eur_minor": 0
+        },
+        {
+          "day": "2026-11-03",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-11-04",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-11-05",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-11-06",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-11-07",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-11-08",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-11-09",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-11-10",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-11-11",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-11-12",
+          "total_eur_minor": 102500
+        },
+        {
+          "day": "2026-11-13",
+          "total_eur_minor": 102500
+        },
+        {
+          "day": "2026-11-14",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-11-15",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-11-16",
+          "total_eur_minor": 113004
+        },
+        {
+          "day": "2026-11-17",
+          "total_eur_minor": 114004
+        },
+        {
+          "day": "2026-11-18",
+          "total_eur_minor": 114004
+        },
+        {
+          "day": "2026-11-19",
+          "total_eur_minor": 114004
+        },
+        {
+          "day": "2026-11-20",
+          "total_eur_minor": 114004
+        }
+      ],
+      "from": "2026-11-01",
+      "help_eur_minor": 7364,
+      "income_eur_minor": 320000,
+      "incomplete_reasons": [
+        "in_progress",
+        "account_stale",
+        "exchanges_without_split"
+      ],
+      "month": "2026-11",
+      "net_eur_minor": 205996,
+      "own_eur_minor": 106640,
+      "to": "2026-11-30",
+      "total_eur_minor": 114004,
+      "unvalued": []
+    },
+    {
+      "by_currency": [
+        {
+          "currency": "EUR",
+          "help": {
+            "amount": "32.67",
+            "amount_minor": 3267
+          },
+          "income": {
+            "amount": "3200.00",
+            "amount_minor": 320000
+          },
+          "own": {
+            "amount": "1034.33",
+            "amount_minor": 103433
+          }
+        },
+        {
+          "currency": "USD",
+          "help": {
+            "amount": "33.00",
+            "amount_minor": 3300
+          },
+          "income": {
+            "amount": "0.00",
+            "amount_minor": 0
+          },
+          "own": {
+            "amount": "45.00",
+            "amount_minor": 4500
+          }
+        }
+      ],
+      "daily": [
+        {
+          "day": "2026-10-01",
+          "total_eur_minor": 0
+        },
+        {
+          "day": "2026-10-02",
+          "total_eur_minor": 0
+        },
+        {
+          "day": "2026-10-03",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-10-04",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-10-05",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-10-06",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-10-07",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-10-08",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-10-09",
+          "total_eur_minor": 94200
+        },
+        {
+          "day": "2026-10-10",
+          "total_eur_minor": 94200
+        },
+        {
+          "day": "2026-10-11",
+          "total_eur_minor": 94200
+        },
+        {
+          "day": "2026-10-12",
+          "total_eur_minor": 106700
+        },
+        {
+          "day": "2026-10-13",
+          "total_eur_minor": 106700
+        },
+        {
+          "day": "2026-10-14",
+          "total_eur_minor": 110840
+        },
+        {
+          "day": "2026-10-15",
+          "total_eur_minor": 110840
+        },
+        {
+          "day": "2026-10-16",
+          "total_eur_minor": 110840
+        },
+        {
+          "day": "2026-10-17",
+          "total_eur_minor": 110840
+        },
+        {
+          "day": "2026-10-18",
+          "total_eur_minor": 110840
+        },
+        {
+          "day": "2026-10-19",
+          "total_eur_minor": 110840
+        },
+        {
+          "day": "2026-10-20",
+          "total_eur_minor": 113876
+        },
+        {
+          "day": "2026-10-21",
+          "total_eur_minor": 113876
+        },
+        {
+          "day": "2026-10-22",
+          "total_eur_minor": 113876
+        },
+        {
+          "day": "2026-10-23",
+          "total_eur_minor": 113876
+        },
+        {
+          "day": "2026-10-24",
+          "total_eur_minor": 113876
+        },
+        {
+          "day": "2026-10-25",
+          "total_eur_minor": 113876
+        },
+        {
+          "day": "2026-10-26",
+          "total_eur_minor": 113876
+        },
+        {
+          "day": "2026-10-27",
+          "total_eur_minor": 113876
+        },
+        {
+          "day": "2026-10-28",
+          "total_eur_minor": 113876
+        },
+        {
+          "day": "2026-10-29",
+          "total_eur_minor": 113876
+        },
+        {
+          "day": "2026-10-30",
+          "total_eur_minor": 113876
+        },
+        {
+          "day": "2026-10-31",
+          "total_eur_minor": 113876
+        }
+      ],
+      "from": "2026-10-01",
+      "help_eur_minor": 6303,
+      "income_eur_minor": 320000,
+      "incomplete_reasons": [
+        "account_stale"
+      ],
+      "month": "2026-10",
+      "net_eur_minor": 206124,
+      "own_eur_minor": 107573,
+      "to": "2026-10-31",
+      "total_eur_minor": 113876,
+      "unvalued": []
+    },
+    {
+      "by_currency": [
+        {
+          "currency": "EUR",
+          "help": {
+            "amount": "0.00",
+            "amount_minor": 0
+          },
+          "income": {
+            "amount": "3200.00",
+            "amount_minor": 320000
+          },
+          "own": {
+            "amount": "1025.00",
+            "amount_minor": 102500
+          }
+        },
+        {
+          "currency": "USD",
+          "help": {
+            "amount": "0.00",
+            "amount_minor": 0
+          },
+          "income": {
+            "amount": "0.00",
+            "amount_minor": 0
+          },
+          "own": {
+            "amount": "45.00",
+            "amount_minor": 4500
+          }
+        }
+      ],
+      "daily": [
+        {
+          "day": "2026-09-01",
+          "total_eur_minor": 0
+        },
+        {
+          "day": "2026-09-02",
+          "total_eur_minor": 0
+        },
+        {
+          "day": "2026-09-03",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-09-04",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-09-05",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-09-06",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-09-07",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-09-08",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-09-09",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-09-10",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-09-11",
+          "total_eur_minor": 90000
+        },
+        {
+          "day": "2026-09-12",
+          "total_eur_minor": 102500
+        },
+        {
+          "day": "2026-09-13",
+          "total_eur_minor": 102500
+        },
+        {
+          "day": "2026-09-14",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-15",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-16",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-17",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-18",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-19",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-20",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-21",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-22",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-23",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-24",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-25",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-26",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-27",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-28",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-29",
+          "total_eur_minor": 106640
+        },
+        {
+          "day": "2026-09-30",
+          "total_eur_minor": 106640
+        }
+      ],
+      "from": "2026-09-01",
+      "help_eur_minor": 0,
+      "income_eur_minor": 320000,
+      "incomplete_reasons": [
+        "history_starts_late",
+        "account_stale"
+      ],
+      "month": "2026-09",
+      "net_eur_minor": 213360,
+      "own_eur_minor": 106640,
+      "to": "2026-09-30",
+      "total_eur_minor": 106640,
+      "unvalued": []
+    }
+  ],
+  "today": "2026-11-20"
+}

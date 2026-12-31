@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from .authz import UNAVAILABLE, BatchDecision, Requirement
 from .config import Settings
 from .connectors.eb_auth import receive_callback
+from .dashboard.service import DashboardService
 from .home_control.client import HomeAuthorizer
 from .movements.service import MovementsService
 from .receivables.service import MCP_CALLER, Caller, ReceivablesService
@@ -68,6 +69,15 @@ def build_movements_service(settings: Settings | None = None) -> MovementsServic
     settings = settings or Settings.from_env()
     repo = FinanceRepository(settings.db_path, pepper=settings.pepper)
     return MovementsService(repo, _build_authorizer(), settings.workspace_id,
+                            description_rules=settings.description_rules,
+                            default_help=settings.default_help_person)
+
+
+def build_dashboard_service(settings: Settings | None = None) -> DashboardService:
+    """The Hub page's one read. It takes the movement settings, so its figures are the chat's."""
+    settings = settings or Settings.from_env()
+    repo = FinanceRepository(settings.db_path, pepper=settings.pepper)
+    return DashboardService(repo, _build_authorizer(), settings.workspace_id,
                             description_rules=settings.description_rules,
                             default_help=settings.default_help_person)
 

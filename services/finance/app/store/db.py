@@ -81,10 +81,14 @@ CREATE TABLE IF NOT EXISTS command_log(
     created_at TEXT NOT NULL,
     PRIMARY KEY(workspace_id, key));
 
--- ECB reference data is global by nature; it is the only table without a tenant.
+-- Public reference rates are global by nature; they are the only tables without a tenant.
 CREATE TABLE IF NOT EXISTS fx_rate(
     date TEXT NOT NULL, currency TEXT NOT NULL, rate TEXT NOT NULL,
     PRIMARY KEY(date, currency));
+-- A market quote (not the ECB's). A reference only: it never values money.
+CREATE TABLE IF NOT EXISTS market_rate(
+    date TEXT NOT NULL, currency TEXT NOT NULL, source TEXT NOT NULL, rate TEXT NOT NULL,
+    PRIMARY KEY(date, currency, source));
 
 CREATE TABLE IF NOT EXISTS sync_run(
     id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, connection_id TEXT,

@@ -63,3 +63,16 @@ def test_movements_service_without_home_configuration_ends_in_policy_unavailable
     for operation in (svc.movements, svc.summary):
         with pytest.raises(PolicyUnavailable):
             operation("tok")
+
+
+def test_dashboard_service_takes_the_movement_settings_and_fails_closed(tmp_path):
+    from app.deps import build_dashboard_service
+    from app.service import PolicyUnavailable
+
+    settings = Settings(db_path=str(tmp_path / "f.sqlite"), workspace_id="ws-1",
+                        pepper=b"p" * 16, description_rules=True,
+                        default_help_person="Familiar A")
+    svc = build_dashboard_service(settings)
+    assert (svc._rules, svc._default_help) == (True, "Familiar A")
+    with pytest.raises(PolicyUnavailable):
+        svc.dashboard("tok")

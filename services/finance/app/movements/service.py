@@ -15,13 +15,12 @@ from datetime import date, datetime, timedelta, timezone
 from .. import domain
 from ..authz import Authorizer
 from ..money import parse_amount
-from ..receivables.explain import incoming_key
 from ..service import AccessDenied, ViewGrant, authorize_view
 from ..store.receivables_repo import ReceivablesRepository
 from ..store.repo import FinanceRepository
 from .accounts import account_rows
-from .help import help_items, person_named
-from .interpret import family_senders, interpret
+from .help import person_named
+from .load import incomplete_reasons, load_movements, period_rows
 from .model import (
     DEFAULT_LIMIT, DEFAULT_LOOKBACK_DAYS, MAX_LIMIT, MAX_MONTHS_BACK, MAX_RANGE_DAYS,
     PAIR_WINDOW_DAYS, TEXT_MAX_CHARS, TEXT_MIN_CHARS, Period, movement_day,
@@ -91,6 +90,12 @@ def _amounts(value, currencies) -> dict[str, int]:
     return found
 
 
+def require_owner(rx: ReceivablesRepository, conn, ws: str, grant: ViewGrant) -> None:
+    """After Home's answer: movements and debts are read for the owner only."""
+    if rx.member_role(conn, ws, grant.actor) != OWNER_ROLE:
+        raise AccessDenied()
+
+
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -118,7 +123,7 @@ class MovementsService:
         now = self._clock()
         today = now.date()
         with self._rx.read() as conn:
-            self._owner_only(conn, grant)
+            require_owner(self._rx, conn, self._ws, grant)
             visible, _hidden = grant.visible(self._repo.list_accounts(self._ws))
             try:
                 q = self._query(visible, today, text, amount, account, direction,
@@ -151,7 +156,7 @@ class MovementsService:
         now = self._clock()
         today = now.date()
         with self._rx.read() as conn:
-            self._owner_only(conn, grant)
+            require_owner(self._rx, conn, self._ws, grant)
             visible, hidden = grant.visible(self._repo.list_accounts(self._ws))
             try:
                 span = _period(period, today)
@@ -159,30 +164,18 @@ class MovementsService:
                 return _fail(error)
             interp, rows, helps, history = self._load(conn, visible, span.start, span.end, today)
         by_id = {a.id: a for a in visible}
-        inside = [(mv, interp[mv.id]) for _rowid, mv in rows
-                  if span.start <= movement_day(mv) <= span.end]
+        inside = period_rows(span, rows, interp)
         result = summarize(span, inside, helps, by_id,
                            sorted({a.currency for a in visible}), today)
         listed, unsynced_empty = account_rows(self._repo, self._ws, visible, history, now)
-        reasons = [name for name, applies in (
-            ("in_progress", span.start <= today <= span.end),
-            ("history_starts_late", unsynced_empty
-             or any(a["history_from"] and a["history_from"] > span.start.isoformat()
-                    for a in listed)),
-            ("account_stale", any(a["stale"] for a in listed)),
-            ("hidden_accounts", hidden > 0),
-            ("exchanges_without_split", result["exchanges_without_split"]),
-        ) if applies]
+        reasons = incomplete_reasons(span, today, listed, unsynced_empty, hidden,
+                                     result["exchanges_without_split"])
         return {"ok": True, "period": span.label, "from": span.start.isoformat(),
                 "to": span.end.isoformat(), "complete": not reasons,
                 "incomplete_reasons": reasons, "currencies": result["currencies"],
                 "accounts": listed, "hidden_accounts": hidden}
 
     # ---- helpers -----------------------------------------------------------------
-
-    def _owner_only(self, conn, grant: ViewGrant) -> None:
-        if self._rx.member_role(conn, self._ws, grant.actor) != OWNER_ROLE:
-            raise AccessDenied()
 
     def _query(self, visible, today, text, amount, account, direction, since, until, limit):
         q: dict = {"text": None, "amounts": None, "direction": direction}
@@ -226,21 +219,9 @@ class MovementsService:
         return (q["direction"] is None or (mv.amount_minor > 0) == (q["direction"] == "in"))
 
     def _load(self, conn, visible, lo: date, hi: date, today: date):
-        """Interpretation of the visible accounts' rows in [lo, hi], widened to pair across
-        the edges (the caller filters back). One bulk read per kind of fact."""
-        ids = [a.id for a in visible]
-        rx, ws = self._rx, self._ws
-        wide = timedelta(days=PAIR_WINDOW_DAYS)
-        rows = rx.current_movements_between(conn, ws, ids, lo - wide, hi + wide)
-        facts = rx.interpretation_facts(conn, ws)
-        key_of = lambda mv: incoming_key(rx, mv, self._rules)  # noqa: E731
-        usd = [a.id for a in visible if a.currency == "USD"]
-        senders = family_senders(rx.current_incoming(conn, ws, usd), facts, key_of)
-        interp = interpret(rows, {a.id: a for a in visible}, facts, key_of, senders,
-                           today)
-        self._warn_unknown_default(facts)
-        helps = help_items(rx, conn, ws, facts, self._default_help)
-        return (interp, rows, helps, rx.history_from(conn, ws))
+        return load_movements(self._rx, conn, self._ws, visible, lo, hi, today,
+                              description_rules=self._rules, default_help=self._default_help,
+                              on_facts=self._warn_unknown_default)
 
     def _warn_unknown_default(self, facts) -> None:
         """Once per service, and without the configured name: it is private."""

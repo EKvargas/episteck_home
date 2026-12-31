@@ -498,6 +498,16 @@ class ReceivablesRepository:
             "ORDER BY number", (ws, cp_id)).fetchall()
         return [_entry(r) for r in rows]
 
+    def recent_entries(self, conn, ws: str, cp_id: str, currency: str,
+                       limit: int) -> list[LedgerEntry]:
+        """The newest effective entries, newest first; a REVERSAL only undoes one."""
+        rows = conn.execute(
+            "SELECT l.* FROM ledger_entry l WHERE l.workspace_id=? AND l.counterparty_id=? "
+            f"AND l.currency=? AND {_effective('l')} AND l.kind!='REVERSAL' "
+            "ORDER BY l.effective_on DESC, l.number DESC LIMIT ?",
+            (ws, cp_id, currency, limit)).fetchall()
+        return [_entry(r) for r in rows]
+
     def forgive_history(self, conn, ws: str) -> list[LedgerEntry]:
         """Live FORGIVE entries and the live REVERSALs that undo one, oldest first."""
         rows = conn.execute(
@@ -718,6 +728,16 @@ class ReceivablesRepository:
             f"AND l.counterparty_id=? AND l.currency=? AND {_effective('l')} "
             "AND l.kind<>'REVERSAL'", (ws, cp_id, currency)).fetchone()
         return r["out_"], r["in_"], _d(r["since"]) if r["since"] else None
+
+    def flows(self, conn, ws: str, cp_id: str, currency: str) -> list[tuple[date, int]]:
+        """(day, signed Σ) of what moved on each day, oldest first: the effective entries. An
+        OPENING states a balance and a REVERSAL undoes an entry, so neither is a movement."""
+        rows = conn.execute(
+            "SELECT l.effective_on, SUM(l.amount_minor) AS s FROM ledger_entry l "
+            "WHERE l.workspace_id=? AND l.counterparty_id=? AND l.currency=? "
+            f"AND {_effective('l')} AND l.kind NOT IN ('OPENING','REVERSAL') "
+            "GROUP BY l.effective_on ORDER BY l.effective_on", (ws, cp_id, currency)).fetchall()
+        return [(_d(r["effective_on"]), r["s"]) for r in rows]
 
     def receipt_remainders(self, conn, ws: str, payer_id: str,
                            currency: str) -> list[tuple[Receipt, int]]:
