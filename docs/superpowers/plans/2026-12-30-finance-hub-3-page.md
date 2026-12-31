@@ -5,7 +5,7 @@
 **Goal:** A private page in the Hub, `/finance`, with five tabs (Resumen, Deudas, Potes, Gastos, Cuentas) that reads one payload from Finance through a path that can serve nothing else.
 
 **Architecture:**
-- nginx on `127.0.0.1:9938` serves only `GET /dashboard`, and nft lets only the Hub's uid reach it. The API port `9935` stays closed to the Hub.
+- nginx on `127.0.0.1:9941` serves only `GET /dashboard`, and nft lets only the Hub's uid reach it. The API port `9935` stays closed to the Hub.
 - The Hub server mints one `svc-finance` delegation, makes one GET, validates the payload and renders. Tabs and periods switch in the browser without a request.
 - Pure modules (contract, formatting, copy, chart geometry) hold the logic and are unit tested; React components only draw.
 
@@ -25,6 +25,9 @@ Requires plan 2 (`…-2-dashboard.md`); its section "The JSON" is the contract. 
 - Touch targets at least 44 px. Works at 360 px without sideways scrolling, and in all six themes.
 - Checks for Hub tasks, from `apps/home-hub`: `npm test`, `npm run lint`, `npx tsc --noEmit` can run at the same time; `npm run build` then `npx playwright test <files>`.
 
+- Ports and numbers shared with the Health work (`feature/health-domain-service`, `feature/health-screens`, not merged on 2026-12-31): Health owns `9938`, `9939` and ADR-0018, so this plan uses `9941` and ADR-0019. The shared mint lives in `src/integration/home/delegation.ts` with the signature Health uses, so either branch can merge first.
+- The Playwright servers use fixed local ports (`3322`, `3323`, `9930`, `9941`). Another checkout may be running its own suite: check that they are free, wait if not, and never stop a process you did not start.
+
 ## Review Focus
 
 1. Another member of the household opens `/finance` by hand: "Sin acceso", no figure in the HTML, no menu entry. Test in Task 5.
@@ -38,9 +41,9 @@ Requires plan 2 (`…-2-dashboard.md`); its section "The JSON" is the contract. 
 | File | Responsibility |
 |---|---|
 | `deploy/gateway/nginx-finance-dashboard.conf` (new), `episteck-gateway.nft`, `render-nft.sh` | The path |
-| `deploy/home-hub/svc-home-hub.container` | `-T,9938`, the base URL |
-| `docs/architecture/adr/0018-finance-dashboard-read-path.md` (new) | Why a second listener |
-| `src/integration/state/delegation.ts` (new) | The mint, for any audience |
+| `deploy/home-hub/svc-home-hub.container` | `-T,9941`, the base URL |
+| `docs/architecture/adr/0019-finance-dashboard-read-path.md` (new) | Why a second listener |
+| `src/integration/home/delegation.ts` (new) | The mint, for any audience |
 | `src/integration/finance/{finance-contract,finance-loader,finance-format,finance-copy}.ts`, `finance.server.ts` (new) | Data in |
 | `src/components/features/finance/chart-geometry.ts`, `LineChart.tsx`, `StackedBars.tsx` (new) | Charts |
 | `src/components/features/finance/{FinanceTabs,SummaryTab,DebtsTab,PotsTab,SpendingTab,AccountsTab,FinanceStates}.tsx`, `finance.module.css` (new) | The five tabs and the states |
@@ -52,31 +55,31 @@ Requires plan 2 (`…-2-dashboard.md`); its section "The JSON" is the contract. 
 ### Task 1: The path to Finance
 
 **Files:**
-- Create: `deploy/gateway/nginx-finance-dashboard.conf`, `docs/architecture/adr/0018-finance-dashboard-read-path.md`
+- Create: `deploy/gateway/nginx-finance-dashboard.conf`, `docs/architecture/adr/0019-finance-dashboard-read-path.md`
 - Modify: `deploy/gateway/episteck-gateway.nft`, `deploy/gateway/render-nft.sh`, `deploy/gateway/README.md`, `deploy/home-hub/svc-home-hub.container`, `deploy/home-hub/README.md`
 - Test: `deploy/gateway/tests/test_finance_dashboard_path.py`, `deploy/gateway/tests/test_nft_policy.py`, `deploy/home-hub/tests/test_home_hub_quadlet.py`
 
 **Interfaces:**
-- Produces: listener `127.0.0.1:9938`, `GET /dashboard` → `http://127.0.0.1:9935/dashboard`; Quadlet `Network=pasta:-T,9933,-T,9930,-T,9938` and `Environment=HOME_HUB_FINANCE_BASE_URL=http://127.0.0.1:9938`. `HOME_HUB_FINANCE_PERSON_IDS` is **not** in the repo's Quadlet: it lives in a drop-in on the node (Task 6).
+- Produces: listener `127.0.0.1:9941`, `GET /dashboard` → `http://127.0.0.1:9935/dashboard`; Quadlet `Network=pasta:-T,9933,-T,9930,-T,9941` and `Environment=HOME_HUB_FINANCE_BASE_URL=http://127.0.0.1:9941`. `HOME_HUB_FINANCE_PERSON_IDS` is **not** in the repo's Quadlet: it lives in a drop-in on the node (Task 6).
 
 - [ ] **Step 1: Write the failing tests**
 
 ```python
 def test_only_get_dashboard_is_served(conf):
-    assert re.findall(r"listen\s+([^;]+);", conf) == ["127.0.0.1:9938"]
+    assert re.findall(r"listen\s+([^;]+);", conf) == ["127.0.0.1:9941"]
     assert re.findall(r"location\s+([^{]+?)\s*\{", conf) == ["= /dashboard", "/"]
     assert re.findall(r"proxy_pass\s+([^;]+);", conf) == ["http://127.0.0.1:9935/dashboard"]
     assert "if ($request_method != GET) { return 404; }" in conf
     assert 'proxy_set_header Cookie "";' in conf and "proxy_cache" not in conf
 
-def test_only_the_hub_reaches_9938(policy):
+def test_only_the_hub_reaches_9941(policy):
     assert "define HOME_HUB_UID = __SVC_HOME_HUB_UID__" in policy
-    accept = policy.index("dport 9938 meta skuid $HOME_HUB_UID accept")
-    assert accept < policy.index("dport 9938 drop")
+    accept = policy.index("dport 9941 meta skuid $HOME_HUB_UID accept")
+    assert accept < policy.index("dport 9941 drop")
     assert "9935 meta skuid $WWW_DATA_UID accept" in policy and policy.count("dport 9935") == 2   # unchanged
 
 def test_hub_forwards_exactly_three_ports(quadlet):
-    assert forwarded == {"9933", "9930", "9938"}
+    assert forwarded == {"9933", "9930", "9941"}
     assert "HOME_HUB_FINANCE_PERSON_IDS" not in quadlet
 ```
 
@@ -84,16 +87,16 @@ Also: `render-nft.sh` renders the new uid, and refuses it when it is 0, 1003 or 
 
 - [ ] **Step 2: Run**, from the repo root, `python -m pytest -q deploy/gateway/tests deploy/home-hub/tests` — expected: the new tests fail.
 - [ ] **Step 3: Implement** the three config changes. Access log off for this listener; error log at `crit`.
-- [ ] **Step 4: Write ADR-0018** (Status, Context, Decision, Consequences, Alternatives): extends ADR-0015; the API also has write routes, so opening `9935` to the Hub was rejected. Add the probe commands for `9938` to both READMEs, in the shape of the F3b probe.
+- [ ] **Step 4: Write ADR-0019** (Status, Context, Decision, Consequences, Alternatives): extends ADR-0015; the API also has write routes, so opening `9935` to the Hub was rejected. Add the probe commands for `9941` to both READMEs, in the shape of the F3b probe.
 - [ ] **Step 5: Run** the same command — expected: all pass (the nginx test may skip on Windows; say so in the report).
 - [ ] **Step 6: Commit** `feat(gateway): read-only path from the Hub to the finance dashboard`
 
 ### Task 2: Load and validate the payload
 
 **Files:**
-- Create: `src/integration/state/delegation.ts`, `src/integration/finance/finance-contract.ts`, `finance-loader.ts`, `finance.server.ts`, `test-support/finance-fixtures.mjs`
+- Create: `src/integration/home/delegation.ts`, `src/integration/finance/finance-contract.ts`, `finance-loader.ts`, `finance.server.ts`, `test-support/finance-fixtures.mjs`
 - Modify: `src/integration/nutrition/nutrition-delegation.ts` (its mint becomes a call to the shared one), `src/integration/home/server-config.ts`, `test-support/verify-production-startup-config.mjs`
-- Test: `delegation.test.ts`, `finance-contract.test.ts`, `finance-loader.test.ts`, `src/integration/home/configuration.test.ts`
+- Test: `src/integration/home/delegation.test.ts`, `finance-contract.test.ts`, `finance-loader.test.ts`, `src/integration/home/configuration.test.ts`
 
 **Interfaces:**
 - Produces:
@@ -118,7 +121,7 @@ for (const path of ['have.total_eur_minor', 'history.0.eur_minor', 'debts.owed_t
 test('extra fields and an unknown open item survive', …);                     // Review Focus 3
 test('one mint and one GET, no cookie and no person in the finance call', async () => {
   assert.deepEqual(calls.map((c) => c.url), [
-    'http://127.0.0.1:9933/delegation?audience=svc-finance', 'http://127.0.0.1:9938/dashboard']);
+    'http://127.0.0.1:9933/delegation?audience=svc-finance', 'http://127.0.0.1:9941/dashboard']);
   assert.equal(new Headers(calls[1].init?.headers).get('cookie'), null);
 });
 test('each status maps to its state', …);                                      // table above
@@ -239,7 +242,7 @@ Behaviour: tabs follow the WAI-ARIA tabs pattern (arrows, Home, End). Changing t
 
 **Interfaces:**
 - Consumes: Tasks 2 to 4.
-- Produces: `<AppShell showFinance={boolean}>`, computed in the layout from `financePersonIds.includes(viewer.personId)`; menu entry `Finanzas` (phosphor `Wallet`) between Inicio and Memoria; `/finance` in `liveRoutes`. `fake-finance.mjs` on `127.0.0.1:9938`: `GET /dashboard` picks the scenario from the delegation (`fin-full`, `fin-empty`, `fin-stale`, `fin-denied`, `fin-down`, `fin-bad`), as `fake-nutrition.mjs` does. One log line per render: `finance.dashboard outcome=<READY|SESSION|DENIED|UNAVAILABLE|NOT_CONFIGURED>`.
+- Produces: `<AppShell showFinance={boolean}>`, computed in the layout from `financePersonIds.includes(viewer.personId)`; menu entry `Finanzas` (phosphor `Wallet`) between Inicio and Memoria; `/finance` in `liveRoutes`. `fake-finance.mjs` on `127.0.0.1:9941`: `GET /dashboard` picks the scenario from the delegation (`fin-full`, `fin-empty`, `fin-stale`, `fin-denied`, `fin-down`, `fin-bad`), as `fake-nutrition.mjs` does. One log line per render: `finance.dashboard outcome=<READY|SESSION|DENIED|UNAVAILABLE|NOT_CONFIGURED>`.
 
 - [ ] **Step 1: Write the failing tests** in `e2e/finance.spec.ts`:
 
@@ -272,9 +275,9 @@ test('the response is no-store and the page writes no localStorage key', …);
 Each deploy step needs the owner's go-ahead at that moment. Nothing here runs because the plan was approved.
 
 - [ ] **Step 1: Write the runbook** with exact commands, expected output and rollback for each stage:
-  1. **Before:** `ss -ltn` shows 9938 free; back up the Finance database; note the running image ids.
+  1. **Before:** `ss -ltn` shows 9941 free; back up the Finance database; note the running image ids.
   2. **Finance:** build and switch the image with `/dashboard`; the sync fills both rate tables; check `GET /dashboard` as `www-data` without a delegation is 401.
-  3. **Path:** nginx config, `nginx -t`, reload; render and check nft, then load. Probes: as `svc-home-hub` 401 on `/dashboard`, 404 on `/overview` and on `POST`; as any other user the connection is refused; `9935` still refuses `svc-home-hub`; the public IP does not answer on 9938.
+  3. **Path:** nginx config, `nginx -t`, reload; render and check nft, then load. Probes: as `svc-home-hub` 401 on `/dashboard`, 404 on `/overview` and on `POST`; as any other user the connection is refused; `9935` still refuses `svc-home-hub`; the public IP does not answer on 9941.
   4. **Hub:** build, switch image and Quadlet; the drop-in `svc-home-hub.container.d/finance.conf` on the node holds `HOME_HUB_FINANCE_PERSON_IDS`; probe all three ports from inside the container.
   5. **Rollback:** remove the drop-in (menu gone), previous Hub image, remove the nginx file and the nft rule. For Finance see `finance-household.md`.
 - [ ] **Step 2: Gate from the spec, step 0, with the owner:** receiving accounts watched, pot balance and place stated, other debts entered, unpaid exchange moved to its pot, failing bank reconnected. The owner says the debts per person are right.

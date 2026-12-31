@@ -62,7 +62,7 @@ runbooks; the last part of item 5 needs the new Finance code of plan 1.
 
 ```
 Browser -> Hub server -> BFF (mints a one-call token for svc-finance)
-                      -> nginx 127.0.0.1:9938, GET /dashboard only -> finance-api :9935
+                      -> nginx 127.0.0.1:9941, GET /dashboard only -> finance-api :9935
 finance-sync (twice a day) -> banks, ECB rates, parallel rate -> SQLite
 ```
 
@@ -176,10 +176,10 @@ never adds currencies itself.
 Today only nginx may reach `:9935` (B11 finding F1), and that API also has write routes.
 Opening it to the Hub would expose them. Instead:
 
-- nginx listens on `127.0.0.1:9938` and serves only `GET /dashboard`. Everything else is 404.
-- nft: only the `svc-home-hub` uid may connect to `:9938`.
-- Hub container: add `-T,9938` and `HOME_HUB_FINANCE_BASE_URL=http://127.0.0.1:9938`.
-- Check that 9938 is free on the node before using it.
+- nginx listens on `127.0.0.1:9941` and serves only `GET /dashboard`. Everything else is 404.
+- nft: only the `svc-home-hub` uid may connect to `:9941`.
+- Hub container: add `-T,9941` and `HOME_HUB_FINANCE_BASE_URL=http://127.0.0.1:9941`.
+- Check that 9941 is free on the node before using it.
 - Record this in an ADR that extends ADR-0015.
 
 ### The Hub page
@@ -224,7 +224,7 @@ series always have a legend, a value appears on tap, and each chart has a text a
   `/dashboard` equal those of `/overview`, `/receivables` and `/summary` on the same data. Run on Python 3.11 with the
   lock file.
 - **Path:** from the node, the Hub user gets `/dashboard`; other users are refused; `POST` and
-  other routes return 404 on 9938.
+  other routes return 404 on 9941.
 - **Hub:** contract, loader and end-to-end tests with synthetic fixtures; screenshots at phone
   and desktop width in all six themes.
 - **Owner:** compares the page with the chat, and Resumen fits their phone.
