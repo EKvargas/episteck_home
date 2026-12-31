@@ -11,10 +11,11 @@ from datetime import date, timedelta
 
 from .. import domain
 from ..movements.model import HelpItem, Interpretation, Kind, Period, movement_day
+from ..movements.service import _period
 from ..movements.views import money
 from .convert import RateBook
 
-OTHERS_LABEL = "Otros"  # every note that names no known person
+OTHERS_LABEL = "Otros"  # every note that names no counterparty
 
 
 @dataclass(frozen=True)
@@ -24,12 +25,23 @@ class SpendItem:
     amount_minor: int  # positive; negative only for forgiveness taken back
     group: str  # "own", "help" or "income"
     about: str | None  # help only: the label or note
-    known: bool  # ``about`` is a known person's label
+    known: bool  # ``about`` is a counterparty's label
+
+
+def month_spans(today: date, count: int = 3) -> list[Period]:
+    """This month and the ones before it, newest first, as the chat's periods. Each is
+    loaded on its own: a wider load can pair an edge movement differently."""
+    spans = [_period(None, today)]
+    while len(spans) < count:
+        spans.append(_period((spans[-1].start - timedelta(days=1)).strftime("%Y-%m"), today))
+    return spans
 
 
 def spend_items(rows: Sequence[tuple[int, domain.Movement]],
                 interp: Mapping[str, Interpretation], helps: Sequence[HelpItem],
                 person_labels: Collection[str]) -> list[SpendItem]:
+    """``person_labels`` takes the labels of ALL counterparties, not only persons: a
+    forgiven debt of a fund or the partner keeps its name, as in the chat."""
     items: list[SpendItem] = []
 
     def add(day: date, currency: str, amount: int, group: str, about: str | None = None) -> None:

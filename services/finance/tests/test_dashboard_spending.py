@@ -1,14 +1,14 @@
 """Spending per month and family help per person, in approximate EUR (synthetic data only)."""
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
 
 from app import domain
 from app.dashboard.convert import RateBook
-from app.dashboard.spending import SpendItem, help_year_block, month_block, spend_items
+from app.dashboard.spending import SpendItem, help_year_block, month_block, month_spans, spend_items
 from app.movements.load import load_movements
 from app.movements.model import HelpItem, Period
 from app.movements.service import MovementsService
@@ -50,17 +50,15 @@ class Env(ServiceEnv):
         self.repo.insert_entry(c, LedgerEntry(eid, WS, 90 + int(eid[1:]), cp, "EUR", -minor,
                                               EntryKind.FORGIVE, day, "C1"))
 
-    def items(self, today=TODAY):
+    def items(self, span=NOVEMBER, today=TODAY):
+        """One span loaded as the chat loads it."""
         visible = self.base.list_accounts(WS)
-        lo = min(date(today.year, 1, 1),
-                 (today.replace(day=1) - timedelta(days=32)).replace(day=1))
         with self.repo.read() as c:
             interp, rows, helps, _history = load_movements(
-                self.base, self.repo, c, WS, visible, lo, today, today,
+                self.base, self.repo, c, WS, visible, span.start, span.end, today,
                 description_rules=False, default_help=None)
             facts = self.repo.interpretation_facts(c, WS)
-        labels = {cp.label for cp in facts.counterparties.values()
-                  if cp.kind is CounterpartyKind.PERSON}
+        labels = {cp.label for cp in facts.counterparties.values()}
         return spend_items(rows, interp, helps, labels)
 
 
@@ -93,7 +91,7 @@ def _november(env):
 
 
 def _month(env, span=NOVEMBER, today=TODAY, reasons=()):
-    return month_block(env.items(today), span, today, BOOK, list(reasons))
+    return month_block(env.items(span, today), span, today, BOOK, list(reasons))
 
 
 def test_month_figures_equal_the_chat_summary_per_currency(env):
@@ -196,14 +194,30 @@ def test_first_of_january(env):
         env.add(c, -300, today)
         env.forgive(c, "e1", 400, date(2026, 12, 15))
         env.forgive(c, "e2", 70, today)
-    items = env.items(today)
-    months = [month_block(items, span, today, BOOK, [])
-              for span in (JANUARY, DECEMBER, NOVEMBER)]
+    spans = month_spans(today)
+    assert spans == [JANUARY, DECEMBER, NOVEMBER]
+    months = [_month(env, span, today) for span in spans]
     assert [(m["month"], m["total_eur_minor"], len(m["daily"])) for m in months] == [
         ("2027-01", 370, 1), ("2026-12", 600, 31), ("2026-11", 100, 30)]
-    year = help_year_block(items, today.year, today, BOOK)
+    whole_year = Period(date(2027, 1, 1), date(2027, 12, 31), "2027")
+    year = help_year_block(env.items(whole_year, today), today.year, today, BOOK)
     assert (year["year"], year["from"], year["total_eur_minor"]) == (2027, "2027-01-01", 70)
     assert [(p["label"], p["eur_minor"]) for p in year["people"]] == [("Familiar B", 70)]
+
+
+def test_month_spans_from_the_last_day_of_a_long_month():
+    assert month_spans(date(2026, 12, 31)) == [
+        DECEMBER, NOVEMBER, Period(date(2026, 10, 1), date(2026, 10, 31), "2026-10")]
+    assert month_spans(date(2026, 12, 31), 1) == [DECEMBER]
+
+
+def test_a_forgiven_debt_of_a_fund_or_the_partner_keeps_its_name(env):
+    with env.repo.tx() as c:
+        env.forgive(c, "e1", 300, D14, cp="f")
+        env.forgive(c, "e2", 200, D14, cp="p")
+    year = help_year_block(env.items(), 2026, date(2026, 1, 1), BOOK)
+    assert [(p["label"], p["eur_minor"]) for p in year["people"]] == [
+        ("Fondo F", 300), ("Socio", 200)]
 
 
 def _help(amount, about, day=D14, source="exchange_help", currency="EUR"):
@@ -247,3 +261,25 @@ def test_help_year_starts_at_from_and_stays_in_its_year():
     year = help_year_block(spend_items([], {}, helps, {"Familiar A"}), 2026,
                            date(2026, 8, 1), BOOK)
     assert (year["from"], year["total_eur_minor"]) == ("2026-08-01", 4)
+
+
+def test_a_month_pairs_transfers_as_the_chat_does(env):
+    """A movement outside the chat's window must not take an edge movement's partner."""
+    today = date(2026, 12, 31)
+    env.base.add_account(make_account(aid="acc-two", institution="Banco Uno"))
+    with env.repo.tx() as c:
+        env.add(c, -300, date(2026, 11, 10))
+        env.add(c, -100, date(2026, 11, 30))                 # A
+        env.add(c, 100, date(2026, 12, 5), acc="acc-two")    # B, 5 days after A
+        env.add(c, -100, date(2026, 12, 6))                  # C, past November's window
+        env.add(c, -700, date(2026, 12, 10))
+    chat = MovementsService(env.base, env.authz, WS,
+                            clock=lambda: datetime(2026, 12, 31, 10, tzinfo=timezone.utc))
+    # November: A pairs with B. December: B pairs with C.
+    for span, spent in ((NOVEMBER, 300), (DECEMBER, 700)):
+        month = _month(env, span, today)
+        block = chat.summary(DELEG, span.label)["currencies"][0]
+        assert block["spending"]["amount_minor"] == spent
+        assert month["by_currency"][0]["own"]["amount_minor"] == spent
+        assert month["total_eur_minor"] == spent
+        assert month["income_eur_minor"] == block["income"]["amount_minor"] == 0
