@@ -498,6 +498,16 @@ class ReceivablesRepository:
             "ORDER BY number", (ws, cp_id)).fetchall()
         return [_entry(r) for r in rows]
 
+    def recent_entries(self, conn, ws: str, cp_id: str, currency: str,
+                       limit: int) -> list[LedgerEntry]:
+        """The newest effective entries, newest first; a REVERSAL only undoes one."""
+        rows = conn.execute(
+            "SELECT l.* FROM ledger_entry l WHERE l.workspace_id=? AND l.counterparty_id=? "
+            f"AND l.currency=? AND {_effective('l')} AND l.kind!='REVERSAL' "
+            "ORDER BY l.effective_on DESC, l.number DESC LIMIT ?",
+            (ws, cp_id, currency, limit)).fetchall()
+        return [_entry(r) for r in rows]
+
     def forgive_history(self, conn, ws: str) -> list[LedgerEntry]:
         """Live FORGIVE entries and the live REVERSALs that undo one, oldest first."""
         rows = conn.execute(

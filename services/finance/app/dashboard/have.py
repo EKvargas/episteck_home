@@ -116,12 +116,17 @@ def _reason(held: Held, counted: Collection[str], book: RateBook,
     return None
 
 
+def account_names(overview: dict) -> dict[str, str]:
+    """Account id -> its one name on the page, told apart among the visible accounts only."""
+    return place_names([SimpleNamespace(
+        id=r["id"], institution=r["institution"], currency=r["currency"],
+        type=domain.AccountType(r["type"])) for r in overview["accounts"]])
+
+
 def have_block(overview: dict, held: Sequence[Held], book: RateBook, today: date) -> dict:
     """``overview`` is the chat's, valued in EUR: its valuation is the accounts total."""
     valuation = overview["valuation"]
-    names = place_names([SimpleNamespace(
-        id=r["id"], institution=r["institution"], currency=r["currency"],
-        type=domain.AccountType(r["type"])) for r in overview["accounts"]])
+    names = account_names(overview)
     accounts = [{
         "name": names[r["id"]], "currency": r["currency"], "type": r["type"],
         "amount_minor": r["amount_minor"], "amount": r["amount"],
@@ -143,8 +148,8 @@ def have_block(overview: dict, held: Sequence[Held], book: RateBook, today: date
             "amount_minor": h.amount_minor,
             "amount": None if h.amount_minor is None
             else format_minor(h.amount_minor, h.currency),
-            # named as the account rows are; a hidden account has no row, so no name
             "eur_minor": eur,
+            # named as the account rows are; a hidden account has no row, so no name
             "place": h.place if h.place == CASH_ABROAD else names.get(h.place_account_id),
             "subtracted": reason is None, "reason": reason})
 
