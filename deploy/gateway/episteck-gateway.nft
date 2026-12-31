@@ -19,8 +19,8 @@ table inet episteck_gateway {
         ip daddr 127.0.0.1 tcp dport 9937 drop
 
         # Only the dedicated nginx gateway may call the direct MCP services.
-        ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936 } meta skuid $GATEWAY_UID accept
-        ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936 } drop
+        ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936, 9939 } meta skuid $GATEWAY_UID accept
+        ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936, 9939 } drop
 
         # Only nginx (www-data) may call the Finance API: it serves the public PSD2
         # callback route. No other local user, Hermes included (B11 finding F1).

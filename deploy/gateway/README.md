@@ -23,11 +23,40 @@ The PID and nginx temporary paths live under the unit's
 `StateDirectory=/var/lib/episteck-mcp-gateway`. The standalone instance does not need
 write access to the public nginx prefix or default cache paths.
 
+Port 9934 also serves `/gateway/health/` to the Health MCP on `127.0.0.1:9939`, with its own
+mint (`/internal/mint_health`, audience `svc-health`, ADR-0018).
+
 A second listener, `127.0.0.1:9937`, serves Ana's agent (ADR-0017): only `/gateway/home/` and
-`/gateway/nutrition/`, no Finance route. Its mint stamps `X-Runtime-ID home-agent-ana`; port
-9934 stamps `home-agent-primary`. In nftables only the `home-agent-ana` uid reaches 9937 and uid
+`/gateway/nutrition/`, no Finance or Health route. Its mint stamps
+`X-Runtime-ID home-agent-ana`; port 9934 stamps `home-agent-primary`. In nftables only the `home-agent-ana` uid reaches 9937 and uid
 `1003` stays on 9934 only; `render-nft.sh` resolves `id -u home-agent-ana` and fails if that
 user does not exist. The rollout order is in `deploy/home-bff/README.md`.
+
+## svc-health: required before deployment
+
+The `/gateway/health/` route is part of the one gateway config, so it is installed with the rest;
+without a grant that names `svc-health` it answers 401. Do not start `svc-health` or grant the
+agent (step 5, the last one) until the steps before it are done:
+
+1. **Firewall rule for the Health API port 9938.** `episteck-gateway.nft` does not restrict it
+   yet, so any local user could reach it. The rule needs the uid of its only allowed caller, the
+   Hub.
+2. **Port check for 9938 and 9939.** Confirm that nothing else listens on either port and that
+   the host publishes both on `127.0.0.1` only (inside the container both listen on all
+   addresses).
+3. **Load the firewall policy.** Install the rendered `episteck-gateway.nft` through its boot file
+   and unit ("Persist at boot" below), then confirm that 9939 is in both the accept and the drop
+   rule BEFORE starting the service:
+
+   ```bash
+   sudo nft list table inet episteck_gateway
+   ```
+
+4. **Health machine user.** Create it in Home, give its API credentials to `svc-health`, and set
+   the site config key `home_health_machine_user` to that user. Without the key `svc-health`
+   never binds, and that user would be treated as an ordinary machine caller.
+5. **Grant the agent again.** Stored runtime grants do not contain `svc-health`, so the owner's
+   agent gets 401 on `/gateway/health/` until the owner grants it again.
 
 ## Installation staging (no runtime switch)
 
@@ -116,7 +145,7 @@ sudo nft --check -f /tmp/episteck-gateway-rendered.nft
 
 The rendered policy allows uid `1003` (`home-agent`) to `127.0.0.1:9934`, and
 allows only the rendered numeric `svc-home-gateway` UID to direct ports `9931`,
-`9932` and `9936`. All other local sender UIDs are dropped for those destinations.
+`9932`, `9936` and `9939`. All other local sender UIDs are dropped for those destinations.
 There is no admin, health, root, shared-group, or `www-data` exception there.
 
 The Finance API `127.0.0.1:9935` (B11 finding F1, 2026-11-15) is reachable only by
@@ -138,6 +167,9 @@ sudo -u svc-home-bff curl --max-time 3 http://127.0.0.1:9931/mcp
 sudo -u svc-home-bff curl --max-time 3 http://127.0.0.1:9932/mcp
 sudo -u svc-home-gateway curl --max-time 3 http://127.0.0.1:9931/mcp
 sudo -u svc-home-gateway curl --max-time 3 http://127.0.0.1:9932/mcp
+sudo -u home-agent curl --max-time 3 http://127.0.0.1:9939/mcp
+sudo -u home-agent-ana curl --max-time 3 http://127.0.0.1:9939/mcp
+sudo -u svc-home-gateway curl --max-time 3 http://127.0.0.1:9939/mcp
 sudo -u www-data curl --max-time 3 http://127.0.0.1:9935/health
 sudo -u home-agent curl --max-time 3 http://127.0.0.1:9935/health
 sudo -u home-agent-ana curl --max-time 3 http://127.0.0.1:9937/gateway/home/
@@ -145,6 +177,9 @@ sudo -u home-agent curl --max-time 3 http://127.0.0.1:9937/gateway/home/
 sudo -u home-agent-ana curl --max-time 3 http://127.0.0.1:9934/gateway/home/
 ```
 
+Expected for `9939`: `home-agent` and `home-agent-ana` time out (dropped);
+`svc-home-gateway` is allowed: connection refused until `svc-health` runs, then an MCP HTTP
+error.
 Expected for `9935`: `www-data` gets the health JSON; `home-agent` times out (dropped).
 Expected for `9937`: `home-agent-ana` gets an HTTP answer (401 until Ana grants); `home-agent`
 times out (dropped), and so does `home-agent-ana` on `9934`.

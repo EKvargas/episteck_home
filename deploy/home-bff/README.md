@@ -291,7 +291,8 @@ BFF goes first, the gateway reload last, and the owner's bot is briefly refused 
       ```
 
       Expected: one `tcp dport 9937` accept rule for Ana's uid, followed by `tcp dport 9937 drop`.
-      The 9934, `{ 9931, 9932, 9936 }` and 9935 rules are as before, each listed once. If the listing is not as expected, install
+      The 9934, `{ 9931, 9932, 9936, 9939 }` and 9935 rules are each listed once and as before,
+      except that 9939 (the Health MCP) is new if the previous file did not have it. If the listing is not as expected, install
       `episteck-gateway.nft.old` back at the boot path, restart `episteck-gateway-nft.service` and
       compare its sha256 with the one recorded before the window.
    2. The BFF image is built from the merge SHA **before the window**, after extracting the

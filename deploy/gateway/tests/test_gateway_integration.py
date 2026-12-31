@@ -314,3 +314,10 @@ def test_ana_port_has_no_finance_route(gateway):
     status, _, _ = _request(mint.ana_port, path="/gateway/finance/")
     assert status == 404
     assert len(mint.requests) == 0
+
+
+def test_ana_port_has_no_health_route(gateway):
+    port, mint, home, nutrition, retry = gateway
+    status, _, _ = _request(mint.ana_port, path="/gateway/health/")
+    assert status == 404
+    assert len(mint.requests) == 0

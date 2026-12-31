@@ -37,6 +37,7 @@ Details: [KAP-2 consolidation handoff](proposals/KNOWLEDGE_KAP2_CONSOLIDATION_HA
 | Home Hub (`svc-home-hub`, Nuremberg) | ✅ live; `/app/nutrition` shows the live Nutrition profile panel (F3c). Follow-ups #108/#109 live since 2026-11-07 (image `3b9a3dc`); signed-in banner check pending (owner). The Hoy page (`/app/nutrition/hoy`) merged, not deployed |
 | Ana's agent (`home-agent-ana`, Telegram, gateway `:9937`) | ⏳ merged, not deployed; the owner runs the rollout (`docs/runbooks/nutrition-r1-rollout.md`). The `ubuntu:26.04` gateway harness run is still open |
 | Olin Finance (`svc-finance`: API `:9935`, MCP `:9936`) | ✅ live since 2026-10-13; image `3edbc60` (I2) since 2026-11-20. Bank of America via SimpleFIN (2 accounts) since 2026-10-25; Sparkasse and Trade Republic cash via Enable Banking since 2026-11-07. Backed up nightly; sync timer at 06:20 and 18:20 UTC (#117). Live verification B11 passed 2026-11-08 (`FINANCE_I1_VALIDATION.md`) |
+| Health (`svc-health`: API `:9938`, MCP `:9939`) | ⏳ built, not deployed: service, Home audience, mint and gateway route (ADR-0018). Steps before the first start: `deploy/gateway/README.md` |
 
 ## G1.5 final state — PASS
 | Item | State |

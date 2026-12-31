@@ -40,7 +40,12 @@ import time
 import frappe
 
 from . import replay
-from .actor import CONTROL_PLANE_AUDIENCE, FINANCE_AUDIENCE, NUTRITION_AUDIENCE
+from .actor import (
+    CONTROL_PLANE_AUDIENCE,
+    FINANCE_AUDIENCE,
+    HEALTH_AUDIENCE,
+    NUTRITION_AUDIENCE,
+)
 from .delegation import verify
 
 DELEGATION_HEADER = "X-Episteck-Delegation"
@@ -79,15 +84,19 @@ def _accepted_audiences(machine_user: str) -> frozenset[str]:
     """Audiences this authenticated machine caller may present.
 
     Any machine caller may present a Control Plane delegation (unchanged G1.6), except
-    Finance's machine user. A Nutrition delegation binds only when presented by
-    Nutrition's OWN machine user, named in site config; if that key is unset, it never
+    Finance's and Health's machine users. A Nutrition delegation binds only when presented
+    by Nutrition's OWN machine user, named in site config; if that key is unset, it never
     binds. A Finance delegation binds the same way, only for `home_finance_machine_user`,
     and that user may present NOTHING else (B11 finding F3, 2026-11-15): isolation is now
     two-way for Finance.
+    Health works exactly like Finance, through `home_health_machine_user` (ADR-0018).
     """
     finance_user = _config("home_finance_machine_user")
     if finance_user and machine_user == finance_user:
         return frozenset({FINANCE_AUDIENCE})
+    health_user = _config("home_health_machine_user")
+    if health_user and machine_user == health_user:
+        return frozenset({HEALTH_AUDIENCE})
     audiences = {CONTROL_PLANE_AUDIENCE}
     nutrition_user = _config("home_nutrition_machine_user")
     if nutrition_user and machine_user == nutrition_user:

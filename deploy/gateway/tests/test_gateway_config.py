@@ -51,9 +51,9 @@ def test_standalone_gateway_identity_and_listener():
 def test_all_paths_require_mint_and_use_the_fixed_audience_mint_seam():
     assert CONFIG.count("auth_request /__mint;") == 4
     assert CONFIG.count("auth_request /__mint_finance;") == 1
-    assert CONFIG.count("auth_request_set $mint_delegation") == 5
-    assert CONFIG.count("proxy_set_header X-Episteck-Delegation $mint_delegation;") == 5
-    assert CONFIG.count("proxy_hide_header X-Episteck-Delegation;") == 5
+    assert CONFIG.count("auth_request_set $mint_delegation") == 6
+    assert CONFIG.count("proxy_set_header X-Episteck-Delegation $mint_delegation;") == 6
+    assert CONFIG.count("proxy_hide_header X-Episteck-Delegation;") == 6
     assert "svc-nutrition" not in CONFIG
     assert "svc-finance" not in CONFIG
     for directive in REQUIRED:
@@ -83,9 +83,9 @@ def test_mint_subrequest_cannot_receive_client_credentials_or_body():
 
 
 def test_security_controls_have_negative_mutation_proof():
-    assert CONFIG.count("proxy_next_upstream off;") == 5
+    assert CONFIG.count("proxy_next_upstream off;") == 6
     mutated = CONFIG.replace("proxy_next_upstream off;", "", 1)
-    assert mutated.count("proxy_next_upstream off;") == 4
+    assert mutated.count("proxy_next_upstream off;") == 5
     assert CONFIG.count("proxy_next_upstream off;") > mutated.count(
         "proxy_next_upstream off;"
     )
@@ -126,7 +126,7 @@ def test_finance_mint_subrequest_cannot_receive_client_credentials_or_body():
 
 def test_each_server_stamps_its_own_runtime_on_the_mint():
     assert "listen 127.0.0.1:9934;" in PRIMARY_SERVER
-    assert PRIMARY_SERVER.count('X-Runtime-ID "home-agent-primary"') == 2
+    assert PRIMARY_SERVER.count('X-Runtime-ID "home-agent-primary"') == 3
     assert "home-agent-ana" not in PRIMARY_SERVER
     assert "listen 127.0.0.1:9937;" in ANA_SERVER
     assert ANA_SERVER.count('X-Runtime-ID "home-agent-ana"') == 1
@@ -141,8 +141,8 @@ def test_ana_server_has_no_finance_route_or_mint():
 
 
 def test_every_mint_block_drops_client_headers():
-    blocks = re.findall(r"location = /__mint(?:_finance)? \{(.*?)\}", CONFIG, re.S)
-    assert len(blocks) == 3
+    blocks = re.findall(r"location = /__mint(?:_finance|_health)? \{(.*?)\}", CONFIG, re.S)
+    assert len(blocks) == 4
     for block in blocks:
         assert "proxy_pass_request_headers off;" in block
         assert "proxy_pass_request_body off;" in block
@@ -186,13 +186,37 @@ def test_every_mint_block_is_internal_and_clears_credentials():
     blocks = [
         _location_body(server, spec)
         for server in (PRIMARY_SERVER, ANA_SERVER)
-        for spec in ("= /__mint", "= /__mint_finance")
+        for spec in ("= /__mint", "= /__mint_finance", "= /__mint_health")
         if re.search(r"location\s+" + re.escape(spec) + r"\s*\{", server)
     ]
-    assert len(blocks) == 3  # 9934: mint + finance mint; 9937: mint only
+    assert len(blocks) == 4  # 9934: mint + finance + health mint; 9937: mint only
     for block in blocks:
         assert "internal;" in block
         cleared = set(re.findall(r'proxy_set_header\s+(\S+)\s+"";', block))
         assert cleared == MINT_CLEARED_HEADERS
         for header in MINT_CLEARED_HEADERS:
             assert f'proxy_set_header {header} "";' in block
+
+
+def test_health_route_uses_only_the_health_mint_and_health_upstream():
+    block = _location_body(PRIMARY_SERVER, "/gateway/health/")
+    assert re.findall(r"auth_request\s+(\S+);", block) == ["/__mint_health"]
+    assert re.findall(r"proxy_pass\s+(\S+);", block) == ["http://127.0.0.1:9939/mcp"]
+    # Otherwise identical to the Finance route and its mint.
+    assert block == _location_body(PRIMARY_SERVER, "/gateway/finance/").replace(
+        "__mint_finance", "__mint_health"
+    ).replace("9936", "9939")
+    assert _location_body(PRIMARY_SERVER, "= /__mint_health") == _location_body(
+        PRIMARY_SERVER, "= /__mint_finance"
+    ).replace("/internal/mint_finance", "/internal/mint_health")
+    for route in ("/gateway/home/", "/gateway/nutrition/", "/gateway/finance/"):
+        assert "__mint_health" not in _location_body(PRIMARY_SERVER, route)
+    assert CONFIG.count("auth_request /__mint_health;") == 1
+    assert "svc-health" not in CONFIG
+
+
+def test_the_second_agent_has_no_health_route():
+    assert "/gateway/health/" in PRIMARY_SERVER
+    assert "health" not in ANA_SERVER.lower()
+    assert "9938" not in ANA_SERVER
+    assert "9939" not in ANA_SERVER

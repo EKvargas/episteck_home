@@ -195,3 +195,50 @@ def test_mint_finance_shares_the_rate_limit_with_mint(tmp_path, clock):
     codes = [http.post("/internal/mint").status_code for _ in range(600)]
     assert set(codes) == {204}
     assert http.post("/internal/mint_finance").status_code == 429
+
+
+# ---- /internal/mint_health: its own location, its own audience ----------------------
+
+HEALTH_GRANT = AUDIENCES | {"svc-health"}
+
+
+def test_mint_health_requires_svc_health_in_allowed_audiences(tmp_path, clock):
+    """A grant given before Health existed holds every other audience and gets nothing."""
+    http, store = build(tmp_path, clock, runtime_legacy_binding=False)
+    store.put_runtime_grant(RUNTIME_ID, "HDS-GRANT", AUDIENCES, ttl_seconds=DAY)
+    response = http.post("/internal/mint_health")
+    assert response.status_code == 401
+    assert "X-Episteck-Delegation" not in response.headers
+    assert store.resolve_runtime_grant(RUNTIME_ID).allowed_audiences == AUDIENCES
+
+
+def test_mint_health_carries_only_svc_health_audience(tmp_path, clock):
+    http, store = build(tmp_path, clock, runtime_legacy_binding=False)
+    store.put_runtime_grant(RUNTIME_ID, "HDS-GRANT", HEALTH_GRANT, ttl_seconds=DAY)
+    response = http.post("/internal/mint_health")
+    assert response.status_code == 204
+    assert response.headers["Cache-Control"] == "no-store"
+    sid, claims = _sid(response)
+    assert sid == "HDS-GRANT"
+    assert claims["aud"] == sessions.AUDIENCE_HEALTH == "svc-health"
+    assert set(claims) == {"iss", "aud", "iat", "exp", "jti", "sid"}
+
+
+def test_mint_health_is_refused_for_any_other_runtime(tmp_path, clock):
+    other = "home-agent-second"
+    http, store = build(
+        tmp_path, clock, runtime_legacy_binding=False, runtime_ids=(RUNTIME_ID, other)
+    )
+    store.put_runtime_grant(RUNTIME_ID, "HDS-OWNER", HEALTH_GRANT, ttl_seconds=DAY)
+    store.put_runtime_grant(other, "HDS-OTHER", HEALTH_GRANT, ttl_seconds=DAY)
+    for runtime_id in (other, "home-agent-unknown", ""):
+        response = http.post("/internal/mint_health", headers={"X-Runtime-ID": runtime_id})
+        assert response.status_code == 401, runtime_id
+        assert "X-Episteck-Delegation" not in response.headers
+
+
+def test_mint_health_never_falls_back_to_the_legacy_browser_binding(tmp_path, clock):
+    """A browser binding carries no audience scope, so it cannot authorize Health."""
+    http, store = build(tmp_path, clock, runtime_legacy_binding=True)
+    _browser_binding(store)
+    assert http.post("/internal/mint_health").status_code == 401
