@@ -1,4 +1,9 @@
+import shutil
+import subprocess
+import sys
 from pathlib import Path
+
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -94,3 +99,61 @@ def test_render_step_refuses_an_ana_uid_that_collides_with_a_reserved_uid():
     numeric = RENDER.index("not numeric")
     collision = RENDER.index("home-agent-ana uid collides with a reserved uid")
     assert numeric < collision < RENDER.index("sed ")
+
+
+def test_only_the_hub_reaches_9941():
+    assert "define HOME_HUB_UID = __SVC_HOME_HUB_UID__" in POLICY
+    accept = POLICY.index("dport 9941 meta skuid $HOME_HUB_UID accept")
+    assert accept < POLICY.index("dport 9941 drop")
+    assert "ip daddr 127.0.0.1 tcp dport 9941 meta skuid $HOME_HUB_UID accept" in POLICY
+    assert "ip daddr 127.0.0.1 tcp dport 9941 drop" in POLICY
+    assert POLICY.count("dport 9941") == 2
+    assert "9935 meta skuid $WWW_DATA_UID accept" in POLICY and POLICY.count("dport 9935") == 2  # unchanged
+
+
+def _bash():
+    """Git for Windows bash on Windows (System32 bash.exe is WSL and cannot see C:/ paths)."""
+    if sys.platform != "win32":
+        return shutil.which("sh")
+    git = shutil.which("git")
+    if git:
+        # git.exe sits in <git>/cmd or <git>/mingw64/bin, depending on the calling shell.
+        for root in Path(git).resolve().parents[1:3]:
+            for rel in ("bin/bash.exe", "usr/bin/bash.exe"):
+                if (root / rel).is_file():
+                    return str(root / rel)
+    return None
+
+
+UIDS = {"svc-home-gateway": "991", "www-data": "33", "home-agent-ana": "992", "svc-home-hub": "993"}
+
+
+def _render(tmp_path, **overrides):
+    """Run render-nft.sh with a fake ``id``: a shell function shadows the command."""
+    shell = _bash()
+    if shell is None:
+        pytest.skip("no POSIX shell found")
+    uids = UIDS | {name.replace("_", "-"): value for name, value in overrides.items()}
+    arms = " ".join(f"{name}) echo '{uid}' ;;" for name, uid in uids.items())
+    out = tmp_path / "rendered.nft"
+    code = (f'id() {{ case "$2" in {arms} *) return 1 ;; esac; }}\n'
+            f"set -- deploy/gateway/episteck-gateway.nft '{out.as_posix()}'\n"
+            ". ./deploy/gateway/render-nft.sh\n")
+    result = subprocess.run([shell, "-c", code], cwd=ROOT.parents[1], capture_output=True, text=True)
+    return result, out
+
+
+def test_render_writes_the_hub_uid(tmp_path):
+    result, out = _render(tmp_path)
+    assert result.returncode == 0, result.stderr
+    rendered = out.read_text(encoding="utf-8")
+    assert "define HOME_HUB_UID = 993" in rendered
+    assert "__" not in rendered
+    assert "svc-home-hub uid=993" in result.stderr
+
+
+@pytest.mark.parametrize("uid", ["0", "1003", "991", "33", "992", "", "not-a-number"])
+def test_render_refuses_a_reserved_shared_or_invalid_hub_uid(tmp_path, uid):
+    result, out = _render(tmp_path, svc_home_hub=uid)
+    assert result.returncode == 2, result.stderr
+    assert not out.exists()

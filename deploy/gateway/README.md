@@ -124,6 +124,10 @@ the rendered numeric `www-data` UID, because nginx serves the public PSD2 callba
 (`/finance/connect/callback`). Every other local user is dropped, Hermes included.
 Operator health checks therefore run as `www-data` (`bringup.sh verify` does).
 
+nginx's dashboard listener `127.0.0.1:9941` (ADR-0019) is reachable only by the
+rendered numeric `svc-home-hub` UID; `render-nft.sh` resolves `id -u svc-home-hub`
+and fails if that user does not exist. See "Finance dashboard path" below.
+
 After the coordinated runtime cutover, load only this table, and only through the
 boot file and its unit (next section). Never run `nft -f` on the rendered file by hand:
 that load does not survive a reboot, and on an existing table it appends duplicate
@@ -179,6 +183,38 @@ Expected: Hermes reaches `9934`; the ordinary alternate user is denied there;
 Hermes and `svc-home-bff` are denied direct `9931/9932`; the gateway user reaches
 both direct MCP ports (an MCP HTTP error is acceptable, connection refusal is
 not). On rollback, restore the previous boot file and restart episteck-gateway-nft.service. Never delete the table at runtime (that drops every rule until the next boot) and never flush the global ruleset. The coordinated rollout in `deploy/home-bff/README.md` keeps the previous boot file as `/etc/episteck/nft/episteck-gateway.nft.old` before installing the new one; after restoring it, compare its sha256 with the recorded one.
+
+## Finance dashboard path (ADR-0019)
+
+`nginx-finance-dashboard.conf` belongs to the node's **system** nginx (`www-data`), not
+to the gateway instance above. It serves `GET /dashboard` on `127.0.0.1:9941` from
+`127.0.0.1:9935/dashboard` and answers 404 to everything else. Not yet installed.
+
+Load the nft rule first (re-render and load as in "Persist at boot"), so that the listener
+is never open to other local users. Then check that 9941 is free and install the listener:
+
+```bash
+sudo ss -ltnH 'sport = :9941'   # no output means free
+sudo install -m 0644 deploy/gateway/nginx-finance-dashboard.conf \
+  /etc/nginx/conf.d/episteck-finance-dashboard.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Probe as the actual Unix users:
+
+```bash
+sudo -u svc-home-hub curl --max-time 3 -i http://127.0.0.1:9941/dashboard
+sudo -u svc-home-hub curl --max-time 3 -i http://127.0.0.1:9941/overview
+sudo -u svc-home-hub curl --max-time 3 -i -X POST http://127.0.0.1:9941/dashboard
+sudo -u svc-home-hub curl --max-time 3 http://127.0.0.1:9935/health
+sudo -u home-agent curl --max-time 3 http://127.0.0.1:9941/dashboard
+sudo -u www-data curl --max-time 3 http://127.0.0.1:9941/dashboard
+```
+
+Expected: `svc-home-hub` gets 401 on `GET /dashboard` (no delegation was sent) and 404 on
+`/overview` and on `POST`, and times out on `9935` (dropped). `home-agent` and `www-data`
+time out on `9941` (dropped). Rollback: remove the installed file, `nginx -t`, reload, and
+restore the previous nft boot file.
 
 ## Hermes shows "Home MCP not connected" (2026-10-10)
 
