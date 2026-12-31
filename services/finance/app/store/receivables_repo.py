@@ -729,10 +729,6 @@ class ReceivablesRepository:
             "GROUP BY l.effective_on ORDER BY l.effective_on", (ws, cp_id, currency)).fetchall()
         return [(_d(r["effective_on"]), r["s"]) for r in rows]
 
-    def flows_after(self, conn, ws: str, cp_id: str, currency: str, day: date) -> int:
-        """Signed Σ of the ``flows`` later than ``day``."""
-        return sum(n for on, n in self.flows(conn, ws, cp_id, currency) if on > day)
-
     def receipt_remainders(self, conn, ws: str, payer_id: str,
                            currency: str) -> list[tuple[Receipt, int]]:
         rows = conn.execute(

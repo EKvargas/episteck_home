@@ -5,6 +5,7 @@ Accounts: 1000.00 EUR in "Banco Uno" and 1087.00 USD in "Bank Two" at 1.0870 = 2
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 
 import pytest
 
@@ -76,7 +77,7 @@ def blocks(env, today=TODAY):
     balances = {a.id: env.base.balance_days(WS, a.id, observation_kind(a)) for a in accounts}
     with env.repo.read() as c:
         held = held_rows(env.repo, c, WS)
-        have = have_block(overview, held, shown, book, today)
+        have = have_block(overview, held, book, today)
         history = history_block(accounts, balances, trend_rows(env.repo, c, WS),
                                 held_flows(env.repo, c, WS), book, today, overview=overview)
     return have, history
@@ -116,7 +117,7 @@ def test_flows_are_positive_for_money_held(env):
         flows = held_flows(env.repo, c, WS)
         # the opening, stated today, is not a flow
         assert [flows(row, day) for day in (D14, D15, D18, TODAY)] == [37000, -5000, 0, 0]
-        assert env.repo.flows_after(c, WS, "f", "USD", D14) == -37000  # the ledger's sign
+        assert env.repo.flows(c, WS, "f", "USD") == [(D15, -42000), (D18, 5000)]  # ledger sign
     assert (row.cp_id, row.label, row.kind, row.currency, row.amount_minor, row.place,
             row.place_account_id, row.opening) == (
         "f", "Fondo F", "POT", "USD", 47000, "Bank Two", "acc-usd", "CONFIRMED")
@@ -127,7 +128,7 @@ def test_a_reversed_entry_is_not_a_flow(env):
     payout(env, 5000, D18)
     env.yes(env.svc.propose_reverse(DELEG, "W1", "mistake"))
     with env.repo.read() as c:
-        assert env.repo.flows_after(c, WS, "f", "USD", D14) == 0
+        assert env.repo.flows(c, WS, "f", "USD") == []
 
 
 def test_the_trend_reads_each_counterparty_and_currency_once(env, monkeypatch):
@@ -195,6 +196,16 @@ def test_a_known_pot_in_a_connected_account_is_subtracted(env):
     assert no_ids(have)
 
 
+def test_a_place_has_the_name_of_its_account_row(env):
+    money(env)
+    env.base.add_account(make_account(aid="acc-twin", currency="USD", institution="Bank Two",
+                                      owner_person_ids=("PSN-2",)))
+    opening(env)
+    have, _ = blocks(env)
+    assert [r["name"] for r in have["accounts"]] == ["Banco Uno", "Bank Two"]
+    assert pot(have)["place"] == "Bank Two"
+
+
 @pytest.mark.parametrize("setup,reason,place,amount", [
     ("no_opening", "unknown_balance", "Bank Two", None),
     ("no_place", "unknown_place", None, 43480),
@@ -225,8 +236,7 @@ def test_otherwise_it_stays_in_the_total_and_says_why(env, setup, reason, place,
     overview = env.finance.overview(DELEG, "EUR")
     book = RateBook({} if setup == "no_rate" else {"USD": [(D13, ECB)]})
     with env.repo.read() as c:
-        have = have_block(overview, held_rows(env.repo, c, WS),
-                          {r["id"] for r in overview["accounts"]}, book, TODAY)
+        have = have_block(overview, held_rows(env.repo, c, WS), book, TODAY)
     row = pot(have)
     assert (row["subtracted"], row["reason"], row["place"], row["amount_minor"]) == (
         False, reason, place, amount)
@@ -439,3 +449,41 @@ def test_a_pot_of_unknown_balance_is_never_off_the_trend(env):
     deposit(env, 42000, D19)
     _, history = blocks(env)
     assert set(by_day(history).values()) == {200000}
+
+
+def test_the_last_point_is_the_total_when_the_newest_ecb_day_lacks_a_currency(env):
+    money(env)
+    env.base.store_fx_rates(D14, {"GBP": Decimal("0.8000")})  # no USD that day
+    have, history = blocks(env)
+    assert have["total_eur_minor"] == 100000
+    assert history[-1]["eur_minor"] == have["total_eur_minor"]
+
+
+def test_the_last_point_is_the_total_with_balances_of_mixed_utc_offsets(env):
+    for oid, amount, day, hour, offset in (("east", 100, 20, 1, 5), ("west", 200, 19, 22, -5)):
+        at = datetime(2026, 11, day, hour, tzinfo=timezone(timedelta(hours=offset)))
+        env.base.record_balance(make_balance(oid, aid="acc-eur", amount=amount, as_of=at,
+                                             observed_at=NOW))
+    have, history = blocks(env)
+    assert have["total_eur_minor"] == 100
+    assert history[-1]["eur_minor"] == have["total_eur_minor"]
+
+
+def test_each_past_day_is_converted_at_its_own_rate(env):
+    """1.0870 until the 18th, 1.2500 from the 19th; a pot of 434.80 USD.
+    18th: 1000.00 + 1087.00/1.0870 - 434.80/1.0870 = 1000.00 + 1000.00 - 400.00.
+    19th: 1000.00 + 1087.00/1.2500 - 434.80/1.2500 = 1000.00 +  869.60 - 347.84."""
+    env.base.store_fx_rates(D19, {"USD": Decimal("1.2500")})
+    money(env, D18)
+    opening(env)
+    _, history = blocks(env)
+    assert by_day(history) == {D18: 160000, D19: 152176, TODAY: 152176}
+
+
+def test_a_past_day_adds_the_accounts_before_rounding(env):
+    """2.08 USD / 1.0870 = 1.91 EUR; each 1.04 rounded alone would give 0.96 twice."""
+    env.base.add_account(make_account(aid="acc-two", currency="USD", institution="Banco Uno"))
+    balance(env, "acc-usd", 104, D19, "USD")
+    balance(env, "acc-two", 104, D19, "USD")
+    _, history = blocks(env)
+    assert by_day(history) == {D19: 191, TODAY: 191}
