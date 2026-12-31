@@ -1,8 +1,10 @@
 import { createServer } from 'node:http';
 import { emptyDashboard, fullDashboard, staleDashboard } from './finance-fixtures.mjs';
 
-/** What the Hub asked for, by run: refused requests too, so a test can tell that nothing was asked at all. */
+/** What the Hub asked for with a delegation, by run: refused requests too. */
 const calls = new Map();
+/** Requests without a usable delegation. They name no run, so any of them counts against every test. */
+let withoutDelegation = 0;
 
 /** A payload that breaks the contract in one field, far from the top. */
 function badDashboard() {
@@ -19,14 +21,16 @@ createServer((request, response) => {
   }
   const json = (status, body) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
   if (url.pathname.startsWith('/__test/calls/')) {
-    json(200, { calls: calls.get(url.pathname.split('/').pop()) ?? [] });
+    json(200, { calls: calls.get(url.pathname.split('/').pop()) ?? [], withoutDelegation });
     return;
   }
   const token = request.headers['x-episteck-delegation'];
-  const [, scenario = 'absent', run = 'none', audience] = typeof token === 'string' ? token.split('.') : [];
-  calls.set(run, [...calls.get(run) ?? [], {
-    method: request.method, path: url.pathname + url.search, hasCookie: 'cookie' in request.headers,
-  }]);
+  const [, scenario, run, audience] = typeof token === 'string' ? token.split('.') : [];
+  if (run) {
+    calls.set(run, [...calls.get(run) ?? [], {
+      method: request.method, path: url.pathname + url.search, hasCookie: 'cookie' in request.headers,
+    }]);
+  } else withoutDelegation += 1;
 
   if (url.pathname !== '/dashboard') return json(404, { detail: 'NOT_FOUND' });
   if (request.method !== 'GET') return json(405, { detail: 'METHOD_NOT_ALLOWED' });

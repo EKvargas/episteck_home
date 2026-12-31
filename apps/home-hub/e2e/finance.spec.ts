@@ -6,8 +6,9 @@ const PHONE = { width: 390, height: 844 };
 const THEMES = ['warm-household', 'ambient-future', 'premium-hardware', 'editorial-ledger', 'colorful-canvas', 'organic-calm'];
 const TABS = ['Resumen', 'Deudas', 'Potes', 'Gastos', 'Cuentas'];
 const MENU = ['Inicio', 'Finanzas', 'Memoria', 'Nutrición', 'Salud', 'Ajustes'];
-/** One GET of the dashboard, with neither a person nor the session cookie in it. */
-const ONE_READ = { mints: 1, calls: [{ method: 'GET', path: '/dashboard', hasCookie: false }] };
+/** A read is one mint and one GET of the dashboard, with neither a person nor the session cookie in it. */
+const READ = { method: 'GET', path: '/dashboard', hasCookie: false };
+const reads = (count: number) => ({ mints: count, calls: Array(count).fill(READ), withoutDelegation: 0 });
 /** Figures and names of `fullDashboard()`, as the page writes them and as they travel in the payload. */
 const PRIVATE = ['7.142', '714182', '431000', 'Banco Uno', 'Familiar A', 'Fondo F', 'Pote P', 'Socio'];
 
@@ -23,8 +24,8 @@ const valueBox = (page: Page) => finance(page).locator('[class*="valueBox"]');
 /** What the fake BFF and the fake Finance service saw for one run. */
 async function asked(request: APIRequestContext, run: string) {
   const mints = (await (await request.get(`${BFF}/__test/mints/${run}`)).json()).count as number;
-  const calls = (await (await request.get(`${FINANCE}/__test/calls/${run}`)).json()).calls as unknown[];
-  return { mints, calls };
+  const { calls, withoutDelegation } = await (await request.get(`${FINANCE}/__test/calls/${run}`)).json() as { calls: unknown[]; withoutDelegation: number };
+  return { mints, calls, withoutDelegation };
 }
 
 /** Opens the page and waits until nothing is on its way any more. */
@@ -53,7 +54,7 @@ test('one mint, one GET; switching tabs and periods makes no request', async ({ 
   await expect(panel(page, 'Resumen')).toContainText('≈ 7.142 €');
   await expect(finance(page)).toHaveAttribute('lang', 'es');
   await expect(page.getByRole('note', { name: 'Demo mock data' })).toHaveCount(0);
-  expect(await asked(request, run)).toEqual(ONE_READ);
+  expect(await asked(request, run)).toEqual(reads(1));
 
   const requests = requestsFromNow(page);
   for (const name of TABS) {
@@ -82,7 +83,7 @@ test('one mint, one GET; switching tabs and periods makes no request', async ({ 
 
   await page.waitForTimeout(500);
   expect(requests).toEqual([]);
-  expect(await asked(request, run)).toEqual(ONE_READ);
+  expect(await asked(request, run)).toEqual(reads(1));
 });
 
 test('?tab=deudas opens there, Back returns, reload stays', async ({ page }) => {
@@ -126,7 +127,7 @@ test('someone who is not the owner sees "Sin acceso", no figure in the HTML and 
   expect(text).toContain('Sin acceso');
   for (const secret of PRIVATE) expect(text, secret).not.toContain(secret);
   expectNoSecrets(text, cookie);
-  expect(await asked(request, run)).toEqual({ mints: 0, calls: [] });
+  expect(await asked(request, run)).toEqual(reads(0));
 });
 
 test('the same scan does find the figures of the owner, and no secret beside them', async ({ page }) => {
@@ -139,13 +140,184 @@ test('the same scan does find the figures of the owner, and no secret beside the
   expectNoSecrets(text, cookie);
 });
 
+/** Holds back what the browser asks of the Hub at `path` until `release`, and notes each request. */
+async function hold(page: Page, path: string) {
+  let release = () => {};
+  const free = new Promise<void>((resolve) => { release = resolve; });
+  const held: string[] = [];
+  await page.route((url) => url.pathname === path, async (route) => {
+    held.push(route.request().url());
+    await free;
+    await route.continue();
+  });
+  return { held, release };
+}
+
+/** The app comes back to the front, as after a visit to another tab or app, and the Hub has said who is there. */
+async function comeBack(page: Page) {
+  const checked = page.waitForResponse((response) => new URL(response.url()).pathname === '/app/api/context');
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
+  });
+  await checked;
+}
+
+/** Like `comeBack`, and from then on notes each of `words` that is in the document, on screen or not, even for a moment. */
+const comeBackWatching = (page: Page, words: string[]) => page.evaluate((forbidden) => {
+  const seen: string[] = [];
+  Object.assign(window, { __seen: seen });
+  new MutationObserver(() => {
+    const body = document.body.cloneNode(true) as HTMLElement;
+    // The first answer stays in the scripts that brought it; they are not part of what the page shows.
+    body.querySelectorAll('script').forEach((script) => script.remove());
+    for (const word of forbidden) if (body.textContent!.includes(word)) seen.push(word);
+  }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+  window.dispatchEvent(new Event('focus'));
+}, words);
+const seenSince = (page: Page) => page.evaluate(() => (window as typeof window & { __seen?: string[] }).__seen);
+
+for (const query of ['', '?person=PSN-00001']) {
+  test(`when somebody else signs in, an open page${query && ` with ${query}`} never shows them the finances of the first`, async ({ page, request }) => {
+    const { run } = await open(page, 'fin-full', `/app/finance${query}`);
+    await expect(panel(page, 'Resumen')).toContainText('≈ 7.142 €');
+    const other = newRun();
+    await signIn(page, 'fin-full', other, '-other-viewer');
+    const context = await hold(page, '/app/api/context');
+    const answer = await hold(page, '/app/finance');
+
+    await comeBackWatching(page, [...PRIVATE, 'Estas son tus finanzas']);
+    await expect(page.getByText('Loading context…')).toBeVisible();
+    context.release();
+    // The Hub now knows who is there; the server has not decided again yet.
+    await expect.poll(() => answer.held.length).toBe(1);
+    await expect(state(page)).toHaveAttribute('data-kind', 'LOADING');
+    await expect(finance(page)).toHaveCount(0);
+    answer.release();
+
+    await expect(state(page)).toHaveAttribute('data-kind', 'DENIED');
+    await expect(state(page)).toContainText('Sin acceso');
+    await expect(page.getByRole('link', { name: 'Finanzas', includeHidden: true })).toHaveCount(0);
+    await page.waitForTimeout(500);
+    expect(await seenSince(page)).toEqual([]);
+    expect(answer.held).toHaveLength(1);
+    expect(await asked(request, other)).toEqual(reads(0));
+    expect(await asked(request, run)).toEqual(reads(1));
+  });
+}
+
+test('Back from another page shows the owner the same finances without a new read, and nobody else anything', async ({ page, request }) => {
+  const { run } = await open(page, 'fin-full');
+  const sidebar = page.getByRole('complementary');
+  const toHealth = async () => {
+    await sidebar.getByRole('link', { name: 'Salud' }).click();
+    await expect(page).toHaveURL(/\/app\/health\?person=PSN-00001$/);
+    await expect(sidebar.getByRole('link', { name: 'Salud' })).toHaveAttribute('aria-current', 'page');
+    await expect(finance(page)).toHaveCount(0);
+  };
+  await toHealth();
+  await page.goBack();
+  await expect(panel(page, 'Resumen')).toContainText('≈ 7.142 €');
+  await page.waitForTimeout(500);
+  expect(await asked(request, run)).toEqual(reads(1));
+
+  await toHealth();
+  const other = newRun();
+  await signIn(page, 'fin-full', other, '-other-viewer');
+  await comeBackWatching(page, [...PRIVATE, 'Estas son tus finanzas']);
+  await page.goBack();
+  await expect(state(page)).toHaveAttribute('data-kind', 'DENIED');
+  expect(await seenSince(page)).toEqual([]);
+  expect(await asked(request, other)).toEqual(reads(0));
+  expect(await asked(request, run)).toEqual(reads(1));
+});
+
+test('when the owner signs in over a "Sin acceso", their finances come', async ({ page, request }) => {
+  await signIn(page, 'fin-full', newRun(), '-other-viewer');
+  await page.goto('/app/finance');
+  await expect(state(page)).toHaveAttribute('data-kind', 'DENIED');
+  const run = newRun();
+  await signIn(page, 'fin-full', run);
+  const answer = await hold(page, '/app/finance');
+  await comeBackWatching(page, ['Sin acceso']);
+  await expect.poll(() => answer.held.length).toBe(1);
+  await expect(state(page)).toHaveAttribute('data-kind', 'LOADING');
+  answer.release();
+  await expect(panel(page, 'Resumen')).toContainText('≈ 7.142 €');
+  expect(await seenSince(page)).toEqual([]);
+  expect(await asked(request, run)).toEqual(reads(1));
+});
+
+test('if the server keeps answering for somebody else, it is asked once and nothing is shown', async ({ page, request }) => {
+  await signIn(page, 'fin-full', newRun(), '-other-viewer');
+  const theirs = await (await page.request.post('/app/api/context', { data: { person: [] } })).json();
+  expect(theirs.bootstrap.viewer.personId).toBe('PSN-00007');
+  const { run } = await open(page, 'fin-full');
+  await page.route('**/app/api/context', (route) => route.fulfill({ json: theirs }));
+  await comeBackWatching(page, PRIVATE);
+  await expect.poll(async () => (await asked(request, run)).mints).toBe(2);
+  await page.waitForTimeout(2_000);
+  await expect(state(page)).toHaveAttribute('data-kind', 'LOADING');
+  expect(await seenSince(page)).toEqual([]);
+  expect(await asked(request, run)).toEqual(reads(2));
+});
+
+test('coming back after six minutes reads once more; after one minute it does not', async ({ page, request }) => {
+  const start = Date.now();
+  await page.clock.setSystemTime(start);
+  const { run } = await open(page, 'fin-full');
+  await signIn(page, 'fin-empty', run);
+
+  await page.clock.setSystemTime(start + 60_000);
+  await comeBack(page);
+  await expect(panel(page, 'Resumen')).toContainText('≈ 7.142 €');
+  await page.waitForTimeout(1_000);
+  expect(await asked(request, run)).toEqual(reads(1));
+
+  // Six minutes after the first look: the old figures stay until the new ones are there.
+  const answer = await hold(page, '/app/finance');
+  await page.clock.setSystemTime(start + 6 * 60_000);
+  await comeBack(page);
+  await expect.poll(() => answer.held.length).toBe(1);
+  await expect(panel(page, 'Resumen')).toContainText('≈ 7.142 €');
+  // And once more before the answer: it is already on its way.
+  await comeBack(page);
+  await expect(panel(page, 'Resumen')).toContainText('≈ 7.142 €');
+  answer.release();
+  await expect(panel(page, 'Resumen')).toContainText('≈ 1.000 €');
+  await page.waitForTimeout(1_000);
+  expect(await asked(request, run)).toEqual(reads(2));
+
+  // The new figures are new: they get five minutes of their own.
+  await page.clock.setSystemTime(start + 10 * 60_000);
+  await comeBack(page);
+  await expect(panel(page, 'Resumen')).toContainText('≈ 1.000 €');
+  await page.waitForTimeout(1_000);
+  expect(await asked(request, run)).toEqual(reads(2));
+});
+
+for (const [clock, time] of [['years behind', '2020-01-01T00:00:00Z'], ['years ahead', '2035-01-01T00:00:00Z']]) {
+  test(`with a clock ${clock} the page is still read once, and once more after six minutes`, async ({ page, request }) => {
+    await page.clock.setSystemTime(time);
+    const { run } = await open(page, 'fin-full');
+    await page.waitForTimeout(1_000);
+    expect(await asked(request, run)).toEqual(reads(1));
+    await page.clock.setSystemTime(Date.parse(time) + 6 * 60_000);
+    await comeBack(page);
+    await expect.poll(async () => (await asked(request, run)).mints).toBe(2);
+    await page.waitForTimeout(1_000);
+    expect(await asked(request, run)).toEqual(reads(2));
+  });
+}
+
 test('with another person selected the page says these are your finances', async ({ page, request }) => {
   const sentence = 'Estas son tus finanzas, no las de Synthetic Care Context.';
   await page.setViewportSize(PHONE);
   const { run } = await open(page, 'fin-full', '/app/finance?person=PSN-00007');
   await expect(page.getByText(sentence)).toHaveCount(1);
   await expect(panel(page, 'Resumen')).toContainText('≈ 7.142 €');
-  expect(await asked(request, run)).toEqual(ONE_READ);
+  expect(await asked(request, run)).toEqual(reads(1));
 
   // It is over the tabs, stays on every one of them, and leaves the first open question on the screen.
   const [note, tabs, nav] = await Promise.all([
@@ -165,6 +337,8 @@ test('with another person selected the page says these are your finances', async
   await expect(bottomNav(page).getByRole('link', { name: 'Finanzas' })).toHaveAttribute('href', '/app/finance?person=PSN-00007');
   await bottomNav(page).getByRole('link', { name: 'Salud' }).click();
   await expect(page).toHaveURL(/\/app\/health\?person=PSN-00007$/);
+  // Until the other page is there, the menu of the loading screen knows no person.
+  await expect(bottomNav(page).getByRole('link', { name: 'Finanzas' })).toHaveAttribute('href', '/app/finance?person=PSN-00007');
   await bottomNav(page).getByRole('link', { name: 'Finanzas' }).click();
   await expect(page).toHaveURL(/\/app\/finance\?person=PSN-00007$/);
   await expect(page.getByText(sentence)).toBeVisible();
@@ -225,7 +399,9 @@ test('six menu labels fit at 360 px without overlap, and no tab scrolls sideways
 test('the menu entry is between Inicio and Memoria, opens the page, and no other page reads the finances', async ({ page, request }) => {
   const { run } = await open(page, 'fin-full');
   await expect(page.getByRole('complementary').getByRole('link', { name: 'Finanzas' })).toHaveAttribute('aria-current', 'page');
-  const before = await asked(request, run);
+  // Next asks for the pages behind visible links by itself. That renders nothing, so Finance would not see it.
+  const early: string[] = [];
+  page.on('request', (next) => { if (new URL(next.url()).pathname === '/app/finance') early.push(next.url()); });
   await page.goto('/app/nutrition/ayuda');
   const sidebar = page.getByRole('complementary');
   await expect(sidebar.getByRole('link')).toHaveText(['Inicio', 'Finanzas', 'Memoria', 'Nutrición', 'Salud', 'Calendario', 'Ajustes']);
@@ -233,15 +409,19 @@ test('the menu entry is between Inicio and Memoria, opens the page, and no other
   await expect(link).toHaveAttribute('href', '/app/finance?person=PSN-00001');
   await expect(link).not.toHaveAttribute('aria-current');
   await link.hover();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1_000);
+  expect(early, 'asked for by the sidebar').toEqual([]);
   await page.setViewportSize(PHONE);
   await bottomNav(page).getByRole('link', { name: 'Finanzas' }).hover();
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(1_000);
-  expect(await asked(request, run)).toEqual(before);
+  expect(early, 'asked for by the bottom menu').toEqual([]);
+  expect(await asked(request, run)).toEqual(reads(1));
 
   await bottomNav(page).getByRole('link', { name: 'Finanzas' }).click();
   await expect(finance(page)).toBeVisible();
-  expect(await asked(request, run)).toEqual({ mints: before.mints + 1, calls: [...before.calls, ...ONE_READ.calls] });
+  expect(await asked(request, run)).toEqual(reads(2));
 });
 
 test('while Finance answers there are the title, the place of the tabs and a message', async ({ page }) => {
@@ -273,12 +453,12 @@ test('down, bad payload and expired session show their message and a way out', a
     const { run } = await open(page, scenario);
     await expect(state(page), scenario).toHaveAttribute('data-kind', 'UNAVAILABLE');
     await expect(state(page).getByRole('alert')).toContainText('Tus finanzas no responden ahora. Inténtalo de nuevo.');
-    expect(await asked(request, run)).toEqual(ONE_READ);
+    expect(await asked(request, run)).toEqual(reads(1));
     // Finance is back: the button reads again, once.
     await signIn(page, 'fin-full', run);
     await state(page).getByRole('button', { name: 'Reintentar' }).click();
     await expect(panel(page, 'Resumen')).toContainText('≈ 7.142 €');
-    expect(await asked(request, run)).toEqual({ mints: 2, calls: [...ONE_READ.calls, ...ONE_READ.calls] });
+    expect(await asked(request, run)).toEqual(reads(2));
   }
 
   await open(page, 'fin-mint-401');
