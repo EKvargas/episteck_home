@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { Viewer, ContextOption } from '@/domain/types';
 import type { BootstrapContext } from '@/integration/home/Viewer';
 import type { PersonContextView, PersonNavigation } from '@/integration/home/active-context';
+import { HUB_BASE_PATH } from '@/integration/basePath';
 import { ServiceUnavailableBoundary } from '@/integration/components/boundaries/ServiceUnavailableBoundary';
 
 interface AppContextState {
@@ -21,11 +22,19 @@ type NavigationState = { requestKey: string; value: ValidatedNavigation };
 
 const AppContext = createContext<AppContextState | undefined>(undefined);
 
+/** Only `person` says whose data a page shows. Any other parameter, such as an open tab, needs no new check. */
+function personQuery(params: Pick<URLSearchParams, 'getAll'>): string {
+  return new URLSearchParams(params.getAll('person').map((person) => ['person', person])).toString();
+}
+
+const addressPath = (): string => window.location.pathname.slice(HUB_BASE_PATH.length) || '/';
+const addressKey = (): string => `${addressPath()}?${personQuery(new URLSearchParams(window.location.search))}`;
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const queryString = searchParams.toString();
+  const queryString = personQuery(searchParams);
   const requestKey = `${pathname}?${queryString}`;
   const [navigation, setNavigation] = useState<NavigationState | null>(null);
   const [pendingPersonId, setPendingPersonId] = useState<string | null>(null);
@@ -35,6 +44,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [revalidation, setRevalidation] = useState(0);
   const selectionGeneration = useRef(0);
   const pendingPersonIdRef = useRef<string | null>(null);
+  const requestKeyRef = useRef(requestKey);
+
+  useEffect(() => {
+    requestKeyRef.current = requestKey;
+  }, [requestKey]);
 
   useEffect(() => {
     const recheck = () => {
@@ -46,6 +60,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (document.visibilityState === 'visible') recheck();
     };
     const whenHistoryChanges = () => {
+      // Back from a tab inside the same page of the same person: nothing new to check.
+      if (pendingPersonIdRef.current === null && addressKey() === requestKeyRef.current) return;
       pendingPersonIdRef.current = null;
       setPendingPersonId(null);
       recheck();

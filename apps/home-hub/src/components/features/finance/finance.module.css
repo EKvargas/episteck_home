@@ -1,0 +1,236 @@
+/* The page's ground, for the route: `canvas` around FinanceTabs or FinanceState. */
+.canvas {
+  flex: 1;
+  width: 100%;
+  padding: 1.25rem 1rem 3rem;
+  background: var(--olin-bg-gradient, var(--olin-bg-canvas));
+}
+
+.page {
+  /* The muted text of the theme, a little stronger: the cards let the ground through, and on the graphite one it read at 4.4:1. */
+  --finance-muted: color-mix(in srgb, var(--olin-text-muted) 85%, var(--olin-text-main));
+  width: 100%;
+  max-width: 42rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  font-family: var(--olin-font-body);
+  color: var(--olin-text-main);
+}
+.page ::selection { background: var(--olin-badge-bg); color: var(--olin-badge-text); }
+.page :is(h1, h2, p, ul) { margin: 0; }
+.page ul { padding: 0; list-style: none; }
+
+/* ---- title and tabs, on the canvas: text in the main colour, the muted one fails on the gradient */
+.header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.75rem; }
+.header h1 { font: 700 clamp(1.5rem, 4vw, 2rem)/1.2 var(--olin-font-headline); }
+.header p { font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+
+/* Close to the title and to the tabs, so that it takes little from the cards on a phone. */
+.page .whose { margin-block: -0.625rem -0.875rem; font-size: 0.875rem; line-height: 1.3; }
+
+.tabs { display: flex; justify-content: space-between; gap: 0.25rem; border-bottom: 1px solid var(--olin-surface-border); }
+.tabs button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--olin-text-main);
+  font-size: 1rem;
+  font-weight: 500;
+}
+.tabs button[aria-selected='true'] { border-color: var(--olin-accent); font-weight: 700; }
+/* As high as the tabs that will be there. */
+.tabsPlace { height: 45px; border-bottom: 1px solid var(--olin-surface-border); }
+@media (max-width: 374px) { .tabs button { font-size: 0.9375rem; } }
+@media (min-width: 480px) { .tabs { justify-content: flex-start; gap: 1.5rem; } }
+
+.panel { display: flex; flex-direction: column; gap: 0.875rem; min-width: 0; }
+.panel[hidden] { display: none; }
+
+/* ---- cards */
+.card {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1rem 1.2rem;
+  background: var(--olin-surface-card);
+  backdrop-filter: var(--olin-surface-blur);
+  -webkit-backdrop-filter: var(--olin-surface-blur);
+  border: 1px solid var(--olin-surface-border);
+  border-radius: var(--olin-card-radius, 16px);
+  box-shadow: var(--olin-shadow-elevation);
+}
+.title { font: 700 1.2rem/1.25 var(--olin-font-headline); color: var(--olin-text-main); overflow-wrap: anywhere; }
+.muted { color: var(--finance-muted); font-size: 0.875rem; line-height: 1.45; }
+.caution { color: var(--olin-status-caution); font-weight: 600; }
+.total, .figure { font-family: var(--olin-font-headline); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.total { font-size: clamp(2.3rem, 10vw, 3rem); line-height: 1.05; letter-spacing: -0.02em; }
+.figure { font-size: 1.6rem; line-height: 1.15; }
+/* Beside a label that wraps, a number keeps its line. */
+.number { flex: none; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; }
+.top > :first-child { min-width: 0; }
+/* A title beside sums that may stack: on the line of the first one. */
+.titleLine { align-items: baseline; }
+
+/* Closer inside than the other cards: with all their warnings the three leave room for the first open item on a phone. */
+.door { gap: 0.35rem; }
+.door .muted { line-height: 1.35; }
+
+/* The title is the button; its tap area is the whole card. */
+.door button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  margin-block: -0.5rem;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.door button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.door button svg { flex: none; color: var(--olin-text-muted); }
+.door:hover { background: var(--olin-surface-card-hover); }
+
+/* Halves, until a long figure needs more than its half or the row: the second then goes below. Every side has a
+   divider on its left, and the box cuts off the one that starts a row. */
+.two { display: flex; flex-wrap: wrap; gap: 0.7rem 2rem; overflow: hidden; }
+.two > div {
+  flex: 1 1 0;
+  min-width: max-content;
+  margin-left: calc(-1rem - 1px);
+  padding-left: 1rem;
+  border-left: 1px solid var(--olin-surface-border);
+}
+
+/* ---- rows: a label that wraps, a number that does not, a small line and a bar */
+.rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem 0.75rem;
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--olin-surface-border);
+}
+.rows b { font-weight: 600; overflow-wrap: anywhere; }
+.rows small { font-size: 0.8125rem; line-height: 1.4; }
+.rows small:not(.caution) { color: var(--finance-muted); }
+.rows small:only-of-type { grid-column: 1 / -1; }
+.bar { grid-column: 1 / -1; height: 6px; margin-block: 0.15rem; border-radius: 4px; background: var(--olin-badge-bg); }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--series); }
+
+.items li { grid-template-columns: auto minmax(0, 1fr); font-size: 0.9375rem; line-height: 1.4; }
+.items li::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  margin: 0.4rem 0.3rem 0 0.15rem;
+  background: var(--olin-status-caution);
+  transform: rotate(45deg);
+}
+.items small { display: block; }
+
+/* ---- buttons */
+.pills { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.pills button {
+  min-height: 44px;
+  padding: 0 0.95rem;
+  background: var(--olin-surface-card);
+  border: 1px solid var(--olin-surface-border);
+  border-radius: 9999px;
+  color: var(--olin-text-main);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+@media (max-width: 374px) { .pills button { padding: 0 0.7rem; } }
+/* As the range pills of Nutrition: badge text on the badge fill, and a ring, so it never rests on colour alone. */
+.pills button[aria-pressed='true'] {
+  background: linear-gradient(var(--olin-badge-bg), var(--olin-badge-bg)), var(--olin-surface-card);
+  border-color: var(--olin-accent);
+  box-shadow: inset 0 0 0 1px var(--olin-accent);
+  color: var(--olin-badge-text);
+  font-weight: 700;
+}
+.action {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.875rem;
+  border: 1px solid var(--olin-surface-border-strong, var(--olin-surface-border));
+  border-radius: 0.5rem;
+  color: var(--olin-text-main);
+  font: inherit;
+  font-weight: 600;
+}
+.action:hover { background: var(--olin-surface-card-hover); }
+.action:disabled { opacity: 0.6; cursor: progress; }
+
+.tabs button:focus-visible,
+.pills button:focus-visible,
+.action:focus-visible,
+.door button:focus-visible::after,
+.panel:focus-visible,
+.chart svg:focus-visible { outline: 2px solid var(--olin-accent); outline-offset: 3px; }
+.door button:focus-visible { outline: none; }
+
+/* ---- charts: one unit of the drawing is one pixel */
+.page [data-tone='own'] { --series: var(--olin-chart-1); }
+.page [data-tone='other'] { --series: var(--olin-chart-2); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; color: var(--finance-muted); font-size: 0.8125rem; }
+.legend li::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 0.4rem;
+  border-radius: 3px;
+  background: var(--series);
+}
+
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
+.chart text { fill: var(--finance-muted); font: 500 13px var(--olin-font-body); font-variant-numeric: tabular-nums; }
+.chart .strong { fill: var(--olin-text-main); font-weight: 700; }
+.axis { stroke: var(--olin-surface-border); }
+.crosshair { stroke: var(--olin-text-muted); stroke-dasharray: 3 3; }
+.line { fill: none; stroke: var(--series); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+/* Lighter, not fainter: on a dark card a transparent line would be the darker one. */
+.lighter { stroke: color-mix(in srgb, var(--series) 45%, white); }
+.dot { fill: var(--series); }
+.fill { fill: var(--series); }
+.faded { opacity: 0.45; }
+
+/* Opaque in every theme, which the card is not. */
+.valueBox {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  max-width: 100%;
+  padding: 0.35rem 0.6rem;
+  background: var(--olin-bg-canvas);
+  border: 1px solid var(--olin-text-muted);
+  border-radius: 0.5rem;
+  color: var(--olin-text-main);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.valueBox [data-tone] { display: flex; align-items: center; gap: 0.4rem; }
+.valueBox [data-tone]::before { content: ''; flex: none; width: 10px; height: 3px; border-radius: 2px; background: var(--series); }
+.valueBox b { margin-left: auto; padding-left: 0.5rem; white-space: nowrap; }
+
+/* ---- loading */
+.skeletonTitle, .skeleton { border-radius: 0.5rem; background: var(--olin-badge-bg); animation: pulse 1.2s ease-in-out infinite; }
+.skeletonTitle { width: 40%; height: 1.5rem; }
+.skeleton { height: 3.25rem; }
+@keyframes pulse { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .skeletonTitle, .skeleton { animation: none; } }

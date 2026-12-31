@@ -3,7 +3,7 @@ import { join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const ALLOWED_ADAPTER_IMPORTERS = ['src/app/nutrition/perfil/LiveProfilePanel.tsx'];
-/** Each Nutrition read is a pair: one server adapter, one loader only that adapter may reach. */
+/** Each private read is a pair: one server adapter, one loader only that adapter may reach. */
 const PAIRS = [
   {
     name: 'profile',
@@ -33,11 +33,21 @@ const PAIRS = [
       'src/app/nutrition/nutriente/LiveNutrientPanel.tsx',
     ],
   },
+  {
+    name: 'finance',
+    adapter: 'src/integration/finance/finance.server.ts',
+    loader: 'src/integration/finance/finance-loader.ts',
+    adapterPattern: /finance\.server/,
+    loaderPattern: /finance-loader/,
+    allowed: ['src/app/finance/LiveFinancePanel.tsx'],
+    // It reads the signed-in person only, so it is given no context to check.
+    takesNoPerson: true,
+  },
 ];
 const USE_SERVER = /^\s*['"]use server['"]/m;
 const USE_CLIENT = /^\s*['"]use client['"]/m;
-/** Any module specifier that reaches into a nutrition/ directory, by alias or relative path. */
-const NUTRITION_SPECIFIER = /['"][^'"\n]*\bnutrition\/[^'"\n]*['"]/;
+/** Any module specifier that reaches into a nutrition/ or finance/ directory, by alias or relative path. */
+const PRIVATE_SPECIFIER = /['"][^'"\n]*\b(?:nutrition|finance)\/[^'"\n]*['"]/;
 
 async function walk(directory) {
   const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
@@ -51,8 +61,8 @@ async function walk(directory) {
 }
 
 /**
- * Static proof that readNutritionProfile is reachable only from its one server component,
- * and that loadNutritionProfile is reachable only through readNutritionProfile's context check.
+ * Static proof that each adapter is reachable only from its own server components, and each loader only
+ * through its adapter: for Nutrition, that is after the adapter's context check.
  */
 export async function findViolations(root) {
   const violations = [];
@@ -65,6 +75,7 @@ export async function findViolations(root) {
     const ownPair = PAIRS.find((pair) => pair.adapter === rel);
     if (ownPair) {
       seenAdapters.add(ownPair.name);
+      if (ownPair.takesNoPerson) continue;
       const guard = text.indexOf('assertIssuedContext(');
       const cookies = text.indexOf('cookies()');
       if (guard === -1 || (cookies !== -1 && cookies < guard)) {
@@ -84,14 +95,14 @@ export async function findViolations(root) {
       }
       if (rel !== pair.loader && pair.loaderPattern.test(text)) {
         const loaderName = pair.loader.split('/').pop().replace(/\.ts$/, '');
-        violations.push(`${rel}: imports ${loaderName}; only ${adapterName} may, after assertIssuedContext`);
+        violations.push(`${rel}: imports ${loaderName}; only ${adapterName} may`);
       }
     }
-    if (USE_SERVER.test(text) && NUTRITION_SPECIFIER.test(text)) {
-      violations.push(`${rel}: a 'use server' module must not import the Nutrition integration`);
+    if (USE_SERVER.test(text) && PRIVATE_SPECIFIER.test(text)) {
+      violations.push(`${rel}: a 'use server' module must not import the Nutrition or Finance integration`);
     }
-    if (/\/route\.(ts|tsx|js)$/.test(rel) && NUTRITION_SPECIFIER.test(text)) {
-      violations.push(`${rel}: a route handler must not import the Nutrition integration`);
+    if (/\/route\.(ts|tsx|js)$/.test(rel) && PRIVATE_SPECIFIER.test(text)) {
+      violations.push(`${rel}: a route handler must not import the Nutrition or Finance integration`);
     }
   }
   if (seenAdapters.size === 0) {
@@ -111,5 +122,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.stderr.write(`${violations.join('\n')}\n`);
     process.exit(1);
   }
-  process.stdout.write('Adapter callers verified: only the allowed server component reaches profile.server, and only profile.server, diary.server and period.server reach their loaders.\n');
+  process.stdout.write('Adapter callers verified: only the allowed server components reach profile.server, diary.server, period.server and finance.server, and only those reach their loaders.\n');
 }

@@ -6,8 +6,10 @@ import { Sidebar } from './Sidebar';
 import { BottomNav } from './BottomNav';
 import { isLiveRoute } from './live-routes';
 
-export function AppShell({ children, demoContent = false, liveRoutes = [] }: {
+export function AppShell({ children, demoContent = false, liveRoutes = [], showFinance = false }: {
   children: React.ReactNode; demoContent?: boolean; liveRoutes?: string[];
+  /** Whether the viewer has a finance page. */
+  showFinance?: boolean;
 }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   // skipTrailingSlashRedirect serves /nutrition/ as-is, and the client pathname keeps the slash.
@@ -38,7 +40,7 @@ export function AppShell({ children, demoContent = false, liveRoutes = [] }: {
           </div>
           {!isCollapsed && <span>Olin</span>}
         </div>
-        <Sidebar isCollapsed={isCollapsed} />
+        <Sidebar isCollapsed={isCollapsed} showFinance={showFinance} />
       </aside>
 
       <div className="ambient-light-field" />
@@ -50,7 +52,7 @@ export function AppShell({ children, demoContent = false, liveRoutes = [] }: {
       </div>
 
       <nav className={styles.bottomNav}>
-        <BottomNav />
+        <BottomNav showFinance={showFinance} />
       </nav>
     </div>
   );

@@ -3,16 +3,17 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useOptionalAppContext } from '@/components/providers/AppProvider';
-import { House, Heartbeat, ForkKnife, Gear, Calendar, Brain } from '@phosphor-icons/react';
+import { House, Heartbeat, ForkKnife, Gear, Calendar, Brain, Wallet } from '@phosphor-icons/react';
 import styles from './Navigation.module.css';
 
-export function Sidebar({ isCollapsed }: { isCollapsed?: boolean }) {
+export function Sidebar({ isCollapsed, showFinance }: { isCollapsed?: boolean; showFinance: boolean }) {
   const route = usePathname().replace(/\/+$/, '') || '/';
   const context = useOptionalAppContext();
 
   const getLinks = () => {
     return [
       { path: '/', label: 'Inicio', icon: <House weight="fill" size={20} /> },
+      ...(showFinance ? [{ path: '/finance', label: 'Finanzas', icon: <Wallet size={20} /> }] : []),
       { path: '/memory', label: 'Memoria', icon: <Brain size={20} /> },
       { path: '/nutrition', label: 'Nutrición', icon: <ForkKnife size={20} /> },
       { path: '/health', label: 'Salud', icon: <Heartbeat size={20} /> },
@@ -33,7 +34,8 @@ export function Sidebar({ isCollapsed }: { isCollapsed?: boolean }) {
           <li key={link.path}>
             <Link 
               href={context ? `${path}?person=${encodeURIComponent(context.activeContext.personId)}` : path}
-              prefetch={isNutrition || path === '/' ? false : undefined}
+              // These read private data when they are rendered, so only opening them may do it.
+              prefetch={isNutrition || path === '/' || path === '/finance' ? false : undefined}
               aria-label={isCollapsed ? link.label : undefined}
               aria-current={route === path ? 'page' : isActive ? 'location' : undefined}
               className={`${styles.navItem} ${isActive ? styles.navItemActive : ''}`}

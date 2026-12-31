@@ -1,6 +1,6 @@
 # Runbook: pots and other debts on Nuremberg
 
-**Status:** run on 2026-12-31 (image `408ecc8`, skill 2.2.0, together with the movements release). `FINANCE_DEFAULT_HELP_PERSON` is not set (optional, step 2); the chat checks of step 4 were not run by the agent. **Node:** `episteck-node1` (Nuremberg). **Date written:** 2026-12-31.
+**Status:** run on 2026-12-31 (image `408ecc8`, skill 2.2.0, together with the movements release). `FINANCE_DEFAULT_HELP_PERSON` is not set (optional, step 2); the chat checks of step 4 were not run by the agent. Step 7 (the Finance page's read) also run on 2026-12-31: image `9b5e9a8`, skill 2.3.0. Its rate count is closed: the 18:23 UTC sync of that day ended with exit 0, `integrity: ok`, 63 ECB rate days and 303 market rate days, and every other count was unchanged except the new movements. The sync had been failing since 28 December because of one bank connection, which answered again in this run. **Node:** `episteck-node1` (Nuremberg). **Date written:** 2026-12-31.
 **Prerequisite:** I2 is live ([finance-i2-exchanges.md](finance-i2-exchanges.md), every step). `SHA` is a `main` commit that contains the movements PRs, the household ledger and Olin skill 2.2.0.
 
 One-sentence summary: released in one image with the movements release ([finance-movements.md](finance-movements.md)): back up, set one private setting, run that runbook's steps with this `SHA`, then check the new things.

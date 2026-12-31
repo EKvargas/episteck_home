@@ -12,6 +12,8 @@ const ALLOWED = 'src/app/nutrition/perfil/LiveProfilePanel.tsx';
 const GOOD_DIARY_SERVER = "import 'server-only';\nimport { loadDiaryToday } from './diary-loader';\nexport async function readDiaryToday(context) {\n  assertIssuedContext(context);\n  return cookies();\n}\n";
 const GOOD_PERIOD_SERVER = "import 'server-only';\nimport { loadDiaryPeriod } from './period-loader';\nexport async function readDiaryPeriod(context) {\n  assertIssuedContext(context);\n  return cookies();\n}\n";
 const PERIOD_ALLOWED = 'src/app/nutrition/dias/LivePeriodPanel.tsx';
+const GOOD_FINANCE_SERVER = "import 'server-only';\nimport { loadFinanceDashboard } from './finance-loader';\nexport async function readFinanceDashboard() {\n  return loadFinanceDashboard(cookies());\n}\n";
+const FINANCE_ALLOWED = 'src/app/finance/LiveFinancePanel.tsx';
 const DIARY_ALLOWED = 'src/app/nutrition/hoy/LiveTodayPanel.tsx';
 
 async function tree(files) {
@@ -28,6 +30,7 @@ async function violationsFor(files) {
     'src/integration/nutrition/profile.server.ts': GOOD_SERVER,
     'src/integration/nutrition/diary.server.ts': GOOD_DIARY_SERVER,
     'src/integration/nutrition/period.server.ts': GOOD_PERIOD_SERVER,
+    'src/integration/finance/finance.server.ts': GOOD_FINANCE_SERVER,
     ...files,
   });
   try { return await findViolations(root); } finally { await rm(root, { recursive: true, force: true }); }
@@ -70,7 +73,7 @@ test('the allowed importer must not be a client component', async () => {
 });
 
 test('profile.server.ts must verify the context before reading cookies', async () => {
-  const root = await tree({ 'src/integration/nutrition/diary.server.ts': GOOD_DIARY_SERVER, 'src/integration/nutrition/period.server.ts': GOOD_PERIOD_SERVER, 'src/integration/nutrition/profile.server.ts': "export async function readNutritionProfile(context) {\n  const c = cookies();\n  assertIssuedContext(context);\n}\n" });
+  const root = await tree({ 'src/integration/nutrition/diary.server.ts': GOOD_DIARY_SERVER, 'src/integration/nutrition/period.server.ts': GOOD_PERIOD_SERVER, 'src/integration/finance/finance.server.ts': GOOD_FINANCE_SERVER, 'src/integration/nutrition/profile.server.ts': "export async function readNutritionProfile(context) {\n  const c = cookies();\n  assertIssuedContext(context);\n}\n" });
   try { assert.equal((await findViolations(root)).length, 1); } finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -126,7 +129,7 @@ test('a tree with only profile.server.ts reports diary.server.ts as missing', as
   const root = await tree({ 'src/integration/nutrition/profile.server.ts': GOOD_SERVER });
   try {
     const v = await findViolations(root);
-    assert.equal(v.length, 2);
+    assert.equal(v.length, 3);
     assert.match(v.join(' '), /diary\.server\.ts: not found/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
@@ -135,7 +138,7 @@ test('a tree with only diary.server.ts reports profile.server.ts as missing', as
   const root = await tree({ 'src/integration/nutrition/diary.server.ts': GOOD_DIARY_SERVER });
   try {
     const v = await findViolations(root);
-    assert.equal(v.length, 2);
+    assert.equal(v.length, 3);
     assert.match(v.join(' '), /profile\.server\.ts: not found/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
@@ -160,6 +163,7 @@ test('a tree with only profile.server.ts and diary.server.ts reports period.serv
   const root = await tree({
     'src/integration/nutrition/profile.server.ts': GOOD_SERVER,
     'src/integration/nutrition/diary.server.ts': GOOD_DIARY_SERVER,
+    'src/integration/finance/finance.server.ts': GOOD_FINANCE_SERVER,
   });
   try {
     const v = await findViolations(root);
@@ -186,4 +190,44 @@ test('LiveNutrientPanel may import period.server; the profile and day adapters s
     [NUTRIENT_ALLOWED]: "import { readDiaryPeriod } from '@/integration/nutrition/period.server';\n",
   }), []);
   assert.equal((await violationsFor({ [NUTRIENT_ALLOWED]: "import { readDiaryToday } from '@/integration/nutrition/diary.server';\n" })).length, 1);
+});
+
+test('only LiveFinancePanel may import finance.server, and never as a client component', async () => {
+  const read = "import { readFinanceDashboard } from '@/integration/finance/finance.server';\n";
+  assert.deepEqual(await violationsFor({ [FINANCE_ALLOWED]: read }), []);
+  for (const file of ['src/app/finance/page.tsx', 'src/app/layout.tsx', 'src/components/features/finance/SummaryTab.tsx', PERIOD_ALLOWED]) {
+    const v = await violationsFor({ [file]: read });
+    assert.equal(v.length, 1, file);
+    assert.match(v[0], /imports finance\.server but is not an allowed importer/);
+  }
+  assert.equal((await violationsFor({ [FINANCE_ALLOWED]: `'use client';\n${read}` })).length, 1);
+  assert.equal((await violationsFor({ [FINANCE_ALLOWED]: "import { readDiaryPeriod } from '@/integration/nutrition/period.server';\n" })).length, 1);
+});
+
+test('finance-loader is reachable only through finance.server', async () => {
+  const load = "import { loadFinanceDashboard } from '@/integration/finance/finance-loader';\n";
+  for (const file of [FINANCE_ALLOWED, 'src/integration/finance/shortcut.ts']) {
+    const v = await violationsFor({ [file]: load });
+    assert.equal(v.length, 1, file);
+    assert.match(v[0], /finance-loader/);
+  }
+});
+
+test("a route handler or a 'use server' module that touches the finance integration is a violation", async () => {
+  const contract = "import { parseFinanceDashboard } from '@/integration/finance/finance-contract';\n";
+  assert.equal((await violationsFor({ 'src/app/api/finance/route.ts': contract })).length, 1);
+  assert.equal((await violationsFor({ 'src/actions.ts': `'use server';\n${contract}` })).length, 1);
+});
+
+test('a tree without finance.server.ts reports it as missing', async () => {
+  const root = await tree({
+    'src/integration/nutrition/profile.server.ts': GOOD_SERVER,
+    'src/integration/nutrition/diary.server.ts': GOOD_DIARY_SERVER,
+    'src/integration/nutrition/period.server.ts': GOOD_PERIOD_SERVER,
+  });
+  try {
+    const v = await findViolations(root);
+    assert.equal(v.length, 1);
+    assert.match(v[0], /finance\.server\.ts: not found/);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });

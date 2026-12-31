@@ -37,14 +37,18 @@
 .mobileNav {
   display: flex;
   width: 100%;
-  justify-content: space-around;
-  padding: var(--ep-space-2) 0;
+  padding: 0 4px;
 }
 
+/* As wide as its label plus an equal share of the rest: five or six fit, and a longer label takes no room from its neighbour. */
 .mobileNavItem {
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 4px;
   font-family: var(--olin-font-body);
   font-size: 0.75rem;
