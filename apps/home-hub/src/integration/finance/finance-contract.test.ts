@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyDashboard, fullDashboard, staleDashboard } from '../../../test-support/finance-fixtures.mjs';
-import { parseFinanceDashboard } from './finance-contract.ts';
+import { exponent, parseFinanceDashboard } from './finance-contract.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the wire body is edited freely here */
 
@@ -163,4 +163,245 @@ test('decimal text becomes minor units without floating-point error', () => {
   assert.deepEqual(['1.13', '0.29', '4.35', '-0.05', '7', '-0'].map((t) => minor(t)), [113, 29, 435, -5, 700, 0]);
   assert.equal(minor('5000', 'JPY'), 5000);
   assert.equal(minor('90071992547409.93'), null);
+});
+
+/** Cumulative daily totals as runs of `[first day, last day, total]`, read off the JSON. */
+const daily = (month: string, runs: [number, number, number][]) => runs.flatMap(([first, last, totalEurMinor]) =>
+  Array.from({ length: last - first + 1 }, (_, i) => ({
+    day: `${month}-${String(first + i).padStart(2, '0')}`, totalEurMinor,
+  })));
+
+test('the whole payload written by Finance becomes exactly this', () => {
+  const account = (
+    name: string, currency: string, type: string, amountMinor: number, eurMinor: number | null,
+    asOf: string, status: string, stale: boolean,
+  ) => ({ name, currency, type, amountMinor, eurMinor, asOf, status, stale });
+  const held = (
+    label: string, kind: string, currency: string, amountMinor: number | null, eurMinor: number | null,
+    place: string | null, subtracted: boolean, reason: string | null,
+  ) => ({ label, kind, currency, amountMinor, eurMinor, place, subtracted, reason });
+  const fresh = '2026-11-20T06:00:00+00:00';
+  const byCurrency = (currency: string, ownMinor: number, helpMinor: number, incomeMinor: number) =>
+    ({ currency, ownMinor, helpMinor, incomeMinor });
+
+  assert.deepEqual(parseFinanceDashboard(fullDashboard()), {
+    asOf: '2026-11-20T10:00:00+00:00',
+    today: '2026-11-20',
+    lastSyncAt: '2026-11-20T06:20:00+00:00',
+    have: {
+      totalEurMinor: 714182,
+      inAccountsEurMinor: 795545,
+      rateDate: '2026-11-16',
+      staleRates: false,
+      unvalued: ['VES'],
+      accounts: [
+        account('Banco Uno EUR CURRENT', 'EUR', 'CURRENT', 431000, 431000, fresh, 'FRESH', false),
+        account('Banco Uno EUR SAVINGS', 'EUR', 'SAVINGS', 150000, 150000, '2026-11-10T06:00:00+00:00', 'STALE', true),
+        account('Bank Two', 'USD', 'CURRENT', 236000, 214545, fresh, 'FRESH', false),
+        account('Banco Uno', 'VES', 'CURRENT', 900000, null, fresh, 'FRESH', false),
+      ],
+      held: [
+        held('Familiar B', 'PREPAYMENT', 'USD', 5000, 4545, 'Bank Two', true, null),
+        held('Fondo F', 'POT', 'USD', 84500, 76818, 'Bank Two', true, null),
+        held('Pote P', 'POT', 'EUR', 4000, 4000, null, false, 'unknown_place'),
+        held('Pote P', 'POT', 'USD', -3000, -2727, null, false, 'advanced'),
+        held('Pote Q', 'POT', 'USD', null, null, null, false, 'unknown_balance'),
+      ],
+    },
+    history: [
+      ['2026-11-10', 701794, true], ['2026-11-11', 701794, false], ['2026-11-12', 701794, false],
+      ['2026-11-13', 701794, false], ['2026-11-14', 701794, false], ['2026-11-15', 712594, false],
+      ['2026-11-16', 704546, false], ['2026-11-17', 706819, false], ['2026-11-18', 706819, false],
+      ['2026-11-19', 706819, false], ['2026-11-20', 714182, false],
+    ].map(([day, eurMinor, complete]) => ({ day, eurMinor, complete })),
+    debts: {
+      owedToMe: [
+        {
+          label: 'Familiar A', currency: 'USD', totalMinor: 71000, eurMinor: 64545,
+          exchanges: { amountMinor: 21000, count: 2, oldestOn: '2026-10-08' },
+          other: [{
+            ref: 'D1', leftMinor: 50000, startedOn: '2026-09-01', monthlyMinor: 5000, endsOn: '2027-07-01',
+            note: 'Cuota',
+          }],
+        },
+        {
+          label: 'Familiar B', currency: 'EUR', totalMinor: 4600, eurMinor: 4600,
+          exchanges: { amountMinor: 4600, count: 1, oldestOn: '2026-10-08' }, other: [],
+        },
+        {
+          label: 'Familiar A', currency: 'EUR', totalMinor: 2500, eurMinor: 2500,
+          exchanges: { amountMinor: 2500, count: 0, oldestOn: '2026-11-20' }, other: [],
+        },
+      ],
+      iOwe: [
+        {
+          label: 'Familiar B', currency: 'EUR', totalMinor: 30000, eurMinor: 30000,
+          exchanges: { amountMinor: 0, count: 0, oldestOn: null },
+          other: [{
+            ref: 'D2', leftMinor: 30000, startedOn: '2026-10-15', monthlyMinor: null, endsOn: null, note: null,
+          }],
+        },
+        {
+          label: 'Socio', currency: 'USD', totalMinor: 11000, eurMinor: 10000,
+          exchanges: { amountMinor: 11000, count: 1, oldestOn: '2026-11-13' }, other: [],
+        },
+      ],
+      totals: {
+        owedToMe: [
+          { currency: 'EUR', totalMinor: 7100, exchangesMinor: 7100, otherMinor: 0 },
+          { currency: 'USD', totalMinor: 71000, exchangesMinor: 21000, otherMinor: 50000 },
+        ],
+        iOwe: [
+          { currency: 'EUR', totalMinor: 30000, exchangesMinor: 0, otherMinor: 30000 },
+          { currency: 'USD', totalMinor: 11000, exchangesMinor: 11000, otherMinor: 0 },
+        ],
+      },
+      toFix: [{ exchangeRef: 'C2', counterparty: 'Familiar B' }],
+    },
+    pots: [
+      {
+        label: 'Fondo F', currency: 'USD', balanceMinor: 84500, place: 'Bank Two', advanced: false,
+        moves: [
+          { on: '2026-11-20', kind: 'START', amountMinor: 80000, what: null, ref: 'E3' },
+          { on: '2026-11-17', kind: 'OUT', amountMinor: 2500, what: 'Gasto F', ref: 'W2' },
+          { on: '2026-11-16', kind: 'IN', amountMinor: 7000, what: 'C3', ref: 'W3' },
+        ],
+      },
+      {
+        label: 'Pote P', currency: 'EUR', balanceMinor: 4000, place: null, advanced: false,
+        moves: [{ on: '2026-11-20', kind: 'START', amountMinor: 4000, what: null, ref: 'E1' }],
+      },
+      {
+        label: 'Pote P', currency: 'USD', balanceMinor: -3000, place: null, advanced: true,
+        moves: [{ on: '2026-11-18', kind: 'OUT', amountMinor: 3000, what: 'Gasto P', ref: 'W1' }],
+      },
+      { label: 'Pote Q', currency: 'USD', balanceMinor: null, place: null, advanced: false, moves: [] },
+    ],
+    rates: {
+      source: 'dolarapi:paralelo',
+      month: '2026-11',
+      averageDiffPct: '-1.9',
+      exchanges: [
+        { ref: 'C1', on: '2026-10-08', own: '38.13', market: null, marketOn: null, diffPct: null },
+        { ref: 'C2', on: '2026-11-13', own: '51.00', market: '52.00', marketOn: '2026-11-12', diffPct: '-1.9' },
+        { ref: 'C3', on: '2026-11-16', own: '54.29', market: null, marketOn: null, diffPct: null },
+      ],
+    },
+    spending: [
+      {
+        month: '2026-11', from: '2026-11-01', to: '2026-11-30', ownEurMinor: 106640, helpEurMinor: 7364,
+        totalEurMinor: 114004, incomeEurMinor: 320000, netEurMinor: 205996, unvalued: [],
+        byCurrency: [byCurrency('EUR', 102500, 1000, 320000), byCurrency('USD', 4500, 7000, 0)],
+        daily: daily('2026-11', [
+          [1, 2, 0], [3, 11, 90000], [12, 13, 102500], [14, 15, 106640], [16, 16, 113004], [17, 20, 114004],
+        ]),
+        incompleteReasons: ['in_progress', 'account_stale', 'exchanges_without_split'],
+      },
+      {
+        month: '2026-10', from: '2026-10-01', to: '2026-10-31', ownEurMinor: 107573, helpEurMinor: 6303,
+        totalEurMinor: 113876, incomeEurMinor: 320000, netEurMinor: 206124, unvalued: [],
+        byCurrency: [byCurrency('EUR', 103433, 3267, 320000), byCurrency('USD', 4500, 3300, 0)],
+        daily: daily('2026-10', [
+          [1, 2, 0], [3, 8, 90000], [9, 11, 94200], [12, 13, 106700], [14, 19, 110840], [20, 31, 113876],
+        ]),
+        incompleteReasons: ['account_stale'],
+      },
+      {
+        month: '2026-09', from: '2026-09-01', to: '2026-09-30', ownEurMinor: 106640, helpEurMinor: 0,
+        totalEurMinor: 106640, incomeEurMinor: 320000, netEurMinor: 213360, unvalued: [],
+        byCurrency: [byCurrency('EUR', 102500, 0, 320000), byCurrency('USD', 4500, 0, 0)],
+        daily: daily('2026-09', [[1, 2, 0], [3, 11, 90000], [12, 13, 102500], [14, 30, 106640]]),
+        incompleteReasons: ['history_starts_late', 'account_stale'],
+      },
+    ],
+    helpYear: {
+      year: 2026,
+      from: '2026-09-01',
+      totalEurMinor: 13667,
+      people: [
+        { label: 'Familiar A', eurMinor: 9400, byCurrency: [{ currency: 'USD', amountMinor: 10300 }] },
+        { label: 'Familiar B', eurMinor: 2867, byCurrency: [{ currency: 'EUR', amountMinor: 2867 }] },
+        { label: 'Otros', eurMinor: 1400, byCurrency: [{ currency: 'EUR', amountMinor: 1400 }] },
+      ],
+    },
+    openItems: [
+      { kind: 'LINK_FUNDING', code: 'P2', facts: { on: '2026-11-19', amountMinor: 6000 } },
+      { kind: 'CONNECTION', code: null, facts: { name: 'Banco Uno', status: 'STALE', lastSuccessOn: '2026-11-10' } },
+    ],
+  });
+});
+
+test('an account without data, a debt without a euro value and signed opening moves parse', () => {
+  const body: any = fullDashboard();
+  Object.assign(body.have.accounts[0], { amount_minor: null, as_of: null, eur_minor: null, status: 'NO_DATA' });
+  body.debts.owed_to_me[0].eur_minor = null;
+  body.pots[0].moves[0].amount_minor = -2000;
+  body.pots[1].moves[0].amount_minor = 0;
+  const parsed = parseFinanceDashboard(body);
+  assert.ok(parsed);
+  const { amountMinor, asOf, eurMinor, status } = parsed.have.accounts[0];
+  assert.deepEqual([amountMinor, asOf, eurMinor, status], [null, null, null, 'NO_DATA']);
+  assert.equal(parsed.debts.owedToMe[0].eurMinor, null);
+  assert.deepEqual([parsed.pots[0].moves[0].amountMinor, parsed.pots[1].moves[0].amountMinor], [-2000, 0]);
+});
+
+test('spending is three consecutive months, newest first, starting with the month of today', () => {
+  const months = (today: string, names: string[]) => {
+    const body: any = emptyDashboard();
+    body.today = today;
+    body.spending = names.map((month) => ({ ...body.spending[0], month }));
+    return parseFinanceDashboard(body);
+  };
+  assert.ok(months('2027-01-05', ['2027-01', '2026-12', '2026-11']));
+  assert.ok(months('2027-02-28', ['2027-02', '2027-01', '2026-12']));
+  for (const names of [
+    [], ['2026-11', '2026-10'], ['2026-11', '2026-10', '2026-09', '2026-08'], ['2026-09', '2026-10', '2026-11'],
+    ['2026-10', '2026-09', '2026-08'], ['2026-11', '2026-09', '2026-08'], ['2026-11', '2026-11', '2026-10'],
+  ]) assert.equal(months('2026-11-20', names), null, names.join());
+});
+
+test('a timestamp must say its offset', () => {
+  for (const at of ['2026-11-20T06:00:00Z', '2026-11-20T06:00:00.123456+01:00', '2026-11-20T06:00-04:30']) {
+    assert.ok(parseFinanceDashboard(withValue('as_of', at)), at);
+  }
+  for (const at of ['2026-11-20T06:00:00', '2026-11-20T06:00', '2026-11-20T06:00:00+0100', '2026-11-20T06:00:00z ']) {
+    for (const path of ['as_of', 'last_sync_at', 'have.accounts.0.as_of']) {
+      assert.equal(parseFinanceDashboard(withValue(path, at)), null, `${path} ${at}`);
+    }
+  }
+});
+
+test('the exponent of a currency is two unless Finance says otherwise', () => {
+  assert.deepEqual(['EUR', 'USD', 'VES', 'GBP', 'JPY', 'KRW', 'BHD', 'KWD'].map(exponent), [2, 2, 2, 2, 0, 0, 3, 3]);
+});
+
+test('a refusal names the field of our contract, with list positions as N and no value', () => {
+  const refused = (body: unknown) => {
+    const fields: string[] = [];
+    assert.equal(parseFinanceDashboard(body, (field) => fields.push(field)), null);
+    return fields;
+  };
+  const cases: Array<[string, unknown, string]> = [
+    ['ok', false, 'ok'],
+    ['as_of', 'Familiar A', 'as_of'],
+    ['have.accounts.1.as_of', 'Familiar A', 'have.accounts.N.as_of'],
+    ['have.accounts.1', 'Familiar A', 'have.accounts.N'],
+    ['have.unvalued', ['Pote P'], 'have.unvalued.N'],
+    ['history.3.eur_minor', 1.5, 'history.N.eur_minor'],
+    ['debts.owed_to_me.0.other.0.monthly', '50.005', 'debts.owed_to_me.N.other.N.monthly'],
+    ['debts.owed_to_me.0.exchanges.count', -1, 'debts.owed_to_me.N.exchanges.count'],
+    ['debts.totals.i_owe.0.currency', 'x', 'debts.totals.i_owe.N.currency'],
+    ['pots.0.moves.0.on', 'x', 'pots.N.moves.N.on'],
+    ['rates.exchanges.0.own', 1, 'rates.exchanges.N.own'],
+    ['spending.0.by_currency.0.own.amount_minor', 'x', 'spending.N.by_currency.N.own.amount_minor'],
+    ['spending.1.month', '2026-08', 'spending.N.month'],
+    ['spending', [], 'spending'],
+    ['help_year.people.0.by_currency.0.amount_minor', null, 'help_year.people.N.by_currency.N.amount_minor'],
+    ['open_items.0.code', 2, 'open_items.N.code'],
+  ];
+  for (const [path, value, field] of cases) assert.deepEqual(refused(withValue(path, value)), [field], path);
+  assert.deepEqual(refused('Familiar A'), ['body']);
+  const fields: string[] = [];
+  assert.ok(parseFinanceDashboard(fullDashboard(), (field) => fields.push(field)));
+  assert.deepEqual(fields, []);
 });

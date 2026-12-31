@@ -19,5 +19,6 @@ export async function readFinanceDashboard(): Promise<DataEnvelope<FinanceDashbo
     bffBaseUrl: SERVER_CONFIGURATION.bffBaseUrl,
     financeBaseUrl: SERVER_CONFIGURATION.financeBaseUrl,
     fetcher: fetch,
+    onRefused: (field) => console.warn(`finance.dashboard refused field=${field}`),
   });
 }

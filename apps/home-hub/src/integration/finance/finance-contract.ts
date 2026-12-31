@@ -143,14 +143,37 @@ export interface FinanceDashboard {
 type Wire = Record<string, unknown>;
 type Read<T> = (value: unknown) => T;
 
-/** Carries no value of the payload: names, notes and amounts must not reach a log. */
+/** Carries the field's path in our contract and no value of the payload: names, notes and amounts must not reach a log. */
+class Refusal extends Error {
+  readonly path: string;
+
+  constructor(path = '') {
+    super('invalid finance payload');
+    this.path = path;
+  }
+}
+
 function refuse(): never {
-  throw new Error('invalid finance payload');
+  throw new Refusal();
+}
+
+/** Run a read one step deeper. `step` is a key of our contract, or `N` for any list position. */
+function at<T>(step: string, run: () => T): T {
+  try {
+    return run();
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    throw new Refusal(error.path ? `${step}.${error.path}` : step);
+  }
 }
 
 const object: Read<Wire> = (v) => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Wire) : refuse());
-const list = <T>(v: unknown, item: Read<T>): T[] => (Array.isArray(v) ? v.map(item) : refuse());
-const nullable = <T>(v: unknown, read: Read<T>): T | null => (v === null ? null : read(v));
+const record = <T>(read: (o: Wire) => T): Read<T> => (v) => read(object(v));
+const field = <T>(o: Wire, key: string, read: Read<T>): T => at(key, () => read(o[key]));
+const list = <T>(v: unknown, item: Read<T>): T[] =>
+  (Array.isArray(v) ? v.map((entry) => at('N', () => item(entry))) : refuse());
+const listOf = <T>(item: Read<T>): Read<T[]> => (v) => list(v, item);
+const nullable = <T>(read: Read<T>): Read<T | null> => (v) => (v === null ? null : read(v));
 const text: Read<string> = (v) => (typeof v === 'string' ? v : refuse());
 const bool: Read<boolean> = (v) => (typeof v === 'boolean' ? v : refuse());
 const int: Read<number> = (v) => (Number.isSafeInteger(v) ? (v as number) : refuse());
@@ -162,11 +185,12 @@ const decimal = matching(/^-?\d+(\.\d{1,2})?$/);
 
 const day: Read<string> = (v) => {
   const s = matching(/^\d{4}-\d{2}-\d{2}$/)(v);
-  const at = new Date(`${s}T00:00:00Z`);
-  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(s) ? s : refuse();
+  const date = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(s) ? s : refuse();
 };
+/** A timestamp without an offset would be read in the viewer's own time zone, so it is refused. */
 const instant: Read<string> = (v) => {
-  const s = matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/)(v);
+  const s = matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/)(v);
   day(s.slice(0, 10));
   return Number.isNaN(Date.parse(s)) ? refuse() : s;
 };
@@ -187,154 +211,145 @@ const heldKind: Read<'POT' | 'PREPAYMENT'> = (v) => (v === 'POT' || v === 'PREPA
 /** Currencies whose minor unit is not a hundredth, as in Finance's money module. */
 const EXPONENTS: Record<string, number> = { JPY: 0, KRW: 0, BHD: 3, KWD: 3 };
 
+/** How many decimals a currency's minor unit has. */
+export function exponent(currency: string): number {
+  return EXPONENTS[currency] ?? 2;
+}
+
 /** Decimal text to minor units, digit by digit: no floating-point step. */
 const minorOf = (code: string): Read<number> => (v) => {
-  const places = EXPONENTS[code] ?? 2;
+  const places = exponent(code);
   const parts = /^(-?)(\d+)(?:\.(\d+))?$/.exec(text(v));
   if (!parts || (parts[3]?.length ?? 0) > places) return refuse();
   const units = int(Number(parts[2] + (parts[3] ?? '').padEnd(places, '0')));
   return parts[1] && units !== 0 ? -units : units;
 };
 
-function account(v: unknown): Account {
-  const o = object(v);
-  return {
-    name: text(o.name),
-    currency: currency(o.currency),
-    type: text(o.type),
-    amountMinor: nullable(o.amount_minor, int),
-    eurMinor: nullable(o.eur_minor, int),
-    asOf: nullable(o.as_of, instant),
-    status: accountStatus(o.status),
-    stale: bool(o.stale),
-  };
-}
+const account = record((o): Account => ({
+  name: field(o, 'name', text),
+  currency: field(o, 'currency', currency),
+  type: field(o, 'type', text),
+  amountMinor: field(o, 'amount_minor', nullable(int)),
+  eurMinor: field(o, 'eur_minor', nullable(int)),
+  asOf: field(o, 'as_of', nullable(instant)),
+  status: field(o, 'status', accountStatus),
+  stale: field(o, 'stale', bool),
+}));
 
-function held(v: unknown): HeldMoney {
-  const o = object(v);
-  return {
-    label: text(o.label),
-    kind: heldKind(o.kind),
-    currency: currency(o.currency),
-    amountMinor: nullable(o.amount_minor, int),
-    eurMinor: nullable(o.eur_minor, int),
-    place: nullable(o.place, text),
-    subtracted: bool(o.subtracted),
-    reason: nullable(o.reason, heldReason),
-  };
-}
+const held = record((o): HeldMoney => ({
+  label: field(o, 'label', text),
+  kind: field(o, 'kind', heldKind),
+  currency: field(o, 'currency', currency),
+  amountMinor: field(o, 'amount_minor', nullable(int)),
+  eurMinor: field(o, 'eur_minor', nullable(int)),
+  place: field(o, 'place', nullable(text)),
+  subtracted: field(o, 'subtracted', bool),
+  reason: field(o, 'reason', nullable(heldReason)),
+}));
 
-function debtRow(v: unknown): DebtRow {
-  const o = object(v);
-  const code = currency(o.currency);
-  const exchanges = object(o.exchanges);
+const debtRow = record((o): DebtRow => {
+  const code = field(o, 'currency', currency);
   return {
-    label: text(o.label),
+    label: field(o, 'label', text),
     currency: code,
-    totalMinor: int(o.total_minor),
-    eurMinor: nullable(o.eur_minor, int),
-    exchanges: {
-      amountMinor: int(exchanges.amount_minor),
-      count: count(exchanges.count),
-      oldestOn: nullable(exchanges.oldest_on, day),
-    },
-    other: list(o.other, (entry) => {
-      const d = object(entry);
-      return {
-        ref: text(d.ref),
-        leftMinor: int(d.left_minor),
-        startedOn: day(d.started_on),
-        monthlyMinor: nullable(d.monthly, minorOf(code)),
-        endsOn: nullable(d.ends_on, day),
-        note: nullable(d.note, text),
-      };
-    }),
+    totalMinor: field(o, 'total_minor', int),
+    eurMinor: field(o, 'eur_minor', nullable(int)),
+    exchanges: field(o, 'exchanges', record((e) => ({
+      amountMinor: field(e, 'amount_minor', int),
+      count: field(e, 'count', count),
+      oldestOn: field(e, 'oldest_on', nullable(day)),
+    }))),
+    other: field(o, 'other', listOf(record((d) => ({
+      ref: field(d, 'ref', text),
+      leftMinor: field(d, 'left_minor', int),
+      startedOn: field(d, 'started_on', day),
+      monthlyMinor: field(d, 'monthly', nullable(minorOf(code))),
+      endsOn: field(d, 'ends_on', nullable(day)),
+      note: field(d, 'note', nullable(text)),
+    })))),
   };
+});
+
+const debtTotal = record((o): DebtTotal => ({
+  currency: field(o, 'currency', currency),
+  totalMinor: field(o, 'total_minor', int),
+  exchangesMinor: field(o, 'exchanges_minor', int),
+  otherMinor: field(o, 'other_minor', int),
+}));
+
+const pot = record((o): Pot => ({
+  label: field(o, 'label', text),
+  currency: field(o, 'currency', currency),
+  balanceMinor: field(o, 'balance_minor', nullable(int)),
+  place: field(o, 'place', nullable(text)),
+  advanced: field(o, 'advanced', bool),
+  moves: field(o, 'moves', listOf(record((m) => ({
+    on: field(m, 'on', day),
+    kind: field(m, 'kind', potMoveKind),
+    amountMinor: field(m, 'amount_minor', int),
+    what: field(m, 'what', nullable(text)),
+    ref: field(m, 'ref', text),
+  })))),
+}));
+
+const ratedExchange = record((o): RatedExchange => ({
+  ref: field(o, 'ref', text),
+  on: field(o, 'on', day),
+  own: field(o, 'own', decimal),
+  market: field(o, 'market', nullable(decimal)),
+  marketOn: field(o, 'market_on', nullable(day)),
+  diffPct: field(o, 'diff_pct', nullable(decimal)),
+}));
+
+const ownAmount = record((o) => field(o, 'amount_minor', int));
+
+const spendingMonth = record((o): SpendingMonth => ({
+  month: field(o, 'month', month),
+  from: field(o, 'from', day),
+  to: field(o, 'to', day),
+  ownEurMinor: field(o, 'own_eur_minor', int),
+  helpEurMinor: field(o, 'help_eur_minor', int),
+  totalEurMinor: field(o, 'total_eur_minor', int),
+  incomeEurMinor: field(o, 'income_eur_minor', int),
+  netEurMinor: field(o, 'net_eur_minor', int),
+  unvalued: field(o, 'unvalued', listOf(currency)),
+  byCurrency: field(o, 'by_currency', listOf(record((c) => ({
+    currency: field(c, 'currency', currency),
+    ownMinor: field(c, 'own', ownAmount),
+    helpMinor: field(c, 'help', ownAmount),
+    incomeMinor: field(c, 'income', ownAmount),
+  })))),
+  daily: field(o, 'daily', listOf(record((d) => ({
+    day: field(d, 'day', day),
+    totalEurMinor: field(d, 'total_eur_minor', int),
+  })))),
+  incompleteReasons: field(o, 'incomplete_reasons', listOf(incompleteReason)),
+}));
+
+/** `YYYY-MM` of the month `back` months before the one of `today`. */
+function monthBefore(today: string, back: number): string {
+  const months = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1 - back;
+  return `${String(Math.floor(months / 12)).padStart(4, '0')}-${String((months % 12) + 1).padStart(2, '0')}`;
 }
 
-function debtTotal(v: unknown): DebtTotal {
-  const o = object(v);
-  return {
-    currency: currency(o.currency),
-    totalMinor: int(o.total_minor),
-    exchangesMinor: int(o.exchanges_minor),
-    otherMinor: int(o.other_minor),
-  };
-}
+/** This month and the two before it, newest first: the page reads them by position. */
+const spendingMonths = (today: string): Read<SpendingMonth[]> => (v) => {
+  const months = list(v, spendingMonth);
+  if (months.length !== 3) return refuse();
+  months.forEach((entry, back) => {
+    if (entry.month !== monthBefore(today, back)) at('N', () => at('month', refuse));
+  });
+  return months;
+};
 
-function pot(v: unknown): Pot {
-  const o = object(v);
-  return {
-    label: text(o.label),
-    currency: currency(o.currency),
-    balanceMinor: nullable(o.balance_minor, int),
-    place: nullable(o.place, text),
-    advanced: bool(o.advanced),
-    moves: list(o.moves, (entry) => {
-      const m = object(entry);
-      return {
-        on: day(m.on),
-        kind: potMoveKind(m.kind),
-        amountMinor: int(m.amount_minor),
-        what: nullable(m.what, text),
-        ref: text(m.ref),
-      };
-    }),
-  };
-}
-
-function ratedExchange(v: unknown): RatedExchange {
-  const o = object(v);
-  return {
-    ref: text(o.ref),
-    on: day(o.on),
-    own: decimal(o.own),
-    market: nullable(o.market, decimal),
-    marketOn: nullable(o.market_on, day),
-    diffPct: nullable(o.diff_pct, decimal),
-  };
-}
-
-function spendingMonth(v: unknown): SpendingMonth {
-  const o = object(v);
-  return {
-    month: month(o.month),
-    from: day(o.from),
-    to: day(o.to),
-    ownEurMinor: int(o.own_eur_minor),
-    helpEurMinor: int(o.help_eur_minor),
-    totalEurMinor: int(o.total_eur_minor),
-    incomeEurMinor: int(o.income_eur_minor),
-    netEurMinor: int(o.net_eur_minor),
-    unvalued: list(o.unvalued, currency),
-    byCurrency: list(o.by_currency, (entry) => {
-      const c = object(entry);
-      return {
-        currency: currency(c.currency),
-        ownMinor: int(object(c.own).amount_minor),
-        helpMinor: int(object(c.help).amount_minor),
-        incomeMinor: int(object(c.income).amount_minor),
-      };
-    }),
-    daily: list(o.daily, (entry) => {
-      const d = object(entry);
-      return { day: day(d.day), totalEurMinor: int(d.total_eur_minor) };
-    }),
-    incompleteReasons: list(o.incomplete_reasons, incompleteReason),
-  };
-}
-
-function helpPerson(v: unknown): HelpPerson {
-  const o = object(v);
-  return {
-    label: text(o.label),
-    eurMinor: int(o.eur_minor),
-    byCurrency: list(o.by_currency, (entry) => {
-      const c = object(entry);
-      return { currency: currency(c.currency), amountMinor: int(c.amount_minor) };
-    }),
-  };
-}
+const helpPerson = record((o): HelpPerson => ({
+  label: field(o, 'label', text),
+  eurMinor: field(o, 'eur_minor', int),
+  byCurrency: field(o, 'by_currency', listOf(record((c) => ({
+    currency: field(c, 'currency', currency),
+    amountMinor: field(c, 'amount_minor', int),
+  })))),
+}));
 
 /** A fact that is missing or wrong is left out of its sentence; it never refuses the page. */
 function fact<T>(value: unknown, read: Read<T>): T | null {
@@ -345,10 +360,9 @@ function fact<T>(value: unknown, read: Read<T>): T | null {
   }
 }
 
-function openItem(v: unknown): OpenItem {
-  const o = object(v);
-  const kind = text(o.kind);
-  const code = nullable(o.code, text);
+const openItem = record((o): OpenItem => {
+  const kind = field(o, 'kind', text);
+  const code = field(o, 'code', nullable(text));
   const f: Wire = fact(o.facts, object) ?? {};
   switch (kind) {
     case 'EXPLAIN_INCOMING': {
@@ -386,64 +400,68 @@ function openItem(v: unknown): OpenItem {
     default:
       return { kind: 'OTHER', code };
   }
-}
+});
 
-function dashboard(body: unknown): FinanceDashboard {
-  const o = object(body);
-  if (o.ok !== true) return refuse();
-  const have = object(o.have);
-  const debts = object(o.debts);
-  const totals = object(debts.totals);
-  const rates = object(o.rates);
-  const helpYear = object(o.help_year);
+const dashboard = record((o): FinanceDashboard => {
+  field(o, 'ok', (v) => (v === true ? v : refuse()));
+  const today = field(o, 'today', day);
   return {
-    asOf: instant(o.as_of),
-    today: day(o.today),
-    lastSyncAt: nullable(o.last_sync_at, instant),
-    have: {
-      totalEurMinor: nullable(have.total_eur_minor, int),
-      inAccountsEurMinor: nullable(have.in_accounts_eur_minor, int),
-      rateDate: nullable(have.rate_date, day),
-      staleRates: bool(have.stale_rates),
-      unvalued: list(have.unvalued, currency),
-      accounts: list(have.accounts, account),
-      held: list(have.held, held),
-    },
-    history: list(o.history, (entry) => {
-      const h = object(entry);
-      return { day: day(h.day), eurMinor: int(h.eur_minor), complete: bool(h.complete) };
-    }),
-    debts: {
-      owedToMe: list(debts.owed_to_me, debtRow),
-      iOwe: list(debts.i_owe, debtRow),
-      totals: { owedToMe: list(totals.owed_to_me, debtTotal), iOwe: list(totals.i_owe, debtTotal) },
-      toFix: list(debts.to_fix, (entry) => {
-        const t = object(entry);
-        return { exchangeRef: text(t.exchange_ref), counterparty: text(t.counterparty) };
-      }),
-    },
-    pots: list(o.pots, pot),
-    rates: {
-      source: text(rates.source),
-      month: month(rates.month),
-      averageDiffPct: nullable(rates.average_diff_pct, decimal),
-      exchanges: list(rates.exchanges, ratedExchange),
-    },
-    spending: list(o.spending, spendingMonth),
-    helpYear: {
-      year: int(helpYear.year),
-      from: day(helpYear.from),
-      totalEurMinor: int(helpYear.total_eur_minor),
-      people: list(helpYear.people, helpPerson),
-    },
-    openItems: list(o.open_items, openItem),
+    asOf: field(o, 'as_of', instant),
+    today,
+    lastSyncAt: field(o, 'last_sync_at', nullable(instant)),
+    have: field(o, 'have', record((have) => ({
+      totalEurMinor: field(have, 'total_eur_minor', nullable(int)),
+      inAccountsEurMinor: field(have, 'in_accounts_eur_minor', nullable(int)),
+      rateDate: field(have, 'rate_date', nullable(day)),
+      staleRates: field(have, 'stale_rates', bool),
+      unvalued: field(have, 'unvalued', listOf(currency)),
+      accounts: field(have, 'accounts', listOf(account)),
+      held: field(have, 'held', listOf(held)),
+    }))),
+    history: field(o, 'history', listOf(record((h) => ({
+      day: field(h, 'day', day),
+      eurMinor: field(h, 'eur_minor', int),
+      complete: field(h, 'complete', bool),
+    })))),
+    debts: field(o, 'debts', record((debts) => ({
+      owedToMe: field(debts, 'owed_to_me', listOf(debtRow)),
+      iOwe: field(debts, 'i_owe', listOf(debtRow)),
+      totals: field(debts, 'totals', record((totals) => ({
+        owedToMe: field(totals, 'owed_to_me', listOf(debtTotal)),
+        iOwe: field(totals, 'i_owe', listOf(debtTotal)),
+      }))),
+      toFix: field(debts, 'to_fix', listOf(record((t) => ({
+        exchangeRef: field(t, 'exchange_ref', text),
+        counterparty: field(t, 'counterparty', text),
+      })))),
+    }))),
+    pots: field(o, 'pots', listOf(pot)),
+    rates: field(o, 'rates', record((rates) => ({
+      source: field(rates, 'source', text),
+      month: field(rates, 'month', month),
+      averageDiffPct: field(rates, 'average_diff_pct', nullable(decimal)),
+      exchanges: field(rates, 'exchanges', listOf(ratedExchange)),
+    }))),
+    spending: field(o, 'spending', spendingMonths(today)),
+    helpYear: field(o, 'help_year', record((helpYear) => ({
+      year: field(helpYear, 'year', int),
+      from: field(helpYear, 'from', day),
+      totalEurMinor: field(helpYear, 'total_eur_minor', int),
+      people: field(helpYear, 'people', listOf(helpPerson)),
+    }))),
+    openItems: field(o, 'open_items', listOf(openItem)),
   };
-}
+});
 
-export function parseFinanceDashboard(body: unknown): FinanceDashboard | null {
+/**
+ * `null` refuses the whole payload. `onRefused` then gets the path of the field that caused it (`body` for the
+ * payload itself): names of our contract and `N` for list positions, never a value or a key of the payload.
+ */
+export function parseFinanceDashboard(body: unknown, onRefused?: (field: string) => void): FinanceDashboard | null {
   try {
     return dashboard(body);
-  } catch {
+  } catch (error) {
+    onRefused?.((error instanceof Refusal && error.path) || 'body');
     return null;
   }
 }

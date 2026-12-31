@@ -21,6 +21,8 @@ export async function loadFinanceDashboard(o: {
   fetcher: typeof fetch;
   /** Per-fetch timeout in milliseconds. Defaults to FETCH_TIMEOUT_MS. */
   timeoutMs?: number;
+  /** Told which field of the contract refused the payload; never a value. */
+  onRefused?: (field: string) => void;
 }): Promise<Envelope> {
   // There is no mock data for Finance: without a real service there is nothing to show.
   if (o.mode === 'MOCK' || !o.bffBaseUrl || !o.financeBaseUrl) return failed('NOT_CONFIGURED');
@@ -56,6 +58,6 @@ export async function loadFinanceDashboard(o: {
 
   const read = await readJson(response);
   if (!read.ok) return failed(read.timedOut ? 'SERVICE_UNAVAILABLE' : 'INVALID_RESPONSE');
-  const data = parseFinanceDashboard(read.body);
+  const data = parseFinanceDashboard(read.body, o.onRefused);
   return data ? readyEnvelope(data, 'LIVE') : failed('INVALID_RESPONSE');
 }

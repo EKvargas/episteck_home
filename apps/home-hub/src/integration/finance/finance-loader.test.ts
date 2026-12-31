@@ -105,3 +105,12 @@ test('a JSON read that times out is SERVICE_UNAVAILABLE', async () => {
   const { fetcher } = scripted(minted(), slow);
   assert.equal((await loadFinanceDashboard({ ...live, fetcher })).errorCode, 'SERVICE_UNAVAILABLE');
 });
+
+test('a refused payload is reported by the name of its field only', async () => {
+  const fields: string[] = [];
+  const body = { ...fullDashboard(), today: 'Familiar A' };
+  const { fetcher } = scripted(minted(), json(200, body));
+  const r = await loadFinanceDashboard({ ...live, fetcher, onRefused: (field) => fields.push(field) });
+  assert.equal(r.errorCode, 'INVALID_RESPONSE');
+  assert.deepEqual(fields, ['today']);
+});
