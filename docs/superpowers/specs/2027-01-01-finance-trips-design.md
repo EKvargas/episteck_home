@@ -1,6 +1,6 @@
 # Trips in Finance: design
 
-Date: 2027-01-01. Status: waiting for the owner's approval.
+Date: 2027-01-01. Status: approved by the owner on 2027-01-01.
 This repository is public: every example here is synthetic.
 
 ## Why
