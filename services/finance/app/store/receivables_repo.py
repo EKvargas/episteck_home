@@ -1038,6 +1038,15 @@ class ReceivablesRepository:
             (ws, currency, since.isoformat())).fetchall()
         return [_movement(r) for r in rows]
 
+    def posted_credits(self, conn, ws: str, account_id: str, day: date,
+                       amount_minor: int) -> list[domain.Movement]:
+        """BOOKED movements that brought exactly ``amount_minor`` into the account that day."""
+        rows = conn.execute(
+            "SELECT * FROM movement WHERE workspace_id=? AND account_id=? AND status='BOOKED' "
+            "AND amount_minor>0 AND amount_minor=? AND COALESCE(booking_date, value_date)=? "
+            "ORDER BY rowid", (ws, account_id, amount_minor, day.isoformat())).fetchall()
+        return [_movement(r) for r in rows]
+
     # ---- movement interpretation: bulk reads (a fixed number of queries) ----
 
     def interpretation_facts(self, conn, ws: str) -> InterpretationFacts:

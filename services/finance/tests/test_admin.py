@@ -7,6 +7,7 @@ import logging
 import os
 import stat
 import sys
+from datetime import date
 
 import httpx
 import pytest
@@ -14,6 +15,7 @@ import pytest
 from app import admin, domain
 from app.config import Settings
 from app.connectors.simplefin import SimpleFinConnector
+from app.receivables.model import MovementRoleKind, PendingKind
 from app.store.receivables_repo import ReceivablesRepository
 from app.store.repo import FinanceRepository
 from app.sync import main as sync_main
@@ -283,3 +285,72 @@ def test_admin_own_iban_refuses_an_unknown_account_or_a_malformed_iban(env, caps
         assert _cmd(env, "own-iban", account) != 0
     assert _own_hashes(env) == set()
     assert "not an iban" not in capsys.readouterr().err
+
+
+# --- ask-payment: a payment that arrived before its account was watched -----------------------
+PAID_ON = date(2026, 11, 10)
+
+
+def _credit(env, mid, amount, *, day=PAID_ON, status=domain.MovementStatus.BOOKED):
+    repo = _repo(env)
+    with ReceivablesRepository(repo).tx() as c:
+        repo.insert_movement_in_tx(c, domain.Movement(
+            mid, "ws-1", "acc-1", f"tx-{mid}", f"fp-{mid}", status, day, day, amount, "USD",
+            "", None, "Online Banking transfer from CHK 1111 Confirmation# XXXXX00001"))
+
+
+def _live(env):
+    """An account, and a matcher that has already run once (the go-live mark is set)."""
+    _bootstrap(env)
+    assert _cmd(env, *LINK) == 0
+    _credit(env, "before", 90000)
+    rr = ReceivablesRepository(_repo(env))
+    with rr.tx() as c:
+        rr.init_cursor(c, "ws-1", rr.max_movement_rowid(c, "ws-1"))
+    return rr
+
+
+def _questions(rr):
+    with rr.read() as c:
+        return [(p.kind, p.payload["movement_id"]) for p in rr.pending_open(c, "ws-1")]
+
+
+def test_admin_ask_payment_asks_the_usual_question_once(env, capsys):
+    rr = _live(env)
+    _credit(env, "late", 12340)
+    capsys.readouterr()
+    for _ in range(2):  # asking again changes nothing while the question is open
+        assert _cmd(env, "ask-payment", "acc-1", "2026-11-10", "123.40") == 0
+        assert _questions(rr) == [(PendingKind.EXPLAIN_INCOMING, "late")]
+    assert capsys.readouterr().out.splitlines() == ["asked P1", "asked P1"]
+    assert "123.40" not in repr(raw_execute(_repo(env), "SELECT * FROM command_log"))
+
+
+def test_admin_ask_payment_refuses_what_it_cannot_ask_about(env, capsys):
+    rr = _live(env)
+    _credit(env, "out", -5000)
+    _credit(env, "pending", 6000, status=domain.MovementStatus.PENDING)
+    _credit(env, "twin-1", 7000)
+    _credit(env, "twin-2", 7000)
+    _credit(env, "known", 8000)
+    with rr.tx() as c:
+        rr.insert_movement_role(c, "ws-1", "known", MovementRoleKind.NOT_EXCHANGE)
+    for amount, why in (("50", "no such payment"), ("60", "no such payment"),
+                        ("99.99", "no such payment"), ("70", "several payments match"),
+                        ("80", "already explained"), ("900", "before go-live")):
+        capsys.readouterr()
+        assert _cmd(env, "ask-payment", "acc-1", "2026-11-10", amount) == 1
+        err = capsys.readouterr().err
+        assert why in err and amount not in err
+    assert _cmd(env, "ask-payment", "acc-9", "2026-11-10", "80") == 1
+    assert _cmd(env, "ask-payment", "acc-1", "15/12/2026", "80") == 2  # refused by the parser
+    assert _cmd(env, "ask-payment", "acc-1", "2026-11-10", "eighty") == 1
+    assert _questions(rr) == []
+
+
+def test_admin_ask_payment_waits_for_the_first_matcher_run(env, capsys):
+    _bootstrap(env)
+    assert _cmd(env, *LINK) == 0
+    _credit(env, "early", 12340)
+    assert _cmd(env, "ask-payment", "acc-1", "2026-11-10", "123.40") == 1
+    assert "before go-live" in capsys.readouterr().err

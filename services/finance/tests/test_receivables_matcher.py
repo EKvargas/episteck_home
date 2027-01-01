@@ -712,6 +712,31 @@ def test_partner_answer_writes_role_and_remembers_sender(tmp_path):
         assert env.repo.live_receipt_for_movement(c, "z1") is None
 
 
+def test_a_remembered_account_does_not_answer_for_another_account(tmp_path):
+    """A transfer names its account by the ending only: the owner's own one is not Familiar A's."""
+    env = make(tmp_path, rules=True)
+    transfer = "Online Banking transfer from CHK {} Confirmation# XXXXX{}"
+    with env.repo.tx() as c:
+        env.move(c, "t1", 12000, D14, acc="acc-usd", iban=None, name="",
+                 text=transfer.format("1111", "00001"))
+    assert env.run() == counts(asked=1)
+    with env.repo.tx() as c:
+        item = env.item(c, "EXPLAIN_INCOMING:t1")
+        assert item.payload["sender"] == "CHK 1111"
+        resolve_explain_incoming(env.repo, c, WS, "t1", "CP:a", env.q, env.now,
+                                 description_rules=True)
+        env.q.resolve(c, WS, item.code, "CP:a", human=True)
+        env.move(c, "t2", 5000, D15, acc="acc-usd", iban=None, name="",
+                 text=transfer.format("1111", "00002"))
+        env.move(c, "t3", 7000, D15, acc="acc-usd", iban=None, name="",
+                 text=transfer.format("2222", "00003"))
+    assert env.run() == counts(receipts=1, asked=1)
+    with env.repo.read() as c:
+        assert env.repo.live_receipt_for_movement(c, "t2").payer_id == "a"
+        assert env.repo.live_receipt_for_movement(c, "t3") is None
+        assert env.item(c, "EXPLAIN_INCOMING:t3").payload["sender"] == "CHK 2222"
+
+
 def test_partner_answer_with_remember_false_writes_no_rule(tmp_path):
     env = partner_env(tmp_path)
     env.run()

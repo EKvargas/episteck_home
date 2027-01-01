@@ -55,16 +55,19 @@ PY
 KEY_CHECK() { $SSH "cd /; sudo -n -u svc-finance python3 -I - /srv/episteck/services/finance/data/finance.sqlite" <<'PY'
 import sqlite3, sys
 from collections import defaultdict
-RAILS = {"ZELLE", "FROM", "PAYMENT", "TRANSFER", "ONLINE", "BANKING", "CONF#", "REF", "ID", "TO"}
+RAILS = {"ZELLE", "FROM", "PAYMENT", "TRANSFER", "ONLINE", "BANKING", "CONF#", "CONFIRMATION#",
+         "REF", "ID", "TO", "CHK", "SAV"}
 def key(text):  # app.receivables.text.description_key
-    kept, skip = [], False
+    kept, skip, prev = [], False, ""
     for tok in (text or "").upper().split():
+        before, prev = prev, tok
         if skip:
-            skip = False
+            skip, prev = False, ""
             continue
         if tok.endswith("#"):
             skip = True
-        if not any(c.isdigit() for c in tok):
+        ending = (before in ("CHK", "SAV") and len(tok) == 4 and tok.isascii() and tok.isdigit())
+        if ending or not any(c.isdigit() for c in tok):
             kept.append(tok)
     return " ".join(kept)
 db = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
@@ -275,6 +278,12 @@ In your chat with Olin, in this order (spec §7 F8). Answer each echo yourself; 
    ```bash
    $SSH "$ADMIN watch-account <account-id> on"
    ```
+   **A transfer that names only the sender's account** ("transfer from CHK 1234") is remembered by that ending, so a payment from another account, your own included, is asked about. Images before the one that added `ask-payment` drop the ending: there, one remembered transfer would answer for every account. Do not watch such an account with them.
+6. **A payment that came before the watch `[! OK]`.** The matcher passed it and never asks. If it came after go-live, have Olin ask the usual question (the amount as the bank shows it, without a sign):
+   ```bash
+   $SSH "$ADMIN ask-payment <account-id> <YYYY-MM-DD> <amount>"   # prints: asked P<n>
+   ```
+   Nothing is recorded until you answer in the chat. A payment from before go-live is refused: the starting balances already count it.
 
 **"No es de intercambios" saves a rule.** Answering an incoming payment with "No es de intercambios" remembers that sender by default: their later credits are not asked about again. Say "no lo recuerdes" for a one-off (Olin sends `remember` false). To undo it, ask Olin "¿qué marqué como no de intercambios?" (`finance_explain` with `ignored`) and undo the payment by its `undo_ref`, or the answer by its `P<n>`, through `finance_reverse`.
 
