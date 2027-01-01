@@ -1,10 +1,11 @@
-"""Household ledger schema: pot moves, debts outside the exchanges, movement links.
+"""Household ledger schema: pot moves, debts outside the exchanges, movement links, trips.
 
 Only adds tables. All of them hold facts (immutability triggers); undo is a ``revocation`` row.
 """
 from __future__ import annotations
 
-HOUSEHOLD_TABLES = ("pot_move", "other_debt", "other_debt_entry", "movement_link")
+HOUSEHOLD_TABLES = ("pot_move", "other_debt", "other_debt_entry", "movement_link", "trip",
+                    "trip_cost")
 
 _TABLES = """
 CREATE TABLE IF NOT EXISTS pot_move(
@@ -34,6 +35,19 @@ CREATE TABLE IF NOT EXISTS movement_link(
     id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, movement_id TEXT NOT NULL,
     ref TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_movement_link ON movement_link(movement_id);
+
+CREATE TABLE IF NOT EXISTS trip(
+    id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, number INTEGER NOT NULL,
+    name TEXT NOT NULL, created_at TEXT NOT NULL,
+    UNIQUE(workspace_id, number));
+-- target_id is the ROOT movement or the exchange. One LIVE cost per target is enforced by
+-- the caller: costs are revocable.
+CREATE TABLE IF NOT EXISTS trip_cost(
+    id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, trip_id TEXT NOT NULL,
+    number INTEGER NOT NULL, kind TEXT NOT NULL, target_id TEXT NOT NULL, word TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(trip_id, number));
+CREATE INDEX IF NOT EXISTS ix_trip_cost_target ON trip_cost(target_id);
 """
 
 _TRIGGERS = "\n".join(

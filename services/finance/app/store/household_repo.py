@@ -1,9 +1,10 @@
 """Household ledger SQL. Every method takes an open connection first. Facts are never edited.
 
-Reads that take ``ws`` are workspace-scoped; ``debt_entries``, ``next_entry_number`` and
-``debt_left`` are keyed by a debt id obtained from such a read. "Live", revocation and the
-root movement id are those of ``receivables_repo``. Refs ``W<n>`` (pot move), ``D<n>`` (debt)
-and ``D<n>-<k>`` (debt entry) match case-insensitively.
+Reads that take ``ws`` are workspace-scoped; ``debt_entries``, ``next_entry_number``,
+``debt_left``, ``trip_costs`` and ``next_trip_cost_number`` are keyed by a debt or trip id
+obtained from such a read. "Live", revocation and the root movement id are those of
+``receivables_repo``. Refs ``W<n>`` (pot move), ``D<n>`` (debt), ``D<n>-<k>`` (debt entry),
+``T<n>`` (trip) and ``T<n>-<k>`` (trip cost) match case-insensitively.
 """
 from __future__ import annotations
 
@@ -11,8 +12,10 @@ import sqlite3
 from datetime import datetime, timezone
 
 from ..receivables.household_model import (
-    DebtDirection, DebtEntryKind, OtherDebt, OtherDebtEntry, PotMove, PotMoveKind,
+    DebtDirection, DebtEntryKind, OtherDebt, OtherDebtEntry, PotMove, PotMoveKind, Trip,
+    TripCost, TripCostKind,
 )
+from ..receivables.text import normalize_alias
 from .receivables_repo import (
     MAX_REF_DIGITS, ReceivablesRepository, _live, _new_id, _ref_number,
 )
@@ -22,6 +25,14 @@ from .repo import _d, _dt, _ts
 def _link_ref(ref: str) -> str:
     """The stored form of a linked ref, so lookups ignore case and surrounding spaces."""
     return ref.strip().upper()
+
+
+def _split_ref(ref: str) -> tuple[str, int] | None:
+    """``X<n>-<k>`` -> (``X<n>``, k); ``None`` when there is no number after the dash."""
+    head, _, tail = ref.strip().partition("-")
+    if not (tail.isascii() and tail.isdigit() and len(tail) <= MAX_REF_DIGITS):
+        return None
+    return head, int(tail)
 
 
 def _pot_move(r: sqlite3.Row) -> PotMove:
@@ -41,6 +52,15 @@ def _debt_entry(r: sqlite3.Row) -> OtherDebtEntry:
     return OtherDebtEntry(
         r["id"], r["workspace_id"], r["debt_id"], r["number"], DebtEntryKind(r["kind"]),
         r["amount_minor"], _d(r["effective_on"]), r["note"])
+
+
+def _trip(r: sqlite3.Row) -> Trip:
+    return Trip(r["id"], r["workspace_id"], r["number"], r["name"], _dt(r["created_at"]))
+
+
+def _trip_cost(r: sqlite3.Row) -> TripCost:
+    return TripCost(r["id"], r["workspace_id"], r["trip_id"], r["number"],
+                    TripCostKind(r["kind"]), r["target_id"], r["word"], _dt(r["created_at"]))
 
 
 class HouseholdRepository:
@@ -117,15 +137,13 @@ class HouseholdRepository:
     def debt_entry_by_ref(self, conn, ws: str,
                           ref: str) -> tuple[OtherDebt, OtherDebtEntry] | None:
         """``D<n>-<k>`` -> the live entry ``k`` of the live debt ``D<n>``, with that debt."""
-        head, _, tail = ref.strip().partition("-")
-        if not (tail.isascii() and tail.isdigit() and len(tail) <= MAX_REF_DIGITS):
-            return None
-        debt = self.debt_by_ref(conn, ws, head)
+        parts = _split_ref(ref)
+        debt = self.debt_by_ref(conn, ws, parts[0]) if parts else None
         if debt is None:
             return None
         r = conn.execute(
             f"SELECT e.* FROM other_debt_entry e WHERE e.debt_id=? AND e.number=? "
-            f"AND {_live('other_debt_entry', 'e')}", (debt.id, int(tail))).fetchone()
+            f"AND {_live('other_debt_entry', 'e')}", (debt.id, parts[1])).fetchone()
         return (debt, _debt_entry(r)) if r else None
 
     def debt_entries(self, conn, debt_id: str) -> list[OtherDebtEntry]:
@@ -165,3 +183,74 @@ class HouseholdRepository:
             f"SELECT m.movement_id FROM movement_link m WHERE m.workspace_id=? AND m.ref=? "
             f"AND {_live('movement_link', 'm')} ORDER BY m.rowid", (ws, _link_ref(ref))).fetchall()
         return [r["movement_id"] for r in rows]
+
+    # --- trips -------------------------------------------------------------------
+    def insert_trip(self, conn, t: Trip) -> None:
+        conn.execute("INSERT INTO trip(id,workspace_id,number,name,created_at) VALUES(?,?,?,?,?)",
+                     (t.id, t.workspace_id, t.number, t.name, _ts(t.created_at)))
+
+    def insert_trip_cost(self, conn, k: TripCost) -> None:
+        conn.execute(
+            "INSERT INTO trip_cost(id,workspace_id,trip_id,number,kind,target_id,word,"
+            "created_at) VALUES(?,?,?,?,?,?,?,?)",
+            (k.id, k.workspace_id, k.trip_id, k.number, k.kind.value, k.target_id, k.word,
+             _ts(k.created_at)))
+
+    def trip_by_ref(self, conn, ws: str, ref: str) -> Trip | None:
+        """``T<n>`` -> the live trip."""
+        number = _ref_number(ref, "T")
+        if number is None:
+            return None
+        r = conn.execute(f"SELECT t.* FROM trip t WHERE t.workspace_id=? AND t.number=? "
+                         f"AND {_live('trip', 't')}", (ws, number)).fetchone()
+        return _trip(r) if r else None
+
+    def trip_by_id(self, conn, ws: str, trip_id: str) -> Trip | None:
+        """The live trip with this id."""
+        r = conn.execute(f"SELECT t.* FROM trip t WHERE t.workspace_id=? AND t.id=? "
+                         f"AND {_live('trip', 't')}", (ws, trip_id)).fetchone()
+        return _trip(r) if r else None
+
+    def trip_by_name(self, conn, ws: str, name: str) -> Trip | None:
+        """The live trip with this name (case and accents ignored); the oldest of several."""
+        wanted = normalize_alias(name)
+        return next((t for t in self.live_trips(conn, ws) if normalize_alias(t.name) == wanted),
+                    None)
+
+    def live_trips(self, conn, ws: str) -> list[Trip]:
+        rows = conn.execute(f"SELECT t.* FROM trip t WHERE t.workspace_id=? "
+                            f"AND {_live('trip', 't')} ORDER BY t.number", (ws,)).fetchall()
+        return [_trip(r) for r in rows]
+
+    def trip_costs(self, conn, trip_id: str) -> list[TripCost]:
+        """Live costs only, by number."""
+        rows = conn.execute(f"SELECT k.* FROM trip_cost k WHERE k.trip_id=? "
+                            f"AND {_live('trip_cost', 'k')} ORDER BY k.number",
+                            (trip_id,)).fetchall()
+        return [_trip_cost(r) for r in rows]
+
+    def trip_cost_by_ref(self, conn, ws: str, ref: str) -> tuple[Trip, TripCost] | None:
+        """``T<n>-<k>`` -> the live cost ``k`` of the live trip ``T<n>``, with that trip."""
+        parts = _split_ref(ref)
+        trip = self.trip_by_ref(conn, ws, parts[0]) if parts else None
+        if trip is None:
+            return None
+        return next(((trip, k) for k in self.trip_costs(conn, trip.id) if k.number == parts[1]),
+                    None)
+
+    def next_trip_cost_number(self, conn, trip_id: str) -> int:
+        """Counts undone costs too: a cost ref is never reused."""
+        return conn.execute("SELECT COALESCE(MAX(number),0)+1 FROM trip_cost WHERE trip_id=?",
+                            (trip_id,)).fetchone()[0]
+
+    def trip_cost_ref(self, conn, ws: str, kind: TripCostKind, target_id: str) -> str | None:
+        """``T<n>-<k>`` of the live cost of a live trip that holds this exchange, or this
+        payment (root-aware)."""
+        if kind is TripCostKind.PAYMENT:
+            target_id = self.rx.movement_root(conn, target_id)
+        r = conn.execute(
+            "SELECT t.number AS trip, k.number AS cost FROM trip_cost k "
+            "JOIN trip t ON t.id=k.trip_id WHERE k.workspace_id=? AND k.kind=? AND k.target_id=? "
+            f"AND {_live('trip_cost', 'k')} AND {_live('trip', 't')} ORDER BY k.rowid LIMIT 1",
+            (ws, kind.value, target_id)).fetchone()
+        return f"T{r['trip']}-{r['cost']}" if r else None

@@ -66,6 +66,7 @@ class HelpItem:
     day: date
     about: str | None
     funding_ref: str | None  # F<n> (paid in EUR) or W<n> (kept in a pot)
+    exchange_id: str | None = None  # the exchange whose line it is
 
 
 @dataclass(frozen=True)

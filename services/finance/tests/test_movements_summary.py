@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
@@ -200,16 +201,19 @@ def test_an_undone_keep_gives_no_items(tmp_path):
 
 def test_an_exchange_kept_undone_and_then_funded_counts_once(tmp_path):
     env = _kept(tmp_path, lines=LINES)
-    assert {(i.currency, i.funding_ref) for i in _items(env)[1]} == {("USD", "W1")}
+    with env.repo.read() as c:
+        ex_id = env.repo.exchange_by_ref(c, WS, "C1").id
+    assert {(i.currency, i.funding_ref, i.exchange_id) for i in _items(env)[1]} == {
+        ("USD", "W1", ex_id)}
     with env.repo.tx() as c:
         undo_pot_move(env.repo, c, WS, "W1", "undo", env.q, env.now)
         env.move(c, "m1", -9100, D14)
-        create_funding(env.repo, c, WS, ["m1"], [env.repo.exchange_by_ref(c, WS, "C1").id],
-                       env.q, env.now)
+        create_funding(env.repo, c, WS, ["m1"], [ex_id], env.q, env.now)
     items = _items(env)[1]
-    assert {(i.currency, i.funding_ref) for i in items} == {("EUR", "F1")}
+    assert {(i.currency, i.funding_ref, i.exchange_id) for i in items} == {("EUR", "F1", ex_id)}
     (tmp_path / "paid").mkdir()
-    assert items == _items(_funded(tmp_path / "paid")[0])[1]  # as if never kept
+    paid = _items(_funded(tmp_path / "paid")[0])[1]  # its exchange has another id
+    assert items == [replace(i, exchange_id=ex_id) for i in paid]  # as if never kept
 
 
 def test_funded_and_kept_exchanges_each_count_once(tmp_path):
