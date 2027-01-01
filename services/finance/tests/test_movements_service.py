@@ -59,7 +59,7 @@ def env(tmp_path):
     ("malformed", PolicyUnavailable), ("raise", PolicyUnavailable),
     ("denied", AccessDenied),
 ])
-@pytest.mark.parametrize("operation", ["movements", "summary"])
+@pytest.mark.parametrize("operation", ["movements", "summary", "trips"])
 def test_refusals_read_no_movement_data(tmp_path, mode, error, operation):
     authz = (FakeAuthorizer(allow={"SELF": False}) if mode == "denied"
              else FakeAuthorizer(mode=mode))
@@ -85,7 +85,7 @@ def test_non_owner_member_is_denied(tmp_path):
     e.base.add_member("ws-1", "PSN-2", "MEMBER")
     spy = SpyRepo(e.base)
     svc = MovementsService(spy, e.authz, "ws-1", clock=lambda: NOW)
-    for operation in (svc.movements, svc.summary):
+    for operation in (svc.movements, svc.summary, svc.trips):
         with pytest.raises(AccessDenied):
             operation(DELEG)
     # the role read needs a connection; no account, balance or link is read for a refusal

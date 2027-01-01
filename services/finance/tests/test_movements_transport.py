@@ -16,6 +16,7 @@ from tests.test_receivables_transport import HEADER, _call, _serve
 PARAMS = {
     "finance_movements": {"text", "amount", "account", "direction", "since", "until", "limit"},
     "finance_summary": {"period"},
+    "finance_trips": {"trip"},
 }
 DOCS = {
     "finance_movements": (
@@ -32,6 +33,13 @@ DOCS = {
         "in a pot counts in spending, in USD. Bank payments tied to a pot or to a debt "
         "outside the exchanges (D<n>, D<n>-<k>) are set aside (fund, other_debt), not own "
         "income or spending. Every figure you state must come from this tool's result."),
+    "finance_trips": (
+        "What the owner's trips cost, in EUR: each with its total and what is missing from it. "
+        "With trip (a name or T<n>), also every cost of that one. A cost with counts false is "
+        "not in the total and missing says why: unpaid (an exchange whose payment has not "
+        "posted), not_own (no longer the owner's own spending), gone (undone) or no_rate. Not "
+        "for marking a cost (finance_mark_trip) or a month's spending (finance_summary): a "
+        "trip changes no month. Every figure you state must come from this tool's result."),
 }
 
 
@@ -75,7 +83,7 @@ def _rest(tmp_path, authorizer=None, paused=False):
     return env, TestClient(create_app(overview, movements=env.svc))
 
 
-@pytest.mark.parametrize("path", ["/movements", "/summary"])
+@pytest.mark.parametrize("path", ["/movements", "/summary", "/trips"])
 @pytest.mark.parametrize("name,authorizer,paused,status", [
     ("no_header", None, False, 401),
     ("session_invalid", FakeAuthorizer(mode="session_invalid"), False, 401),
@@ -98,6 +106,9 @@ def test_rest_maps_domain_errors_and_internal_errors(tmp_path, monkeypatch):
     assert limit.status_code == 400 and limit.json()["error"] == "bad_limit"
     unknown = client.get("/movements", params={"account": "nowhere"}, headers=h)
     assert unknown.status_code == 400 and unknown.json()["error"] == "unknown_account"
+    trip = client.get("/trips", params={"trip": "T1"}, headers=h)
+    assert trip.status_code == 400
+    assert trip.json() == {"ok": False, "error": "unknown_trip", "trips": []}
     monkeypatch.setattr(env.svc, "_load", lambda *a: (_ for _ in ()).throw(RuntimeError("x")))
     boom = client.get("/summary", headers=h)
     assert boom.status_code == 500 and boom.json() == {"ok": False, "error": "internal_error"}

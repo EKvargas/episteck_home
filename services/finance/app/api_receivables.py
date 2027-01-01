@@ -47,6 +47,7 @@ _COMMANDS: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {
                    ("started_on", "monthly_amount", "ends_on", "note", "payments")),
     "other_debt_entry": ("propose_debt_entry", ("debt_ref", "kind", "amount"),
                          ("on", "note", "payment")),
+    "trip_costs": ("propose_trip_costs", ("trip",), ("new_trip", "payments", "exchanges")),
 }
 
 

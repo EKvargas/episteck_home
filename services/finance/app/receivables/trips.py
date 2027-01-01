@@ -65,24 +65,46 @@ def add_costs(repo: ReceivablesRepository, conn, ws: str, trip_id: str | None,
     return trip, added
 
 
+def find_trip(repo: ReceivablesRepository, conn, ws: str, said: str) -> Trip | None:
+    """The live trip that the owner means by ``T<n>`` or by its name."""
+    household = HouseholdRepository(repo)
+    return household.trip_by_ref(conn, ws, said) or household.trip_by_name(conn, ws, said)
+
+
+def named_trip(repo: ReceivablesRepository, conn, ws: str,
+               ref: str) -> tuple[Trip, TripCost | None]:
+    """The live trip ``T<n>``, or the live cost ``T<n>-<k>`` with its trip."""
+    household = HouseholdRepository(repo)
+    if "-" in ref:
+        found = household.trip_cost_by_ref(conn, ws, ref)
+        if found is None:
+            raise ValidationError("trip_cost")
+        return found
+    trip = household.trip_by_ref(conn, ws, ref)
+    if trip is None:
+        raise ValidationError("trip")
+    return trip, None
+
+
+def live_costs(repo: ReceivablesRepository, conn, ws: str, ref: str) -> list[int] | None:
+    """The numbers of the live costs of the trip ``T<n>``; ``None`` once it is undone. A
+    number is never reused, so the same numbers are the same costs."""
+    household = HouseholdRepository(repo)
+    trip = household.trip_by_ref(conn, ws, ref)
+    return None if trip is None else [k.number for k in household.trip_costs(conn, trip.id)]
+
+
 def undo_trip(repo: ReceivablesRepository, conn, ws: str, ref: str, reason: str,
               queue: PendingQueue, now: datetime) -> dict:
     """Undoes ``T<n>`` with all its costs, or only ``T<n>-<k>``. What was marked can be marked
     again.
 
     ``queue`` is not used (the shape the undo handlers share): a mark closes no question."""
-    household = HouseholdRepository(repo)
-    if "-" in ref:
-        found = household.trip_cost_by_ref(conn, ws, ref)
-        if found is None:
-            raise ValidationError("trip_cost")
-        trip, cost = found
+    trip, cost = named_trip(repo, conn, ws, ref)
+    if cost is not None:
         repo.revoke(conn, ws, "trip_cost", cost.id, reason, now)
         return {"ok": True, "status": "reversed", "ref": f"T{trip.number}-{cost.number}"}
-    trip = household.trip_by_ref(conn, ws, ref)
-    if trip is None:
-        raise ValidationError("trip")
-    for cost in household.trip_costs(conn, trip.id):
+    for cost in HouseholdRepository(repo).trip_costs(conn, trip.id):
         repo.revoke(conn, ws, "trip_cost", cost.id, reason, now)
     repo.revoke(conn, ws, "trip", trip.id, reason, now)
     return {"ok": True, "status": "reversed", "ref": f"T{trip.number}"}

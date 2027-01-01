@@ -60,6 +60,11 @@ class Payment(TypedDict, total=False):
     text: str  # only to narrow the search
 
 
+class TripPayment(Payment, total=False):
+    __pydantic_config__ = _KEEP_EXTRAS
+    word: str  # what it was, in the owner's words; the service refuses one without it
+
+
 class Details(TypedDict, total=False):
     __pydantic_config__ = _KEEP_EXTRAS
     counterparty: str  # who the money was from, when the answer is "other"
@@ -222,8 +227,8 @@ def register_receivables_tools(mcp: FastMCP, service: ReceivablesService) -> Non
     @mcp.tool
     def finance_reverse(ref: str, reason: str) -> dict:
         """Propose undoing an exchange, funding, receipt, entry, pot move (W<n>), other
-        debt (D<n>), debt entry (D<n>-<k>), rule or answer by its reference. This shows an
-        echo; the owner must tap or answer before you call
+        debt (D<n>), debt entry (D<n>-<k>), trip (T<n>), trip cost (T<n>-<k>), rule or
+        answer by its reference. This shows an echo; the owner must tap or answer before you call
         finance_resolve_pending(code, <the owner's answer>). If its result lists questions,
         they are open: ask the owner."""
         return _call(service.propose_reverse, ref, reason)
@@ -281,6 +286,19 @@ def register_receivables_tools(mcp: FastMCP, service: ReceivablesService) -> Non
         only once posted. on defaults to the bank payment's day when one is named, else
         today. Show the echo; then finance_resolve_pending with the owner's answer."""
         return _call(service.propose_debt_entry, debt_ref, kind, amount, on, note, payment)
+
+    @mcp.tool
+    def finance_mark_trip(trip: str, new_trip: bool = False,
+                          payments: list[TripPayment] | None = None,
+                          exchanges: list[str] | None = None) -> dict:
+        """Propose what belongs to a trip (a name or T<n>), several costs in one call;
+        new_trip only if the owner wants a new one. payments: posted ones of the owner's own
+        spending, each with date and amount (required, no sign) and word (required), what it
+        was in the owner's words; account and text only narrow the search. exchanges: C<n>;
+        only the owner's part counts, and no word is asked. Not for its total (finance_trips)
+        or taking a cost out (finance_reverse). Show the echo; then finance_resolve_pending
+        with the owner's answer."""
+        return _call(service.propose_trip_costs, trip, new_trip, payments, exchanges)
 
 
 __all__: list[str] = ["register_receivables_tools", "refusal_code", "quiet_invalid_arguments"]

@@ -6,11 +6,15 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from datetime import date
+from typing import TYPE_CHECKING
 
 from .. import domain
 from ..money import format_minor
 from .model import HelpItem, Interpretation, Kind, is_stale_pending, movement_day
 from .text import display_text, display_who
+
+if TYPE_CHECKING:
+    from .trips import CostView, TripView
 
 
 def money(minor: int, currency: str) -> dict:
@@ -52,3 +56,26 @@ def movement_line(mv: domain.Movement, interp: Interpretation, account: domain.A
         line["help"] = [{"about": p.about, **money(p.amount_minor, p.currency)}
                         for p in parts if p.source == "exchange_help"]
     return line
+
+
+def _cost_amount(cost: CostView) -> dict:
+    """In the cost's own currency; both ``None`` when what was marked is gone."""
+    return {"amount": None if cost.amount_minor is None
+            else format_minor(cost.amount_minor, cost.currency), "currency": cost.currency}
+
+
+def trip_line(view: TripView) -> dict:
+    """One trip: its total and, in ``missing``, every cost that is not in it and why."""
+    return {
+        "ref": f"T{view.trip.number}", "name": view.trip.name,
+        "total_eur": format_minor(view.total_eur_minor, "EUR"), "cost_count": len(view.costs),
+        "missing": [{"ref": k.ref, "word": k.cost.word, "reason": k.missing, **_cost_amount(k),
+                     "exchange_ref": k.exchange_ref} for k in view.costs if not k.counts]}
+
+
+def trip_cost_line(cost: CostView) -> dict:
+    return {
+        "ref": cost.ref, "word": cost.cost.word,
+        "date": cost.day.isoformat() if cost.day else None, **_cost_amount(cost),
+        "eur": None if cost.eur_minor is None else format_minor(cost.eur_minor, "EUR"),
+        "counts": cost.counts, "missing": cost.missing, "exchange_ref": cost.exchange_ref}

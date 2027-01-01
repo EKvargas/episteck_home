@@ -289,7 +289,9 @@ def test_a_cost_is_in_one_trip_only(env):
 def test_a_payment_is_marked_by_its_root(env):
     env.base.insert_movement(row("m1", -20000, status=PENDING))
     env.base.insert_movement(row("m2", -20500, D15, supersedes="m1"))
-    _trip, [cost] = mark(env, (PAYMENT, "m2", "Vuelos"))
+    both = [(PAYMENT, mid, "Vuelos") for mid in ("m1", "m2")]
+    assert refused(lambda: mark(env, *both)) == ("costs", {"reason": "repeated"})
+    _trip, [cost] = mark(env, both[1])
     assert cost.target_id == "m1"
     household = HouseholdRepository(env.repo)
     with env.repo.read() as c:
@@ -302,7 +304,8 @@ def test_a_payment_is_marked_by_its_root(env):
 def test_a_payment_counts_once_the_bank_posts_it(env):
     mark(env, spend(env, status=PENDING))
     view, cost = only(env)
-    assert (cost.counts, view.total_eur_minor) == (False, 0) and november(env)["own_eur_minor"] == 0
+    assert (cost.counts, cost.missing, view.total_eur_minor) == (False, "not_own", 0)
+    assert november(env)["own_eur_minor"] == 0
     env.base.insert_movement(row("m2", -20500, D15, supersedes="m1"))
     view, cost = only(env)
     assert (cost.day, view.total_eur_minor) == (D15, 20500)

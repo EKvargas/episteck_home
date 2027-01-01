@@ -34,7 +34,9 @@ class CostView:
     amount_minor: int | None  # positive; in USD for an exchange not paid yet
     eur_minor: int | None  # None unless it counts
     counts: bool  # it is in the trip's total
-    missing: str | None  # why not: "unpaid", "not_own", "gone" or "no_rate"
+    # why not: "unpaid" (an exchange), "not_own" (something else now, or a payment not posted
+    # yet), "gone" or "no_rate"
+    missing: str | None
     exchange_ref: str | None  # C<n>
 
 

@@ -61,7 +61,8 @@ def build_receivables_service(settings: Settings | None = None, *,
     settings = settings or Settings.from_env()
     repo = FinanceRepository(settings.db_path, pepper=settings.pepper)
     return ReceivablesService(repo, _build_authorizer(), settings.workspace_id, caller=caller,
-                              description_rules=settings.description_rules)
+                              description_rules=settings.description_rules,
+                              default_help=settings.default_help_person)
 
 
 def build_movements_service(settings: Settings | None = None) -> MovementsService:
