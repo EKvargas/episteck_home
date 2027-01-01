@@ -61,6 +61,8 @@
   --olin-status-attention: #c4643c;
   --olin-status-error: #a83232;
   --olin-kiosk-time-color: #2b1f1a;
+  --olin-chart-1: #c4643c;
+  --olin-chart-2: #3f6fa8;
 }
 
 /* 2. AMBIENT FUTURE OS */
@@ -100,6 +102,8 @@
   --olin-status-attention: #f6ab63;
   --olin-status-error: #ef4444;
   --olin-kiosk-time-color: #ffffff;
+  --olin-chart-1: #d9734a;
+  --olin-chart-2: #4f86c6;
 }
 
 /* 3. NORDIC PREMIUM HARDWARE */
@@ -138,6 +142,8 @@
   --olin-status-attention: #f58e2a;
   --olin-status-error: #f87171;
   --olin-kiosk-time-color: #f58e2a;
+  --olin-chart-1: #d9734a;
+  --olin-chart-2: #4f86c6;
 }
 
 /* 4. EDITORIAL LIFE LEDGER */
@@ -176,6 +182,8 @@
   --olin-status-attention: #9e641c;
   --olin-status-error: #781c22;
   --olin-kiosk-time-color: #141414;
+  --olin-chart-1: #c4643c;
+  --olin-chart-2: #3f6fa8;
 }
 
 /* 5. COLORFUL FAMILY CANVAS */
@@ -214,6 +222,8 @@
   --olin-status-attention: #f58e2a;
   --olin-status-error: #cf3a1a;
   --olin-kiosk-time-color: #16202e;
+  --olin-chart-1: #c4643c;
+  --olin-chart-2: #3f6fa8;
 }
 
 /* 6. ORGANIC CALM */
@@ -252,4 +262,6 @@
   --olin-status-attention: #d97742;
   --olin-status-error: #b54545;
   --olin-kiosk-time-color: #1d2d20;
+  --olin-chart-1: #c4643c;
+  --olin-chart-2: #3f6fa8;
 }

@@ -129,7 +129,7 @@ test('coming back as somebody else reads the page again and never shows the one 
   await page.goto('/app/nutrition/hoy');
   const diary = page.getByTestId('today-panel');
   await expect(diary).toContainText('17 de 50 g');
-  await authenticate(page, 'authenticated-other-viewer-nutr-today-two-subjects-runcomingback');
+  await authenticate(page, 'authenticated-other-alone-nutr-today-two-subjects-runcomingback');
   const timesRead = await watchFor(page, '17 de 50 g');
   const letGo = await holdContextCheck(page);
   await comeBack(page);
@@ -229,7 +229,7 @@ test('without a network and then as somebody else, the page of before is never s
   await comeBack(page);
   await expect(retry(page)).toBeVisible();
   const timesRead = await watchFor(page, '17 de 50 g');
-  await authenticate(page, 'authenticated-other-viewer-nutr-today-two-subjects-runofflinethenother');
+  await authenticate(page, 'authenticated-other-alone-nutr-today-two-subjects-runofflinethenother');
   await context.setOffline(false);
   await retry(page).click();
   await expect(diary).toContainText('No tienes acceso a este diario.');
@@ -244,7 +244,7 @@ test('without a network and then as somebody else, nothing that was being writte
   await comeBack(page);
   await expect(retry(page)).toBeVisible();
   // Both may see the same person, so only who is signed in tells them apart.
-  await authenticate(page, 'authenticated-other-viewer');
+  await authenticate(page, 'authenticated-other-alone');
   await context.setOffline(false);
   await retry(page).click();
   await expect(page.getByRole('textbox')).toHaveValue('');

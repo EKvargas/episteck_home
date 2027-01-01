@@ -1,5 +1,7 @@
 """Read-time interpretation of movements (spec 5.1 rules 1-10) and transfer pairing (5.2).
 
+A movement tied to a pot payout or to another debt reads as that, before those rules.
+
 Pure logic over data already loaded: no database access.
 """
 from __future__ import annotations
@@ -99,6 +101,10 @@ def interpret(rows: Sequence[tuple[int, domain.Movement]],
 
 def _rules_1_to_8(mv, accounts, facts, key_of, senders) -> Interpretation | None:
     root = facts.root(mv.id)
+    link = facts.links.get(root)
+    if link is not None:  # the owner said what it was: before every rule
+        return Interpretation(Kind.FUND if link.startswith("W") else Kind.OTHER_DEBT,
+                              about=facts.link_labels.get(link), ref=link)
     funding = facts.fundings.get(root)
     if funding is not None:  # 1
         return Interpretation(Kind.EXCHANGE, ref=f"F{funding.number}", funding_id=funding.id)

@@ -18,13 +18,16 @@ def summarize(period: Period, rows: Sequence[tuple[domain.Movement, Interpretati
     blocks = [_block(cur, [r for r in rows if r[0].currency == cur],
                      [h for h in helps if h.currency == cur], accounts, today)
               for cur in codes]
-    # an outgoing payment to the partner with no live funding: either unrecognised by I2 or
-    # waiting on its LINK_FUNDING question (an outgoing UNCLEAR is always that question)
-    without_split = any(
+    return {"currencies": blocks, "exchanges_without_split": exchanges_without_split(rows)}
+
+
+def exchanges_without_split(rows: Sequence[tuple[domain.Movement, Interpretation]]) -> bool:
+    """An outgoing payment to the partner with no live funding: either unrecognised by I2 or
+    waiting on its LINK_FUNDING question (an outgoing UNCLEAR is always that question)."""
+    return any(
         mv.status is domain.MovementStatus.BOOKED and mv.amount_minor < 0
         and ((ip.kind is Kind.EXCHANGE and ip.funding_id is None) or ip.kind is Kind.UNCLEAR)
         for mv, ip in rows)
-    return {"currencies": blocks, "exchanges_without_split": without_split}
 
 
 def _block(cur: str, rows, helps, accounts, today: date) -> dict:

@@ -47,12 +47,12 @@ test('¿Cómo anoto? holds the Telegram actions and reads nothing from Nutrition
   expect(calls).toEqual([]);
 });
 
-test('the bottom nav reads Inicio, Memoria, Nutrición, Salud, Ajustes; Nutrición opens Hoy', async ({ page }) => {
+test('the bottom nav reads Inicio, Finanzas, Memoria, Nutrición, Salud, Ajustes; Nutrición opens Hoy', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, 'today-partial', newRun());
   await page.goto('/app/nutrition/ayuda');
   const nav = page.locator('nav').filter({ has: page.getByRole('link', { name: 'Inicio', exact: true }) }).last();
-  await expect(nav.getByRole('link')).toHaveText(['Inicio', 'Memoria', 'Nutrición', 'Salud', 'Ajustes']);
+  await expect(nav.getByRole('link')).toHaveText(['Inicio', 'Finanzas', 'Memoria', 'Nutrición', 'Salud', 'Ajustes']);
   await expect(nav.getByRole('link', { name: 'Nutrición', exact: true })).toHaveAttribute('href', '/app/nutrition/hoy?person=PSN-00001');
 });
 

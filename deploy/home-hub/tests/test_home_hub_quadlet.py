@@ -11,14 +11,14 @@ def _network_value() -> str:
     return lines[0].removeprefix('Network=')
 
 
-def test_hub_quadlet_publishes_only_loopback_and_uses_narrow_pasta_forwards():
+def test_hub_quadlet_publishes_only_loopback_and_forwards_exactly_four_ports():
     assert QUADLET.count('PublishPort=') == 1
     assert 'PublishPort=127.0.0.1:9940:3000' in QUADLET
     network = _network_value()
     assert network.startswith('pasta:')
     options = network.removeprefix('pasta:').split(',')
     forwarded = {options[i + 1] for i, option in enumerate(options) if option == '-T'}
-    assert forwarded == {'9933', '9930', '9938'}
+    assert forwarded == {'9933', '9930', '9941', '9938'}
     assert options.count('-T') == len(forwarded)
     assert len(options) == 2 * len(forwarded)
     assert 'Network=host' not in QUADLET
@@ -31,6 +31,8 @@ def test_hub_quadlet_is_live_and_does_not_embed_upstream_secrets():
     assert 'HOME_HUB_NUTRITION_BASE_URL=http://127.0.0.1:9930' in QUADLET
     assert 'HOME_HUB_HEALTH_BASE_URL=http://127.0.0.1:9938' in QUADLET
     assert 'HOME_HUB_PUBLIC_ORIGIN=https://bff.home.episteck.com' in QUADLET
+    assert 'Environment=HOME_HUB_FINANCE_BASE_URL=http://127.0.0.1:9941' in QUADLET
+    assert 'HOME_HUB_FINANCE_PERSON_IDS' not in QUADLET
     assert 'TOKEN=' not in QUADLET
     assert 'SECRET=' not in QUADLET
 
@@ -43,10 +45,14 @@ def test_hub_quadlet_definition_is_not_activated_by_repo_files():
 def test_deployment_runbook_contains_unrun_live_isolation_proofs():
     runbook = (ROOT / 'README.md').read_text(encoding='utf-8')
     assert 'VERIFY LIVE gate' in runbook
-    assert f'--network {_network_value()} ' in runbook
-    assert '[9931,9932,9934,9939]' in runbook
-    assert '127.0.0.1:9930/health' in runbook
-    assert '127.0.0.1:9938/health' in runbook
+    gate = runbook.split('## Pre-rollout VERIFY LIVE gate', 1)[1].split('\n## ', 1)[0]
+    networks = [word for word in gate.split() if word.startswith('pasta:')]
+    assert networks and set(networks) == {_network_value()} == {'pasta:-T,9933,-T,9930,-T,9941,-T,9938'}
+    assert '[9931,9932,9934,9935,9939]' in gate
+    assert '127.0.0.1:9930/health' in gate
+    assert '127.0.0.1:9938/health' in gate
+    assert '127.0.0.1:9941/dashboard' in gate
+    assert 'HOME_HUB_FINANCE_PERSON_IDS' in runbook
     assert 'HOST_PUBLIC_IP:9940' in runbook
 
 

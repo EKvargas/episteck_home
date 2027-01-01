@@ -239,8 +239,8 @@ Editorial Ledger adds a hand-drawn ink circle (`.ledger-ink-circle`, an irregula
 - Mono 0.72-0.75rem, weight 600, `--olin-badge-bg` fill, `--olin-badge-text` text, 1px border, 0.375-0.4rem radius.
 
 ### Navigation
-- Spanish labels: Inicio, Memoria, Nutrición (`ForkKnife` icon), Salud, Calendario, Ajustes. In the bottom nav the current tab is text-main at weight 700.
-- Sidebar items: pill radius, muted text, 0.95rem; hover fills `--olin-surface-card-hover`; active state is card fill, main text, weight 600, elevation shadow and 1px border. Brand motif is a 14px ring in the accent. Mobile bottom nav: 60px, card fill, blur, top hairline, icon over 0.75rem label (with larger text the labels grow until the five fill the bar).
+- Spanish labels: Inicio, Finanzas (`Wallet` icon), Memoria, Nutrición (`ForkKnife` icon), Salud, Calendario, Ajustes. Finanzas is shown only to an owner (`HOME_HUB_FINANCE_PERSON_IDS`); Calendario is only in the sidebar. So the bottom nav has six entries for an owner and five for everybody else, and the six labels fit at 360px. In the bottom nav the current tab is text-main at weight 700.
+- Sidebar items: pill radius, muted text, 0.95rem; hover fills `--olin-surface-card-hover`; active state is card fill, main text, weight 600, elevation shadow and 1px border. Brand motif is a 14px ring in the accent. Mobile bottom nav: 60px, card fill, blur, top hairline, icon over 0.75rem label (with larger text the labels grow until the names fill the bar).
 - Page-level links on nutrition: underlined, 600, 44px tall, current page is text-main at 700 with a 3px accent underline (Hoy · Días tabs).
 - Disclosures (Hoy's meals, Fuentes and vitamin groups, Perfil's Historial, the ayuda examples): native `<details>` with the marker hidden and a Phosphor `CaretRight` (aria-hidden, muted) that turns 90° when open, on a summary at least 44px tall.
 

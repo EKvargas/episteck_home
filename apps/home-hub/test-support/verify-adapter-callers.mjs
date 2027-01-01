@@ -11,9 +11,10 @@ import { pathToFileURL } from 'node:url';
 
 export const ALLOWED_ADAPTER_IMPORTERS = ['src/app/nutrition/perfil/LiveProfilePanel.tsx', 'src/app/health/perfil/LiveChoicePanel.tsx'];
 /**
- * Each area's reads are pairs: one server adapter, one loader only that adapter may reach. An adapter without a
+ * Each private read is a pair: one server adapter, one loader only that adapter may reach. An adapter without a
  * loader leaves `loader` and `loaderPattern` out. A route handler named in `allowed` may import that adapter and
- * nothing else of its area. `callsNothing`: what stands behind that adapter gets its reads from another one.
+ * nothing else of its area. `calls`: the services that its loader may call; none when it gets its reads from
+ * another adapter.
  */
 export const PAIRS = [
   {
@@ -23,6 +24,7 @@ export const PAIRS = [
     loader: 'src/integration/nutrition/profile-loader.ts',
     adapterPattern: /profile\.server/,
     loaderPattern: /profile-loader/,
+    calls: ['svc-nutrition'],
     allowed: ALLOWED_ADAPTER_IMPORTERS,
   },
   {
@@ -32,6 +34,7 @@ export const PAIRS = [
     loader: 'src/integration/nutrition/diary-loader.ts',
     adapterPattern: /diary\.server/,
     loaderPattern: /diary-loader/,
+    calls: ['svc-nutrition'],
     allowed: ['src/app/nutrition/hoy/LiveTodayPanel.tsx'],
   },
   {
@@ -41,6 +44,7 @@ export const PAIRS = [
     loader: 'src/integration/nutrition/period-loader.ts',
     adapterPattern: /period\.server/,
     loaderPattern: /period-loader/,
+    calls: ['svc-nutrition'],
     allowed: [
       'src/app/nutrition/dias/LivePeriodPanel.tsx',
       'src/app/nutrition/hoy/LiveWeeklyPanel.tsx',
@@ -54,6 +58,7 @@ export const PAIRS = [
     loader: 'src/integration/health/health-loader.ts',
     adapterPattern: /(?<![\w-])health\.server(?![\w-])/,
     loaderPattern: /(?<![\w-])health-loader(?![\w-])/,
+    calls: ['svc-health'],
     allowed: [
       'src/app/health/LiveTodayPanel.tsx',
       'src/app/health/dias/LiveDaysPanel.tsx',
@@ -75,6 +80,7 @@ export const PAIRS = [
     loader: 'src/integration/health/health-write.ts',
     adapterPattern: /(?<![\w-])health-write\.server(?![\w-])/,
     loaderPattern: /(?<![\w-])health-write(?![\w-]|\.server)/,
+    calls: ['svc-health'],
     allowed: ['src/app/api/health/draft/route.ts', 'src/app/api/health/confirm/route.ts'],
   },
   {
@@ -85,8 +91,8 @@ export const PAIRS = [
     loader: 'src/integration/health/fill-read.ts',
     adapterPattern: /(?<![\w-])fill-read\.server(?![\w-])/,
     loaderPattern: /(?<![\w-])fill-read(?![\w-]|\.server)/,
+    calls: [],
     allowed: ['src/app/api/health/fill/route.ts'],
-    callsNothing: true,
   },
   {
     // One profile, saved in Nutrition and in Health.
@@ -96,7 +102,20 @@ export const PAIRS = [
     loader: 'src/integration/person/mode-write.ts',
     adapterPattern: /(?<![\w-])mode-write\.server(?![\w-])/,
     loaderPattern: /(?<![\w-])mode-write(?![\w-]|\.server)/,
+    calls: ['svc-health', 'svc-nutrition'],
     allowed: ['src/app/api/profile/draft/route.ts', 'src/app/api/profile/confirm/route.ts'],
+  },
+  {
+    name: 'finance',
+    area: 'finance',
+    adapter: 'src/integration/finance/finance.server.ts',
+    loader: 'src/integration/finance/finance-loader.ts',
+    adapterPattern: /finance\.server/,
+    loaderPattern: /finance-loader/,
+    calls: ['svc-finance'],
+    allowed: ['src/app/finance/LiveFinancePanel.tsx'],
+    // It reads the signed-in person only, so it is given no context to check.
+    takesNoPerson: true,
   },
 ];
 /**
@@ -104,6 +123,12 @@ export const PAIRS = [
  * loaders of PAIRS only the two modules that define these functions name them.
  */
 const CALLS = /\b(?:callService|mintDelegation|mintNutritionDelegation)\b/g;
+/** Each service by its name, and by what Nutrición calls its own. */
+const SERVICES = {
+  'svc-nutrition': /['"`]svc-nutrition['"`]|\b(?:mintNutritionDelegation|NUTRITION_AUDIENCE)\b/,
+  'svc-finance': /['"`]svc-finance['"`]/,
+  'svc-health': /['"`]svc-health['"`]/,
+};
 const CALLS_DEFINED_IN = ['src/integration/home/delegation.ts', 'src/integration/nutrition/nutrition-delegation.ts'];
 /** The path of an import that ends in a route handler, or in a test. */
 const ROUTE_PATH = /['"`](?:\.{1,2}|@)\/(?:[^'"`\n]*\/)?route(?:\.[cm]?[jt]sx?)?['"`]/;
@@ -113,6 +138,7 @@ const USE_CLIENT = /^\s*['"]use client['"]/m;
 /** The areas closed to route handlers and 'use server' modules: any module specifier that reaches into their directory. */
 const AREAS = [
   { area: 'nutrition', label: 'Nutrition', specifier: /['"][^'"\n]*\bnutrition\/[^'"\n]*['"]/g },
+  { area: 'finance', label: 'Finance', specifier: /['"][^'"\n]*\bfinance\/[^'"\n]*['"]/g },
   { area: 'health', label: 'Health', specifier: /['"][^'"\n]*\bhealth\/[^'"\n]*['"]/g },
   { area: 'person', label: 'Person', specifier: /['"][^'"\n]*\bperson\/[^'"\n]*['"]/g },
 ];
@@ -131,7 +157,8 @@ async function walk(directory) {
 
 /**
  * Static proof that each server adapter is reachable only from the server components it names, each loader
- * only through its adapter's context check, and the calls behind them only from the loaders.
+ * only through its adapter, and the calls behind them only from the loaders, each to its own services. An
+ * adapter that is given a person checks the context first.
  */
 export async function findViolations(root, pairs = PAIRS) {
   const violations = [];
@@ -141,8 +168,14 @@ export async function findViolations(root, pairs = PAIRS) {
     if (/\.test\.(ts|tsx)$/.test(rel)) continue;
     const text = await readFile(file, 'utf8');
 
-    if (!CALLS_DEFINED_IN.includes(rel) && !pairs.some((pair) => pair.loader === rel && !pair.callsNothing)) {
-      for (const name of new Set(text.match(CALLS))) violations.push(`${rel}: uses ${name}; only the loaders may`);
+    if (!CALLS_DEFINED_IN.includes(rel)) {
+      const calls = pairs.find((pair) => pair.loader === rel)?.calls ?? [];
+      if (calls.length === 0) {
+        for (const name of new Set(text.match(CALLS))) violations.push(`${rel}: uses ${name}; only the loaders may`);
+      }
+      for (const [service, pattern] of Object.entries(SERVICES)) {
+        if (pattern.test(text) && !calls.includes(service)) violations.push(`${rel}: names ${service}, which it may not call`);
+      }
     }
     if (ROUTE_PATH.test(text)) violations.push(`${rel}: a route handler is for the browser; no module may import one`);
     if (TEST_PATH.test(text)) violations.push(`${rel}: imports a test file, whose own imports are not checked`);
@@ -150,6 +183,15 @@ export async function findViolations(root, pairs = PAIRS) {
     const ownPair = pairs.find((pair) => pair.adapter === rel);
     if (ownPair) {
       seenAdapters.add(ownPair.name);
+      for (const pair of pairs.filter((other) => other !== ownPair)) {
+        if (pair.area !== ownPair.area && pair.adapterPattern.test(text)) {
+          violations.push(`${rel}: imports ${fileName(pair.adapter)}, which is of another area`);
+        }
+        if (pair.loader && pair.loaderPattern.test(text)) {
+          violations.push(`${rel}: imports ${fileName(pair.loader)}; only ${fileName(pair.adapter)} may`);
+        }
+      }
+      if (ownPair.takesNoPerson) continue;
       const beforeEachRead = text.split('cookies()').slice(0, -1);
       if (!text.includes('assertIssuedContext(') || beforeEachRead.some((part) => !part.includes('assertIssuedContext('))) {
         violations.push(`${rel}: must call assertIssuedContext(...) before reading cookies`);
@@ -167,7 +209,7 @@ export async function findViolations(root, pairs = PAIRS) {
         violations.push(`${rel}: a client component must never import ${adapterName}`);
       }
       if (pair.loader && rel !== pair.loader && pair.loaderPattern.test(text)) {
-        violations.push(`${rel}: imports ${fileName(pair.loader)}; only ${adapterName} may, after assertIssuedContext`);
+        violations.push(`${rel}: imports ${fileName(pair.loader)}; only ${adapterName} may`);
       }
     }
     for (const { area, label, specifier } of AREAS) {

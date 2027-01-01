@@ -40,7 +40,7 @@ agent (step 5, the last one) until the steps before it are done:
 
 1. **Firewall rule for the Health API port 9938.** `episteck-gateway.nft` does not restrict it
    yet, so any local user could reach it. The rule needs the uid of its only allowed caller, the
-   Hub.
+   Hub (`HOME_HUB_UID`, already in the policy for 9941).
 2. **Port check for 9938 and 9939.** Confirm that nothing else listens on either port and that
    the host publishes both on `127.0.0.1` only (inside the container both listen on all
    addresses).
@@ -121,14 +121,15 @@ useradd -m t && su t -c 'python3 -m pytest -q -p no:cacheprovider \
 ```
 
 The `ubuntu:26.04` container run is **still to do before step 3.3** of the per-person rollout.
-The WSL run above does not satisfy that precondition. Command (same tests, the node's OS, run
-as `t`):
+The WSL run above does not satisfy that precondition. Command (the same tests plus those of
+the Finance dashboard listener, the node's OS, run as `t`):
 
 ```bash
 docker run --rm -v "$(pwd -W):/src:ro" -w /src ubuntu:26.04 bash -c \
   "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nginx python3 python3-pytest >/dev/null \
    && useradd -m t && su t -c 'python3 -m pytest -q -p no:cacheprovider \
-   deploy/gateway/tests/test_gateway_integration.py deploy/gateway/tests/test_gateway_lifecycle.py'"
+   deploy/gateway/tests/test_gateway_integration.py deploy/gateway/tests/test_gateway_lifecycle.py \
+   deploy/gateway/tests/test_finance_dashboard_path.py'"
 ```
 
 ## nftables OUTPUT policy
@@ -152,6 +153,10 @@ The Finance API `127.0.0.1:9935` (B11 finding F1, 2026-11-15) is reachable only 
 the rendered numeric `www-data` UID, because nginx serves the public PSD2 callback
 (`/finance/connect/callback`). Every other local user is dropped, Hermes included.
 Operator health checks therefore run as `www-data` (`bringup.sh verify` does).
+
+nginx's dashboard listener `127.0.0.1:9941` (ADR-0019) is reachable only by the
+rendered numeric `svc-home-hub` UID; `render-nft.sh` resolves `id -u svc-home-hub`
+and fails if that user does not exist. See "Finance dashboard path" below.
 
 After the coordinated runtime cutover, load only this table, and only through the
 boot file and its unit (next section). Never run `nft -f` on the rendered file by hand:
@@ -214,6 +219,36 @@ Expected: Hermes reaches `9934`; the ordinary alternate user is denied there;
 Hermes and `svc-home-bff` are denied direct `9931/9932`; the gateway user reaches
 both direct MCP ports (an MCP HTTP error is acceptable, connection refusal is
 not). On rollback, restore the previous boot file and restart episteck-gateway-nft.service. Never delete the table at runtime (that drops every rule until the next boot) and never flush the global ruleset. The coordinated rollout in `deploy/home-bff/README.md` keeps the previous boot file as `/etc/episteck/nft/episteck-gateway.nft.old` before installing the new one; after restoring it, compare its sha256 with the recorded one.
+
+## Finance dashboard path (ADR-0019)
+
+`nginx-finance-dashboard.conf` belongs to the node's **system** nginx (`www-data`), not
+to the gateway instance above. It serves `GET /dashboard` on `127.0.0.1:9941` from
+`127.0.0.1:9935/dashboard` and answers 404 to every other path and method. nginx itself
+answers some requests earlier, for example 413 to a body over 1 KB, 405 to `TRACE` and
+`CONNECT`, 400 to a malformed one. None of them reaches Finance. Not yet installed.
+
+Install it with [the Finance page's runbook](../../docs/runbooks/finance-hub.md): the nft rule
+first (stage 2), so that the listener is never open to other local users, then the listener
+(stage 3). Its configuration is tested as root, because it belongs to the system nginx.
+
+Probe as the actual Unix users:
+
+```bash
+sudo -u svc-home-hub curl --max-time 3 -i http://127.0.0.1:9941/dashboard
+sudo -u svc-home-hub curl --max-time 3 -i http://127.0.0.1:9941/overview
+sudo -u svc-home-hub curl --max-time 3 -i -X POST http://127.0.0.1:9941/dashboard
+sudo -u svc-home-hub curl --max-time 3 http://127.0.0.1:9935/health
+sudo -u home-agent curl --max-time 3 http://127.0.0.1:9941/dashboard
+sudo -u www-data curl --max-time 3 http://127.0.0.1:9941/dashboard
+```
+
+Expected: `svc-home-hub` gets 401 on `GET /dashboard` (no delegation was sent) and 404 on
+`/overview` and on `POST`, and times out on `9935` (dropped). `home-agent` and `www-data`
+time out on `9941` (dropped).
+
+Rollback, in this order (stage 9 of the runbook): the Hub's previous Quadlet, so that the Hub
+never calls a listener that is gone; then the listener; then the previous nft boot file.
 
 ## Hermes shows "Home MCP not connected" (2026-10-10)
 

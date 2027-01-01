@@ -16,6 +16,8 @@ const GOOD_HEALTH_WRITE_SERVER = "import 'server-only';\nimport { answerWrite } 
 const GOOD_FILL_READ_SERVER = "import 'server-only';\nimport { answerFill } from './fill-read';\nimport { readHealthDay } from './health.server';\nexport async function readFillAgain(context) {\n  assertIssuedContext(context);\n  return readHealthDay(context);\n}\n";
 const GOOD_MODE_WRITE_SERVER = "import 'server-only';\nimport { answerProfile } from './mode-write';\nexport async function writeProfile(context) {\n  assertIssuedContext(context);\n  return cookies();\n}\n";
 const PERIOD_ALLOWED = 'src/app/nutrition/dias/LivePeriodPanel.tsx';
+const GOOD_FINANCE_SERVER = "import 'server-only';\nimport { loadFinanceDashboard } from './finance-loader';\nexport async function readFinanceDashboard() {\n  return loadFinanceDashboard(cookies());\n}\n";
+const FINANCE_ALLOWED = 'src/app/finance/LiveFinancePanel.tsx';
 const DIARY_ALLOWED = 'src/app/nutrition/hoy/LiveTodayPanel.tsx';
 
 async function tree(files) {
@@ -36,6 +38,7 @@ async function violationsFor(files) {
     'src/integration/health/health-write.server.ts': GOOD_HEALTH_WRITE_SERVER,
     'src/integration/health/fill-read.server.ts': GOOD_FILL_READ_SERVER,
     'src/integration/person/mode-write.server.ts': GOOD_MODE_WRITE_SERVER,
+    'src/integration/finance/finance.server.ts': GOOD_FINANCE_SERVER,
     ...files,
   });
   try { return await findViolations(root); } finally { await rm(root, { recursive: true, force: true }); }
@@ -78,7 +81,7 @@ test('the allowed importer must not be a client component', async () => {
 });
 
 test('profile.server.ts must verify the context before reading cookies', async () => {
-  const root = await tree({ 'src/integration/nutrition/diary.server.ts': GOOD_DIARY_SERVER, 'src/integration/nutrition/period.server.ts': GOOD_PERIOD_SERVER, 'src/integration/health/health.server.ts': GOOD_HEALTH_SERVER, 'src/integration/health/health-write.server.ts': GOOD_HEALTH_WRITE_SERVER, 'src/integration/health/fill-read.server.ts': GOOD_FILL_READ_SERVER, 'src/integration/person/mode-write.server.ts': GOOD_MODE_WRITE_SERVER, 'src/integration/nutrition/profile.server.ts': "export async function readNutritionProfile(context) {\n  const c = cookies();\n  assertIssuedContext(context);\n}\n" });
+  const root = await tree({ 'src/integration/nutrition/diary.server.ts': GOOD_DIARY_SERVER, 'src/integration/nutrition/period.server.ts': GOOD_PERIOD_SERVER, 'src/integration/health/health.server.ts': GOOD_HEALTH_SERVER, 'src/integration/health/health-write.server.ts': GOOD_HEALTH_WRITE_SERVER, 'src/integration/health/fill-read.server.ts': GOOD_FILL_READ_SERVER, 'src/integration/person/mode-write.server.ts': GOOD_MODE_WRITE_SERVER, 'src/integration/finance/finance.server.ts': GOOD_FINANCE_SERVER, 'src/integration/nutrition/profile.server.ts': "export async function readNutritionProfile(context) {\n  const c = cookies();\n  assertIssuedContext(context);\n}\n" });
   try { assert.equal((await findViolations(root)).length, 1); } finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -172,6 +175,7 @@ test('a tree with only profile.server.ts and diary.server.ts reports period.serv
     'src/integration/health/health-write.server.ts': GOOD_HEALTH_WRITE_SERVER,
     'src/integration/health/fill-read.server.ts': GOOD_FILL_READ_SERVER,
     'src/integration/person/mode-write.server.ts': GOOD_MODE_WRITE_SERVER,
+    'src/integration/finance/finance.server.ts': GOOD_FINANCE_SERVER,
   });
   try {
     const v = await findViolations(root);
@@ -401,6 +405,7 @@ test('a tree without health.server.ts reports it as missing', async () => {
     'src/integration/health/health-write.server.ts': GOOD_HEALTH_WRITE_SERVER,
     'src/integration/health/fill-read.server.ts': GOOD_FILL_READ_SERVER,
     'src/integration/person/mode-write.server.ts': GOOD_MODE_WRITE_SERVER,
+    'src/integration/finance/finance.server.ts': GOOD_FINANCE_SERVER,
   });
   try {
     const v = await findViolations(root);
@@ -466,4 +471,102 @@ test('a production module may not import a test, whose own imports nobody checks
     assert.deepEqual(v, ['src/app/other/page.tsx: imports a test file, whose own imports are not checked'], text);
   }
   assert.deepEqual(await violationsFor({ 'src/app/other/save.test.ts': USES_WRITE, 'src/app/other/more.test.ts': "import './save.test.ts';\n" }), []);
+});
+
+test('only LiveFinancePanel may import finance.server, and never as a client component', async () => {
+  const read = "import { readFinanceDashboard } from '@/integration/finance/finance.server';\n";
+  assert.deepEqual(await violationsFor({ [FINANCE_ALLOWED]: read }), []);
+  for (const file of ['src/app/finance/page.tsx', 'src/app/layout.tsx', 'src/components/features/finance/SummaryTab.tsx', PERIOD_ALLOWED]) {
+    const v = await violationsFor({ [file]: read });
+    assert.equal(v.length, 1, file);
+    assert.match(v[0], /imports finance\.server but is not an allowed importer/);
+  }
+  assert.equal((await violationsFor({ [FINANCE_ALLOWED]: `'use client';\n${read}` })).length, 1);
+  assert.equal((await violationsFor({ [FINANCE_ALLOWED]: "import { readDiaryPeriod } from '@/integration/nutrition/period.server';\n" })).length, 1);
+});
+
+test('finance-loader is reachable only through finance.server', async () => {
+  const load = "import { loadFinanceDashboard } from '@/integration/finance/finance-loader';\n";
+  for (const file of [FINANCE_ALLOWED, 'src/integration/finance/shortcut.ts']) {
+    const v = await violationsFor({ [file]: load });
+    assert.equal(v.length, 1, file);
+    assert.match(v[0], /finance-loader/);
+  }
+});
+
+test("a route handler or a 'use server' module that touches the finance integration is a violation", async () => {
+  const contract = "import { parseFinanceDashboard } from '@/integration/finance/finance-contract';\n";
+  assert.equal((await violationsFor({ 'src/app/api/finance/route.ts': contract })).length, 1);
+  assert.equal((await violationsFor({ 'src/actions.ts': `'use server';\n${contract}` })).length, 1);
+});
+
+test('a tree without finance.server.ts reports it as missing', async () => {
+  const root = await tree({
+    'src/integration/nutrition/profile.server.ts': GOOD_SERVER,
+    'src/integration/nutrition/diary.server.ts': GOOD_DIARY_SERVER,
+    'src/integration/nutrition/period.server.ts': GOOD_PERIOD_SERVER,
+    'src/integration/health/health.server.ts': GOOD_HEALTH_SERVER,
+    'src/integration/health/health-write.server.ts': GOOD_HEALTH_WRITE_SERVER,
+    'src/integration/health/fill-read.server.ts': GOOD_FILL_READ_SERVER,
+    'src/integration/person/mode-write.server.ts': GOOD_MODE_WRITE_SERVER,
+  });
+  try {
+    const v = await findViolations(root);
+    assert.equal(v.length, 1);
+    assert.match(v[0], /finance\.server\.ts: not found/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+// --- Finance and Salud stay out of each other's service ---
+
+const HEALTH_PANEL = 'src/app/health/LiveTodayPanel.tsx';
+const USES_FINANCE = "import { readFinanceDashboard } from '@/integration/finance/finance.server';\n";
+
+test('a page of Finance reads nothing of Salud, and a page of Salud nothing of Finance', async () => {
+  for (const [file, text, adapter] of [[FINANCE_ALLOWED, USES_HEALTH, 'health'], [HEALTH_PANEL, USES_FINANCE, 'finance']]) {
+    const v = await violationsFor({ [file]: text });
+    assert.equal(v.length, 1, file);
+    assert.match(v[0], new RegExp(`imports ${adapter}\\.server but is not an allowed importer`));
+  }
+});
+
+test('an adapter reaches neither an adapter of another area nor the loader of another adapter', async () => {
+  const finance = 'src/integration/finance/finance.server.ts';
+  const health = 'src/integration/health/health.server.ts';
+  for (const [file, text, said] of [
+    [finance, `${GOOD_FINANCE_SERVER}import { readHealthSummary } from '../health/health.server';\n`, /finance\.server\.ts: imports health\.server, which is of another area/],
+    [finance, `${GOOD_FINANCE_SERVER}import { loadHealthSummary } from '../health/health-loader';\n`, /finance\.server\.ts: imports health-loader; only health\.server may/],
+    [health, `${GOOD_HEALTH_SERVER}import { readFinanceDashboard } from '../finance/finance.server';\n`, /health\.server\.ts: imports finance\.server, which is of another area/],
+    [health, `${GOOD_HEALTH_SERVER}import { loadFinanceDashboard } from '../finance/finance-loader';\n`, /health\.server\.ts: imports finance-loader; only finance\.server may/],
+  ]) {
+    const v = await violationsFor({ [file]: text });
+    assert.equal(v.length, 1, text);
+    assert.match(v[0], said);
+  }
+});
+
+test('each loader calls only its own services: Finance never svc-health, Salud and the profile never svc-finance', async () => {
+  const calls = (service, from = '../home/delegation.ts') => `import { callService } from '${from}';\nexport const go = (o) => callService({ ...o, audience: '${service}' });\n`;
+  const LOADERS = {
+    'src/integration/finance/finance-loader.ts': ['svc-finance'],
+    'src/integration/health/health-loader.ts': ['svc-health'],
+    'src/integration/health/health-write.ts': ['svc-health'],
+    'src/integration/person/mode-write.ts': ['svc-health', 'svc-nutrition'],
+    'src/integration/nutrition/diary-loader.ts': ['svc-nutrition'],
+  };
+  for (const [file, own] of Object.entries(LOADERS)) {
+    for (const service of ['svc-finance', 'svc-health', 'svc-nutrition']) {
+      const v = await violationsFor({ [file]: calls(service) });
+      if (own.includes(service)) assert.deepEqual(v, [], `${file} ${service}`);
+      else assert.deepEqual(v, [`${file}: names ${service}, which it may not call`]);
+    }
+  }
+  // Nor by the name that Nutrición gives its own, nor through a module that hands the name over.
+  assert.deepEqual(
+    await violationsFor({ 'src/integration/finance/finance-loader.ts': "import { mintNutritionDelegation } from '../nutrition/nutrition-delegation.ts';\n" }),
+    ['src/integration/finance/finance-loader.ts: names svc-nutrition, which it may not call'],
+  );
+  for (const service of ['svc-finance', 'svc-health']) {
+    assert.equal((await violationsFor({ 'src/integration/home/services.ts': `export const TO = "${service}";\n` })).length, 1, service);
+  }
 });

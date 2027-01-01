@@ -1,10 +1,11 @@
 # Dedicated OUTPUT policy for the G1.6 gateway. Render the placeholders with the
-# numeric svc-home-gateway and www-data uids before syntax checking/loading. This
-# file never flushes or replaces unrelated nftables tables.
+# numeric svc-home-gateway, www-data, home-agent-ana and svc-home-hub uids before
+# syntax checking/loading. This file never flushes or replaces unrelated nftables tables.
 define HERMES_UID = 1003
 define ANA_UID = __HOME_AGENT_ANA_UID__
 define GATEWAY_UID = __SVC_HOME_GATEWAY_UID__
 define WWW_DATA_UID = __WWW_DATA_UID__
+define HOME_HUB_UID = __SVC_HOME_HUB_UID__
 
 table inet episteck_gateway {
     chain output {
@@ -26,5 +27,9 @@ table inet episteck_gateway {
         # callback route. No other local user, Hermes included (B11 finding F1).
         ip daddr 127.0.0.1 tcp dport 9935 meta skuid $WWW_DATA_UID accept
         ip daddr 127.0.0.1 tcp dport 9935 drop
+
+        # Only the Hub (svc-home-hub) may call nginx's read-only dashboard listener (ADR-0019).
+        ip daddr 127.0.0.1 tcp dport 9941 meta skuid $HOME_HUB_UID accept
+        ip daddr 127.0.0.1 tcp dport 9941 drop
     }
 }

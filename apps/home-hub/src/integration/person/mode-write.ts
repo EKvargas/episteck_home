@@ -120,10 +120,12 @@ const sessionError = (code: SafeUIErrorCode | undefined): WriteError => (
 );
 
 type Answer = { status: number; body: unknown } | WriteError;
-type Ask = (audience: DelegationAudience, path: string, send?: { json: string; method?: 'PUT' }) => Promise<Answer>;
+/** The services that keep a profile. No other one is called from here. */
+type ProfileService = Extract<DelegationAudience, 'svc-health' | 'svc-nutrition'>;
+type Ask = (audience: ProfileService, path: string, send?: { json: string; method?: 'PUT' }) => Promise<Answer>;
 
 /** One question to a service, about one person, with its own delegation. Without an answer it is SERVICE_UNAVAILABLE. */
-function asker(o: ProfileSource, bases: Record<DelegationAudience, string> & { bff: string }, cookieValue: string): Ask {
+function asker(o: ProfileSource, bases: Record<ProfileService, string> & { bff: string }, cookieValue: string): Ask {
   return async (audience, path, send) => {
     const called = await callService({
       audience, fetcher: o.fetcher, timeoutMs: o.timeoutMs, bffBaseUrl: bases.bff, cookieValue, baseUrl: bases[audience], path, ...send,

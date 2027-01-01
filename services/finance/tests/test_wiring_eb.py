@@ -122,6 +122,7 @@ def test_the_timer_entrypoint_passes_the_configured_cap(env, monkeypatch):
         monkeypatch.setenv(key, value)
     monkeypatch.setattr(wiring, "build_connectors", fake_build)
     monkeypatch.setattr("app.sync._default_ecb", lambda: None)
+    monkeypatch.setattr("app.sync._default_market", lambda: None)
     from app.sync import main
     assert main() == 0
     assert seen == {"eb_access_cap": 3}

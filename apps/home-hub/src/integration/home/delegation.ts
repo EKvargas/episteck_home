@@ -3,7 +3,7 @@ import type { SafeUIErrorCode } from '../state/SafeUIErrorCode.ts';
 import { discardBody, FETCH_TIMEOUT_MS, isAbortError } from '../state/fetch-timeout.ts';
 
 /** The domain services the Hub may call for a signed-in person. */
-export type DelegationAudience = 'svc-nutrition' | 'svc-health';
+export type DelegationAudience = 'svc-nutrition' | 'svc-finance' | 'svc-health';
 
 export const DELEGATION_HEADER = 'X-Episteck-Delegation';
 export const PERSON_ID = /^[A-Za-z0-9-]{1,64}$/;

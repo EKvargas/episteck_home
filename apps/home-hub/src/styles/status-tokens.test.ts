@@ -142,3 +142,13 @@ test('the main button of Salud: bg-canvas on badge-text reads at 4.5:1', () => {
     assert.ok(ratio >= 4.5, `${theme} bg-canvas on badge-text is ${fmt(ratio)}:1`);
   }
 });
+
+test('each theme has both chart colours with at least 3:1 on its card', () => {
+  for (const theme of THEMES) {
+    const { card } = surfaces(theme);
+    for (const name of ['--olin-chart-1', '--olin-chart-2']) {
+      const ratio = contrast(token(theme, name), card);
+      assert.ok(ratio >= 3, `${theme} ${name} on card is ${fmt(ratio)}:1`);
+    }
+  }
+});

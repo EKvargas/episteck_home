@@ -1,8 +1,9 @@
 """EXPLAIN_INCOMING: who sent an incoming payment (spec §6.4, §7 F3).
 
-The question and its options live here so that the matcher and the corrections (a reversed
-BANK receipt asks again) share them without importing each other. The caller owns the
-transaction. Payloads never carry an IBAN or a hash.
+The question, its options and which payments it is about live here so that the matcher, the
+corrections (a reversed BANK receipt asks again) and the ties (``links``: a freed payment)
+share them without importing each other. The caller owns the transaction. Payloads never carry
+an IBAN or a hash.
 """
 from __future__ import annotations
 
@@ -10,11 +11,13 @@ from .. import domain
 from ..money import format_minor
 from ..store.receivables_repo import IGNORE, ReceivablesRepository
 from .allocation import plan_allocation
+from .funding import is_history
 from .ledger import ValidationError
 from .model import (
     AllocationMethod, Counterparty, CounterpartyKind, MovementRoleKind, PendingItem, PendingKind,
 )
 from .pending import PendingQueue
+from .receipts import CURRENCIES
 from .text import description_key
 
 PAYERS = (CounterpartyKind.PERSON, CounterpartyKind.FUND)
@@ -45,6 +48,29 @@ def sender_text(counterparty_name: str, remittance: str) -> str:
             break
     words = [w for w in text.split() if not w.endswith("#")]
     return " ".join(words)[:SENDER_CHARS].rstrip()
+
+
+def is_unsettled(repo: ReceivablesRepository, conn, ws: str, root: str, start: int) -> bool:
+    """The matcher still looks into this movement (its ROOT id): it is not from before go-live
+    (``start``; ``is_history``, R59/R65), and no role, funding, receipt or link says what it
+    was."""
+    return not (is_history(repo, conn, ws, root, start)
+                or repo.movement_role(conn, root) is not None
+                or repo.live_funding_for_movement(conn, root) is not None
+                or repo.live_receipt_for_movement(conn, root) is not None
+                or repo.movement_link(conn, root) is not None)
+
+
+def is_watched_credit(repo: ReceivablesRepository, conn, ws: str, mv: domain.Movement) -> bool:
+    """Money that came in, posted (R58), on an account the owner has watched."""
+    return (mv.amount_minor > 0 and mv.status is domain.MovementStatus.BOOKED
+            and mv.currency in CURRENCIES and mv.account_id in repo.watched_accounts(conn, ws))
+
+
+def is_own_transfer(repo: ReceivablesRepository, conn, ws: str, mv: domain.Movement) -> bool:
+    """It came from another account of the owner."""
+    return bool(mv.counterparty_iban_hash
+                and mv.counterparty_iban_hash in repo.own_hashes(conn, ws))
 
 
 def active_partners(repo: ReceivablesRepository, conn, ws: str) -> list[Counterparty]:

@@ -14,6 +14,8 @@ from typing import Any
 from ..store.receivables_repo import ReceivablesRepository
 from .model import RESURFACE_AFTER, PendingItem, PendingKind
 
+AUTO_RESOLUTION = "auto:settled"  # the data answered the question, not the owner
+
 
 class UnknownPending(Exception):
     def __init__(self, code: str) -> None:

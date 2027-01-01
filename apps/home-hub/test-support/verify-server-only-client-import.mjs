@@ -25,6 +25,7 @@ const PROBES = [
   ['@/integration/health/health-write.server', 'writeHealth'],
   ['@/integration/health/fill-read.server', 'readFillAgain'],
   ['@/integration/person/mode-write.server', 'writeProfile'],
+  ['@/integration/finance/finance.server', 'readFinanceDashboard'],
 ];
 
 for (const [modulePath, exportName] of PROBES) {

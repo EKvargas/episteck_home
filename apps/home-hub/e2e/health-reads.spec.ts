@@ -806,7 +806,7 @@ test('a read for somebody else that never comes can be asked for again, also whe
   const choice = page.getByRole('heading', { name: 'Perfil', exact: true });
   await expect(choice).toBeVisible();
   // Another one of the family takes the phone.
-  await signIn(page, 'care', run, '-other-viewer');
+  await signIn(page, 'care', run, '-other-alone');
   const reads = await holdReads(page, /\/health\/perfil/);
   await comeBack(page);
   await expect.poll(reads.count).toBe(1);

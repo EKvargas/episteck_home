@@ -38,6 +38,15 @@ _COMMANDS: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {
     "reverse": ("propose_reverse", ("ref", "reason"), ()),
     "reallocate": ("propose_reallocate", ("receipt_ref", "allocations"), ()),
     "held_cash": ("mark_held_cash", ("counterparty", "amount", "currency"), ()),
+    "keep_in_pot": ("propose_keep_in_pot", ("exchange_ref", "pot"),
+                    ("new_pot", "place", "kept_on")),
+    "pay_from_pot": ("propose_pay_from_pot", ("pot", "amount", "currency", "description"),
+                     ("paid_on", "payment")),
+    "pot_place": ("propose_pot_place", ("pot", "place"), ()),
+    "other_debt": ("propose_debt", ("who", "direction", "amount", "currency"),
+                   ("started_on", "monthly_amount", "ends_on", "note", "payments")),
+    "other_debt_entry": ("propose_debt_entry", ("debt_ref", "kind", "amount"),
+                         ("on", "note", "payment")),
 }
 
 

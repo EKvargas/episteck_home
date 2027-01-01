@@ -53,6 +53,8 @@ class Settings:
     secrets_dir: str | None = None
     eb_access_cap: int = 4
     description_rules: bool = False  # I2: payer rules keyed by a bank description (spike S2)
+    # whom the owner's exchange lines without a note are help for: a private name
+    default_help_person: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -65,4 +67,5 @@ class Settings:
             eb_access_cap=_access_cap(env.get("FINANCE_EB_ACCESS_CAP", "4")),
             description_rules=_flag("FINANCE_DESCRIPTION_RULES",
                                     env.get("FINANCE_DESCRIPTION_RULES", "off")),
+            default_help_person=env.get("FINANCE_DEFAULT_HELP_PERSON", "").strip() or None,
         )

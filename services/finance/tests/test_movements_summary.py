@@ -2,19 +2,26 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from datetime import date, timedelta
+
+import pytest
 
 from app import domain
 from app.movements.help import help_items
 from app.movements.model import HelpItem, Interpretation, Kind, Period
+from app.movements.service import MovementsService
 from app.movements.summary import summarize
 from app.movements.views import movement_line
 from app.receivables.funding import create_funding
 from app.receivables.ledger import LineInput
-from app.receivables.model import OWNER, EntryKind, LedgerEntry
+from app.receivables.model import OWNER, CounterpartyKind, EntryKind, LedgerEntry
+from app.receivables.pots import keep_exchange, undo_pot_move
 from tests.support import make_account
 from tests.test_receivables_matcher import D13, D14, D15, WS, Env
+from tests.test_receivables_service import DELEG, NOW
+from tests.test_receivables_service import Env as ServiceEnv
 
 TODAY = date(2026, 11, 20)
 PERIOD = Period(date(2026, 11, 1), date(2026, 11, 30), "2026-11")
@@ -31,10 +38,10 @@ def _funded(tmp_path, status=domain.MovementStatus.BOOKED, mid="m1", amount=-910
     return env, funding
 
 
-def _items(env):
+def _items(env, default_help=None):
     with env.repo.read() as c:
         facts = env.repo.interpretation_facts(c, WS)
-        return facts, help_items(env.repo, c, WS, facts)
+        return facts, help_items(env.repo, c, WS, facts, default_help)
 
 
 def test_exchange_parts_split_owner_share_by_usd_and_sum_exactly(tmp_path):
@@ -78,6 +85,143 @@ def test_exchange_parts_extra_cent_follows_exchange_number_then_line_order(tmp_p
 def test_exchange_parts_wait_for_booked_payments(tmp_path):
     env, _ = _funded(tmp_path, status=domain.MovementStatus.PENDING)
     assert _items(env)[1] == []
+
+
+def _noted(tmp_path, *notes):
+    """One funded exchange with one owner line of 10.00 USD per note."""
+    env = Env(tmp_path)
+    with env.repo.tx() as c:
+        ex = env.exchange(c, lines=[LineInput(OWNER, 1000, beneficiary_note=n) for n in notes])
+        env.move(c, "m1", -9100, D14)
+        create_funding(env.repo, c, WS, ["m1"], [ex.id], env.q, env.now)
+    return env
+
+
+@pytest.mark.parametrize("name", ["familiar b", "  FAMILIAR B ", "Famíliar B", "la prima"])
+def test_blank_note_is_help_for_the_default_person(tmp_path, name):
+    env = _noted(tmp_path, None, "  ")
+    with env.repo.tx() as c:  # an alias of Familiar B besides the label
+        c.execute("INSERT INTO counterparty_alias(workspace_id,alias,counterparty_id) "
+                  "VALUES(?,?,?)", (WS, "la prima", "b"))
+    assert [(i.source, i.about) for i in _items(env, default_help=name)[1]] == [
+        ("exchange_help", "Familiar B"), ("exchange_help", "Familiar B")]
+    assert [(i.source, i.about) for i in _items(env)[1]] == [
+        ("exchange_own", None), ("exchange_own", None)]
+
+
+@pytest.mark.parametrize("note", ["yo", "Mío", " owner "])
+def test_owner_words_stay_own_spending(tmp_path, note):
+    env = _noted(tmp_path, note)
+    for default_help in (None, "Familiar B"):
+        assert [(i.source, i.about) for i in _items(env, default_help)[1]] == [
+            ("exchange_own", None)]
+
+
+def test_a_written_note_wins_over_the_default(tmp_path):
+    env = _noted(tmp_path, "familiar a", "Regalo de prueba")
+    assert [(i.source, i.about) for i in _items(env, default_help="Familiar B")[1]] == [
+        ("exchange_help", "Familiar A"), ("exchange_help", "Regalo de prueba")]
+
+
+@pytest.mark.parametrize("name", ["Nadie Sintetico", "Socio", "Fondo F"])
+def test_default_that_names_nobody_changes_nothing(tmp_path, caplog, name):
+    env = ServiceEnv(tmp_path)
+    with env.repo.tx() as c:
+        ex = env.exchange(c, lines=[LineInput(OWNER, 1000), LineInput("a", 1000)])
+        env.move(c, "m1", -1800, D14)
+        create_funding(env.repo, c, WS, ["m1"], [ex.id], env.q, env.now)
+    assert [(i.source, i.about) for i in _items(env, default_help=name)[1]] == [
+        ("exchange_own", None)]
+    svc = MovementsService(env.base, env.authz, WS, default_help=name, clock=lambda: NOW)
+    with caplog.at_level(logging.DEBUG):
+        first = svc.summary(DELEG, "2026-11")
+        assert first["ok"] and svc.summary(DELEG, "2026-11")["ok"]
+        assert svc.movements(DELEG)["ok"]
+    assert cur_block(first)["spending"]["exchange_own"]["amount_minor"] > 0
+    assert cur_block(first)["spending"]["exchange_help"]["amount_minor"] == 0
+    warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(warnings) == 1
+    assert name.casefold() not in caplog.text.casefold()
+
+
+def test_the_service_counts_nameless_lines_for_the_default_person(tmp_path, caplog):
+    env = ServiceEnv(tmp_path)
+    with env.repo.tx() as c:
+        ex = env.exchange(c, lines=[LineInput(OWNER, 1000), LineInput("a", 1000)])
+        env.move(c, "m1", -1800, D14)
+        create_funding(env.repo, c, WS, ["m1"], [ex.id], env.q, env.now)
+    svc = MovementsService(env.base, env.authz, WS, default_help="familiar b",
+                           clock=lambda: NOW)
+    block = cur_block(svc.summary(DELEG, "2026-11"))
+    assert [p["about"] for p in block["family_help"]["by_person"]] == ["Familiar B"]
+    assert block["spending"]["exchange_own"]["amount_minor"] == 0
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+def _kept(tmp_path, lines=(LineInput("a", 30000), LineInput(OWNER, 12000))):
+    """One exchange kept in the pot Fondo F on D15."""
+    env = Env(tmp_path)
+    with env.repo.tx() as c:
+        env.add(c, "f", "Fondo F", CounterpartyKind.FUND)
+        ex = env.exchange(c, lines=list(lines))
+        keep_exchange(env.repo, c, WS, ex.id, "f", D15, env.q, env.now)
+    return env
+
+
+def test_an_exchange_kept_in_a_pot_counts_in_usd_on_that_day(tmp_path):
+    env = _kept(tmp_path)
+    items = _items(env)[1]
+    assert [(i.currency, i.amount_minor, i.day, i.funding_ref) for i in items] == [
+        ("USD", 12000, D15, "W1")]
+    assert (items[0].source, items[0].about) == ("exchange_own", None)
+
+
+def test_a_kept_exchange_follows_the_note_rules_line_by_line(tmp_path):
+    env = _kept(tmp_path, lines=[
+        LineInput(OWNER, 1001), LineInput(OWNER, 2002, beneficiary_note="yo"),
+        LineInput(OWNER, 3003, beneficiary_note="familiar a"), LineInput("a", 30000)])
+    assert [(i.source, i.about, i.amount_minor, i.currency)
+            for i in _items(env, default_help="Familiar B")[1]] == [
+        ("exchange_help", "Familiar B", 1001, "USD"), ("exchange_own", None, 2002, "USD"),
+        ("exchange_help", "Familiar A", 3003, "USD")]
+
+
+def test_a_kept_exchange_without_owner_lines_gives_no_items(tmp_path):
+    env = _kept(tmp_path, lines=[LineInput("a", 30000)])
+    assert _items(env)[1] == []
+
+
+def test_an_undone_keep_gives_no_items(tmp_path):
+    env = _kept(tmp_path)
+    with env.repo.tx() as c:
+        undo_pot_move(env.repo, c, WS, "W1", "undo", env.q, env.now)
+    assert _items(env)[1] == []
+
+
+def test_an_exchange_kept_undone_and_then_funded_counts_once(tmp_path):
+    env = _kept(tmp_path, lines=LINES)
+    assert {(i.currency, i.funding_ref) for i in _items(env)[1]} == {("USD", "W1")}
+    with env.repo.tx() as c:
+        undo_pot_move(env.repo, c, WS, "W1", "undo", env.q, env.now)
+        env.move(c, "m1", -9100, D14)
+        create_funding(env.repo, c, WS, ["m1"], [env.repo.exchange_by_ref(c, WS, "C1").id],
+                       env.q, env.now)
+    items = _items(env)[1]
+    assert {(i.currency, i.funding_ref) for i in items} == {("EUR", "F1")}
+    (tmp_path / "paid").mkdir()
+    assert items == _items(_funded(tmp_path / "paid")[0])[1]  # as if never kept
+
+
+def test_funded_and_kept_exchanges_each_count_once(tmp_path):
+    env, _ = _funded(tmp_path)
+    funded = _items(env)[1]
+    with env.repo.tx() as c:
+        env.add(c, "f", "Fondo F", CounterpartyKind.FUND)
+        ex = env.exchange(c, lines=[LineInput(OWNER, 500)])
+        keep_exchange(env.repo, c, WS, ex.id, "f", D15, env.q, env.now)
+    items = _items(env)[1]
+    assert items[:2] == funded and {(i.currency, i.funding_ref) for i in funded} == {("EUR", "F1")}
+    assert [(i.currency, i.amount_minor, i.funding_ref) for i in items[2:]] == [("USD", 500, "W1")]
 
 
 def test_forgive_counts_in_its_month_and_reversal_in_its_own(tmp_path):
@@ -135,7 +279,8 @@ def test_summary_income_spending_net_and_help_breakdown():
     assert b["net"]["amount_minor"] == 100000 - 27140 and b["net"]["amount"] == "728.60"
     assert [(p["about"], p["amount_minor"]) for p in b["family_help"]["by_person"]] == [
         ("Familiar B", 3230), ("Familiar A", 3000)]
-    assert set(b["excluded"]) == {"own_transfers", "exchange", "partner_favor", "family", "fund"}
+    assert set(b["excluded"]) == {"own_transfers", "exchange", "partner_favor", "family", "fund",
+                                  "other_debt"}
 
 
 def test_summary_never_mixes_currencies():

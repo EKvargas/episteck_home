@@ -104,6 +104,16 @@ operational/domain truth. Physical placement, runtime and storage remain
 ownership into ordinary Home Control Plane persistence/DocTypes. B5 acceptance
 approves **no** runtime implementation.
 
+### The Hub's Finance page `[BUILT ON A BRANCH; NOT MERGED, NOT DEPLOYED]`
+The read behind it (`GET /dashboard` in Finance) is live since 2026-12-31. The page and its
+path (ADR-0019) are on the branch `feature/finance-page`. Next: review and merge, then the
+rollout by `docs/runbooks/finance-hub.md`, with the owner's OK at every stage. It is finished
+only when the owner has compared five figures with the chat and says yes; the record goes in
+`STATUS.md`.
+
+Not in this release: entering data on the page, spending by category, upcoming bills, and
+other people's finances.
+
 ### LLM Routing & Cost Management Gate `[FUTURE / PARALLEL]`
 Preserve a dedicated architecture gate for inference-provider routing, quota/cost
 management, BYOK/user-owned provider credentials, privacy-aware model eligibility, and

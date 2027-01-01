@@ -1,4 +1,9 @@
+import shutil
+import subprocess
+import sys
 from pathlib import Path
+
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -102,3 +107,84 @@ def test_health_mcp_port_is_reachable_only_by_the_gateway_uid():
     accept, drop = rules
     assert accept.endswith("meta skuid $GATEWAY_UID accept")
     assert drop.endswith("drop") and "skuid" not in drop
+
+
+# Every statement of the table, in order. nftables takes the first verdict in the chain, so
+# an added, removed or reordered line can open a port while each expected rule is still there.
+EXPECTED_TABLE = [
+    "table inet episteck_gateway {",
+    "chain output {",
+    "type filter hook output priority 0; policy accept;",
+    "ip daddr 127.0.0.1 tcp dport 9934 meta skuid $HERMES_UID accept",
+    "ip daddr 127.0.0.1 tcp dport 9934 drop",
+    "ip daddr 127.0.0.1 tcp dport 9937 meta skuid $ANA_UID accept",
+    "ip daddr 127.0.0.1 tcp dport 9937 drop",
+    "ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936, 9939 } meta skuid $GATEWAY_UID accept",
+    "ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936, 9939 } drop",
+    "ip daddr 127.0.0.1 tcp dport 9935 meta skuid $WWW_DATA_UID accept",
+    "ip daddr 127.0.0.1 tcp dport 9935 drop",
+    "ip daddr 127.0.0.1 tcp dport 9941 meta skuid $HOME_HUB_UID accept",
+    "ip daddr 127.0.0.1 tcp dport 9941 drop",
+    "}",
+    "}",
+]
+
+
+def _statements(text):
+    """The policy without comments and blank lines, whitespace normalised."""
+    lines = (" ".join(line.split("#", 1)[0].split()) for line in text.splitlines())
+    return [line for line in lines if line]
+
+
+def test_only_the_hub_reaches_9941():
+    statements = _statements(POLICY)
+    assert "define HOME_HUB_UID = __SVC_HOME_HUB_UID__" in statements
+    assert statements[statements.index(EXPECTED_TABLE[0]):] == EXPECTED_TABLE
+
+
+def _bash():
+    """Git for Windows bash on Windows (System32 bash.exe is WSL and cannot see C:/ paths)."""
+    if sys.platform != "win32":
+        return shutil.which("sh")
+    git = shutil.which("git")
+    if git:
+        # git.exe sits in <git>/cmd or <git>/mingw64/bin, depending on the calling shell.
+        for root in Path(git).resolve().parents[1:3]:
+            for rel in ("bin/bash.exe", "usr/bin/bash.exe"):
+                if (root / rel).is_file():
+                    return str(root / rel)
+    return None
+
+
+UIDS = {"svc-home-gateway": "991", "www-data": "33", "home-agent-ana": "992", "svc-home-hub": "993"}
+
+
+def _render(tmp_path, **overrides):
+    """Run render-nft.sh with a fake ``id``: a shell function shadows the command."""
+    shell = _bash()
+    if shell is None:
+        pytest.skip("no POSIX shell found")
+    uids = UIDS | {name.replace("_", "-"): value for name, value in overrides.items()}
+    arms = " ".join(f"{name}) echo '{uid}' ;;" for name, uid in uids.items())
+    out = tmp_path / "rendered.nft"
+    code = (f'id() {{ case "$2" in {arms} *) return 1 ;; esac; }}\n'
+            f"set -- deploy/gateway/episteck-gateway.nft '{out.as_posix()}'\n"
+            ". ./deploy/gateway/render-nft.sh\n")
+    result = subprocess.run([shell, "-c", code], cwd=ROOT.parents[1], capture_output=True, text=True)
+    return result, out
+
+
+def test_render_writes_the_hub_uid(tmp_path):
+    result, out = _render(tmp_path)
+    assert result.returncode == 0, result.stderr
+    rendered = out.read_text(encoding="utf-8")
+    assert "define HOME_HUB_UID = 993" in rendered
+    assert "__" not in rendered
+    assert "svc-home-hub uid=993" in result.stderr
+
+
+@pytest.mark.parametrize("uid", ["0", "1003", "991", "33", "992", "", "not-a-number"])
+def test_render_refuses_a_reserved_shared_or_invalid_hub_uid(tmp_path, uid):
+    result, out = _render(tmp_path, svc_home_hub=uid)
+    assert result.returncode == 2, result.stderr
+    assert not out.exists()

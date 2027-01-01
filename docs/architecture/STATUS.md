@@ -36,7 +36,7 @@ Details: [KAP-2 consolidation handoff](proposals/KNOWLEDGE_KAP2_CONSOLIDATION_HA
 | Hermes delegation gateway | ✅ live on `127.0.0.1:9934`; Home, Nutrition and Finance paths |
 | Home Hub (`svc-home-hub`, Nuremberg) | ✅ live; `/app/nutrition` shows the live Nutrition profile panel (F3c). Follow-ups #108/#109 live since 2026-11-07 (image `3b9a3dc`); signed-in banner check pending (owner). The Hoy page (`/app/nutrition/hoy`) merged, not deployed |
 | Ana's agent (`home-agent-ana`, Telegram, gateway `:9937`) | ⏳ merged, not deployed; the owner runs the rollout (`docs/runbooks/nutrition-r1-rollout.md`). The `ubuntu:26.04` gateway harness run is still open |
-| Olin Finance (`svc-finance`: API `:9935`, MCP `:9936`) | ✅ live since 2026-10-13; image `3edbc60` (I2) since 2026-11-20. Bank of America via SimpleFIN (2 accounts) since 2026-10-25; Sparkasse and Trade Republic cash via Enable Banking since 2026-11-07. Backed up nightly; sync timer at 06:20 and 18:20 UTC (#117). Live verification B11 passed 2026-11-08 (`FINANCE_I1_VALIDATION.md`) |
+| Olin Finance (`svc-finance`: API `:9935`, MCP `:9936`) | ✅ live since 2026-10-13; image `9b5e9a8` (movements, pots and other debts, the Hub page's read) since 2026-12-31. Bank of America via SimpleFIN (2 accounts) since 2026-10-25; Sparkasse and Trade Republic cash via Enable Banking since 2026-11-07. Backed up nightly; sync timer at 06:20 and 18:20 UTC (#117). Live verification B11 passed 2026-11-08 (`FINANCE_I1_VALIDATION.md`) |
 | Health (`svc-health`: API `:9938`, MCP `:9939`) | ⏳ built, not deployed: service, Home audience, mint and gateway route (ADR-0018). Steps before the first start: `deploy/gateway/README.md` |
 
 ## G1.5 final state — PASS
@@ -136,7 +136,11 @@ Decision: ADR-0016. Runbook: `docs/runbooks/finance-i2-exchanges.md`.
 | --- | --- |
 | I2 family currency exchanges (receivables ledger in svc-finance) | ✅ live since 2026-11-20 (image `3edbc60`; #140 fixed a Python 3.11 start-up crash). Olin skill and the `olin-finance-pending` cron (06:35 and 18:35 UTC) installed. ⏳ the owner's first load, then `watch-account` on the two receiving accounts |
 | Home refusals seen by Finance | 2026-11-20 17:03–22:41 UTC every delegated call was refused: an app install on the shared Frappe bench rewrote `sites/apps.txt` without `episteck_home`, because the app had no `patches.txt` (bench only keeps folders with `hooks.py`, `modules.txt` and `patches.txt`). Line restored on the host; the app now ships `patches.txt`, and runbook step 8 counts Home refusals daily |
-| `finance_movements` and `finance_summary` (I3 first slice: search, own income and spending, family help) | merged (#142), not deployed. Runbook: `docs/runbooks/finance-movements.md` |
+| `finance_movements` and `finance_summary` (I3 first slice: search, own income and spending, family help) | ✅ live since 2026-12-31 (#142; image `408ecc8`). The chat was not tested by the agent. Runbook: `docs/runbooks/finance-movements.md` |
+| Pots and debts apart from the exchanges (household ledger, plan 1: five chat tools, Olin skill 2.2.0) | ✅ live since 2026-12-31 (image `408ecc8`, skill 2.2.0, together with the movements tools). `FINANCE_DEFAULT_HELP_PERSON` is not set (optional); the chat was not tested by the agent. Runbook: `docs/runbooks/finance-household.md` |
+| `GET /dashboard`, the one owner-only read for the Hub's Finance page (total without money held for others and its trend, debts, pots, rate comparison, spending; Olin skill 2.3.0) | ✅ live since 2026-12-31 (#155; image `9b5e9a8`), reachable only by nginx until the page's path exists. Release: `docs/runbooks/finance-household.md` step 7 |
+| The Hub's Finance page (`/app/finance`, five tabs, only for the persons named on the node; its path to Finance on `127.0.0.1:9941`, ADR-0019) | ⏳ built on the branch `feature/finance-page`. Not merged, not deployed. Runbook: `docs/runbooks/finance-hub.md` |
+| Rollout record of the Finance page | Empty until the rollout: date, `main` commit, Hub image ID, the checks that passed, the owner's yes. No figures, names or person ids |
 
 ## G2 — approval recorded; onboarding not complete
 

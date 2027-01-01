@@ -50,6 +50,9 @@ function clearDocument() {
   History.prototype.replaceState.call(window.history, null, '', window.location.pathname);
 }
 
+/** The address may end in a slash (skipTrailingSlashRedirect), and the pathname keeps it. */
+const isOneOf = (pages: string[], pathname: string): boolean => pages.includes(pathname.replace(/\/+$/, '') || '/');
+
 const addressPath = (): string => window.location.pathname.slice(HUB_BASE_PATH.length) || '/';
 const addressKey = (): string => `${addressPath()}?${personQuery(new URLSearchParams(window.location.search))}`;
 
@@ -58,8 +61,12 @@ const addressKey = (): string => `${addressPath()}?${personQuery(new URLSearchPa
  * stays mounted but hidden, so that what somebody was writing survives a phone call, and also a check without an
  * answer, until one that is tried again ends well. If somebody else is there now, or nobody is, that page is gone.
  * `freshOnReturn`: pages about today, with nothing to write. They are read again, never the day they showed before.
+ * `closedOnReturn`: pages that leave the document while the session is checked, because not even hidden may anybody else
+ * have them. Nothing is written there, and they read again by themselves when they have to (FinanceAnswer).
  */
-export function AppProvider({ children, freshOnReturn = [] }: { children: ReactNode; freshOnReturn?: string[] }) {
+export function AppProvider({ children, freshOnReturn = [], closedOnReturn = [] }: {
+  children: ReactNode; freshOnReturn?: string[]; closedOnReturn?: string[];
+}) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -77,7 +84,8 @@ export function AppProvider({ children, freshOnReturn = [] }: { children: ReactN
   const pendingPersonIdRef = useRef<string | null>(null);
   const requestKeyRef = useRef(requestKey);
   const checkingRef = useRef(false);
-  const readsAgain = freshOnReturn.includes(pathname);
+  const readsAgain = isOneOf(freshOnReturn, pathname);
+  const closes = isOneOf(closedOnReturn, pathname);
   /** The path somebody came back to, until its context is checked. */
   const returnedTo = useRef<string | null>(null);
   /** Whether that was by Back or Forward. */
@@ -184,7 +192,7 @@ export function AppProvider({ children, freshOnReturn = [] }: { children: ReactN
       if (returnedTo.current === pathname) {
         returnedTo.current = null;
         // The last read never came: what it was asked for is still to be read.
-        if (readsAgain || readForOthers || isLateNow.current) read();
+        if (readsAgain || (readForOthers && !closes) || isLateNow.current) read();
       }
       setPendingPersonId(null);
     }).catch(() => {
@@ -195,11 +203,11 @@ export function AppProvider({ children, freshOnReturn = [] }: { children: ReactN
       clearTimeout(giveUp);
       controller.abort();
     };
-  }, [hasEnded, pathname, queryString, read, readsAgain, requestKey, revalidation, router]);
+  }, [closes, hasEnded, pathname, queryString, read, readsAgain, requestKey, revalidation, router]);
 
   if (hasEnded) return <SessionEndedBoundary />;
   const checking = navigation?.check !== revalidation;
-  if (isReading || isLate || !navigation || navigation.requestKey !== requestKey || (checking && readsAgain)
+  if (isReading || isLate || !navigation || navigation.requestKey !== requestKey || (checking && (readsAgain || closes))
     || (pendingPersonId && navigation.value.activeContext.personId !== pendingPersonId)) {
     return unavailable || (isLate && !checking)
       ? <ServiceUnavailableBoundary onRetry={recheck} /> : <div role="status" aria-live="polite">Loading context…</div>;

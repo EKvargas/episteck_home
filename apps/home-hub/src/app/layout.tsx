@@ -61,6 +61,7 @@ export default async function RootLayout({
   }
   const bootstrap = result.delivery === 'READY' ? result.data : undefined;
   const nonce = requestHeaders.get('x-nonce') ?? undefined;
+  const showFinance = bootstrap !== undefined && SERVER_CONFIGURATION.financePersonIds.includes(bootstrap.viewer.personId);
 
   return (
     <html
@@ -75,9 +76,9 @@ export default async function RootLayout({
         <ThemeProvider>
           <PageReadProvider>
             {bootstrap ? (
-              <Suspense fallback={<AppShell><div role="status">Loading context…</div></AppShell>}>
-                <AppProvider freshOnReturn={['/health', '/health/dias', '/health/examenes', '/health/citas']}>
-                  <AppShell demoContent liveRoutes={SERVER_CONFIGURATION.mode === 'LIVE' ? ['/', '/nutrition', '/nutrition/hoy', '/nutrition/dias', '/nutrition/perfil', '/nutrition/ayuda', '/nutrition/nutriente/', '/health', '/health/'] : []}>{children}</AppShell>
+              <Suspense fallback={<AppShell showFinance={showFinance}><div role="status">Loading context…</div></AppShell>}>
+                <AppProvider freshOnReturn={['/health', '/health/dias', '/health/examenes', '/health/citas']} closedOnReturn={['/finance']}>
+                  <AppShell demoContent showFinance={showFinance} liveRoutes={SERVER_CONFIGURATION.mode === 'LIVE' ? ['/', '/nutrition', '/nutrition/hoy', '/nutrition/dias', '/nutrition/perfil', '/nutrition/ayuda', '/nutrition/nutriente/', '/health', '/health/', '/finance'] : []}>{children}</AppShell>
                 </AppProvider>
               </Suspense>
             ) : (

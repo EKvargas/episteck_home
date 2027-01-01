@@ -26,6 +26,7 @@ from ..store.receivables_repo import IGNORE, ReceivablesRepository
 from .corrections import reverse
 from .explain import (
     PAYERS, active_partners, answer_rule_target, ask_explain_incoming, incoming_key,
+    is_own_transfer, is_unsettled, is_watched_credit,
 )
 from .funding import (
     ask_link_funding, funding_day, is_history, redo_funding, registered_since, reverse_funding,
@@ -33,11 +34,12 @@ from .funding import (
 )
 from .fx import deviation, implied_rate
 from .ledger import ValidationError
+from .links import tell_changed
 from .model import (
     FUND_ALERT_DEFAULT_MINOR, LINK_BAND, CounterpartyKind, EntryKind, Exchange,
     MovementRoleKind, Opening, PendingItem, PendingKind, ReceiptKind, Verification,
 )
-from .pending import PendingQueue
+from .pending import AUTO_RESOLUTION, PendingQueue
 from .receipts import CURRENCIES, record_receipt
 
 __all__ = ["COUNT_KEYS", "Matcher", "ask_explain_incoming", "ask_previous_unpaid",
@@ -50,7 +52,6 @@ COUNT_KEYS = ("linked", "waiting", "asked", "receipts", "ignored")
 LOOKBACK = timedelta(days=30)  # PREVIOUS_UNPAID lists payments of the last 30 days
 PICK_LIMIT = 8
 REVIEW_WINDOW = timedelta(weeks=4)
-AUTO_RESOLUTION = "auto:settled"
 _KNOWN_OPENING = (Opening.APPROXIMATE, Opening.CONFIRMED)
 _REOPENED = "explain_reopened"
 _BOOKED_CHANGED = "booked_amount_changed"
@@ -96,7 +97,8 @@ def resolve_explain_incoming(repo: ReceivablesRepository, conn, ws: str, movemen
         return _error("unknown_movement")
     if (repo.movement_role(conn, mv.id) is not None
             or repo.live_receipt_for_movement(conn, mv.id) is not None
-            or repo.live_funding_for_movement(conn, mv.id) is not None):
+            or repo.live_funding_for_movement(conn, mv.id) is not None
+            or repo.movement_link(conn, mv.id) is not None):
         return _error("already_classified")
     choice = choice.strip()
     key = incoming_key(repo, mv, description_rules) if remember else None
@@ -139,7 +141,8 @@ def reopen_explain(repo: ReceivablesRepository, conn, ws: str, code: str, queue:
     mv = repo.movement_current(conn, ws, item.payload.get("movement_id") or "")
     if mv is None or mv.amount_minor <= 0:
         return _error("unknown_movement")
-    if repo.live_funding_for_movement(conn, mv.id) is not None:
+    if (repo.live_funding_for_movement(conn, mv.id) is not None
+            or repo.movement_link(conn, mv.id) is not None):
         return _error("already_linked")
     receipt = repo.live_receipt_for_movement(conn, mv.id)
     question = None
@@ -174,6 +177,7 @@ def unhide(repo: ReceivablesRepository, conn, ws: str, key: str, movement_id: st
     for other in repo.roots_with_role(conn, ws, role):
         mv = repo.movement_current(conn, ws, other)
         if (other == root or mv is None or mv.amount_minor <= 0
+                or repo.movement_link(conn, other) is not None
                 or incoming_key(repo, mv, True) != key
                 or repo.pending_by_dedupe(conn, ws, f"EXPLAIN_INCOMING:{other}",
                                           include_resolved=True) is not None):
@@ -187,20 +191,23 @@ def unhide(repo: ReceivablesRepository, conn, ws: str, key: str, movement_id: st
 def close_settled_questions(repo: ReceivablesRepository, conn, ws: str,
                             queue: PendingQueue) -> int:
     """Resolves (``human=False``) the open questions the data has answered since: a
-    LINK_FUNDING or EXPLAIN_INCOMING whose movement is linked or classified, a PREVIOUS_UNPAID
-    whose exchange is paid or reversed, a REVIEW_OPENING whose counterparty's opening is
-    CONFIRMED (R46) or whose effective openings are no longer the ones it shows (R64: the
-    matcher asks again with today's figures if still needed). Call it after a link made
-    elsewhere (R32)."""
+    LINK_FUNDING or EXPLAIN_INCOMING whose movement is linked (to a funding, a pot payout or
+    another debt) or classified, a PREVIOUS_UNPAID
+    whose exchange is paid, kept in a pot or reversed, a REVIEW_OPENING whose counterparty's
+    opening is CONFIRMED (R46) or whose effective openings are no longer the ones it shows
+    (R64: the matcher asks again with today's figures if still needed). Call it after a link
+    made elsewhere (R32)."""
     closed = 0
     for item in repo.pending_open(conn, ws):
         if item.kind in (PendingKind.LINK_FUNDING, PendingKind.EXPLAIN_INCOMING):
             mid = item.payload.get("movement_id") or ""
             done = (repo.live_funding_for_movement(conn, mid) is not None
-                    or repo.movement_role(conn, mid) is not None)
+                    or repo.movement_role(conn, mid) is not None
+                    or repo.movement_link(conn, mid) is not None)
         elif item.kind is PendingKind.PREVIOUS_UNPAID:
             ex = repo.exchange_by_ref(conn, ws, item.payload.get("exchange_ref") or "")
-            done = ex is None or repo.live_funding_for_exchange(conn, ex.id) is not None
+            done = (ex is None or repo.live_funding_for_exchange(conn, ex.id) is not None
+                    or repo.exchange_pot_ref(conn, ex.id) is not None)
         elif item.kind is PendingKind.REVIEW_OPENING:  # REVIEW_OPENING:<counterparty id>:<week>
             cp = repo.get_counterparty(conn, ws, item.dedupe_key.split(":")[1])
             done = (cp is None or cp.opening is Opening.CONFIRMED
@@ -237,7 +244,8 @@ def recent_payments(repo: ReceivablesRepository, conn, ws: str,
     for mv in repo.recent_outgoing(conn, ws, "EUR", now.date() - LOOKBACK):
         root = repo.movement_root(conn, mv.id)
         if (mv.counterparty_iban_hash in own or repo.movement_role(conn, root) is not None
-                or repo.live_funding_for_movement(conn, root) is not None):
+                or repo.live_funding_for_movement(conn, root) is not None
+                or repo.movement_link(conn, root) is not None):
             continue
         if (mv.counterparty_iban_hash in partners
                 and is_history(repo, conn, ws, root, start)):
@@ -336,8 +344,9 @@ class Matcher:
         incoming credit on a watched account counts only BOOKED (R58: a PENDING one may post
         under another id or never post), so a PENDING credit is skipped and its BOOKED row is
         handled when it arrives. The BOOKED row that posted a PENDING from before go-live is
-        history (R59) unless its root already has a funding (``_successor``); a BOOKED row
-        that only took a stale pre-go-live PENDING's place is new (R65, ``is_history``)."""
+        history (R59) unless its root already has a funding or a link (``_successor``); a
+        BOOKED row that only took a stale pre-go-live PENDING's place is new (R65,
+        ``is_history``)."""
         repo = self._repo
         current = repo.movement_current(conn, ws, mv.id)
         if current is None or current.id != mv.id or _day(mv) is None:
@@ -345,11 +354,7 @@ class Matcher:
         root = repo.movement_root(conn, mv.id)
         if root != mv.id and self._successor(conn, ws, mv, root, now, counts):
             return
-        if is_history(repo, conn, ws, root, start):
-            return  # history (R59, R65)
-        if (repo.movement_role(conn, root) is not None
-                or repo.live_funding_for_movement(conn, root) is not None
-                or repo.live_receipt_for_movement(conn, root) is not None):
+        if not is_unsettled(repo, conn, ws, root, start):
             return
         if (mv.currency == "EUR" and mv.amount_minor < 0
                 and mv.counterparty_iban_hash in repo.partner_hashes(conn, ws)):
@@ -358,17 +363,20 @@ class Matcher:
             counts["linked"] += int(result == "LINKED")
             counts["waiting"] += int(result == "WAITING")
             counts["asked"] += int(result == "AMBIGUOUS" and not was_open)
-        elif (mv.amount_minor > 0 and mv.status is domain.MovementStatus.BOOKED
-              and mv.currency in CURRENCIES and mv.account_id in repo.watched_accounts(conn, ws)):
+        elif is_watched_credit(repo, conn, ws, mv):
             self._incoming(conn, ws, mv, root, now, counts)
 
     def _incoming(self, conn, ws: str, mv: domain.Movement, root: str, now: datetime,
                   counts: dict[str, int]) -> None:
+        """Its payer rule says what it was, else the owner is asked. While a question about it
+        is open the rule decides nothing: the owner had tied the payment to something and
+        undid that before this run, so only the answer records it (``links``)."""
         repo = self._repo
-        if mv.counterparty_iban_hash and mv.counterparty_iban_hash in repo.own_hashes(conn, ws):
-            counts["ignored"] += 1  # a transfer between the owner's own accounts
+        if is_own_transfer(repo, conn, ws, mv):
+            counts["ignored"] += 1
             return
-        key = incoming_key(repo, mv, self._rules)
+        open_question = repo.pending_by_dedupe(conn, ws, f"EXPLAIN_INCOMING:{root}")
+        key = None if open_question else incoming_key(repo, mv, self._rules)
         target = repo.rule_for(conn, ws, key) if key else None
         if target == IGNORE:
             repo.insert_movement_role(conn, ws, mv.id, MovementRoleKind.NOT_EXCHANGE)
@@ -396,9 +404,10 @@ class Matcher:
                    counts: dict[str, int]) -> bool:
         """A BOOKED successor of a partner payment already linked (R32). The same amount
         changes nothing. Another amount makes the funding again with the new EUR (or undoes it
-        and asks when the rate leaves LINK_BAND); a notice says so. False when the root has no
-        funding. A credit is recorded only from its BOOKED row (R58), which is never
-        superseded, so a receipt never has a successor to follow."""
+        and asks when the rate leaves LINK_BAND); a notice says so. One tied to a pot payout or
+        another debt only gets a notice (``links.tell_changed``). False when the root has no
+        funding and no link. A credit is recorded or tied only from its BOOKED row (R58), which
+        is never superseded, so it never has a successor to follow."""
         repo, queue = self._repo, self._queue
         funding = repo.live_funding_for_movement(conn, root)
         if funding is not None:
@@ -425,7 +434,7 @@ class Matcher:
                 "eur_before": format_minor(funding.eur_minor, "EUR"),
                 "eur_after": format_minor(eur, "EUR")})
             return True
-        return False
+        return tell_changed(repo, conn, ws, mv, root, queue)
 
     # --- step 4: previous exchange unpaid -----------------------------------------
     def _previous_unpaid(self, conn, ws: str, started: datetime, now: datetime,
