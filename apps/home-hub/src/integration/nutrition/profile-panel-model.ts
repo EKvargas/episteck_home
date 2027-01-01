@@ -2,6 +2,7 @@ import type { DataEnvelope } from '../state/DataEnvelope.ts';
 import { isSafeUIErrorCode, type SafeUIErrorCode } from '../state/SafeUIErrorCode.ts';
 import type { NutritionProfile, ProfileRead } from './profile-contract.ts';
 import { panelError } from '../../components/features/nutrition/panel-error.ts';
+import { notCalculated } from './doctor-goals.ts';
 import {
   fieldLabel, longDate, measurement, nutrientLabel, shortDate, targetValue,
 } from './nutrition-format.ts';
@@ -14,13 +15,16 @@ export type ProfilePanelModel =
       kind: 'PROFILE';
       subjectName: string | null;
       dueDate: string | null;
+      /** Set when the doctor sets the goals: what Olin does not calculate. */
+      doctor: string | null;
+      /** False while there is a profile to complete; with the doctor's goals there never is. */
       onboarded: boolean;
       basics: { label: string; value: string }[];
       food: { label: string; chips: string[] }[];
       targets: { label: string; value: string; source: string }[];
       targetsSince: string;
       missing: string[];
-      note: string;
+      note: string | null;
       history: string[];
     };
 
@@ -76,8 +80,8 @@ function basicsOf(p: NutritionProfile): Row[] {
   });
   rows.push({ label: 'Entrenamiento', value: trainingValue(i.trainingSessionsPerWeek, i.trainingNote) });
   if (!pregnancy) rows.push({ label: 'Objetivo', value: i.goal === null ? MISSING : GOAL_LABELS[i.goal] });
-  // No mode row: the header chip names the mode.
-  return rows;
+  // No mode row: the header chip names the mode. In DOCTOR nothing is calculated from what is not there.
+  return p.mode === 'DOCTOR' ? rows.filter((row) => row.value !== MISSING) : rows;
 }
 
 function targetsOf(p: NutritionProfile): Profile['targets'] {
@@ -98,7 +102,8 @@ function targetsOf(p: NutritionProfile): Profile['targets'] {
     });
 }
 
-function noteOf(p: NutritionProfile): string {
+function noteOf(p: NutritionProfile): string | null {
+  if (p.mode === 'DOCTOR') return null; // no weight changes a goal
   if (p.mode === 'PREGNANCY' && p.trimester === 1) return 'Al entrar en el 2.º trimestre, la energía sube sola (+250 kcal, DGE).';
   if (p.mode === 'PREGNANCY' && p.trimester === 2) return 'Al entrar en el 3.er trimestre, la energía sube sola (+500 kcal, DGE).';
   return GENERAL_NOTE;
@@ -117,7 +122,7 @@ function historyOf(p: NutritionProfile): string[] {
         text = labels.length === 0 ? 'perfil actualizado por chat'
           : `perfil actualizado por chat (${shown}${labels.length > HISTORY_FIELDS ? '…' : ''})`;
       }
-    } else if (r.origin === 'MODE') text = 'modo cambiado por chat';
+    } else if (r.origin === 'MODE') text = 'modo cambiado';
     else if (r.origin === 'MIGRATED') text = 'perfil anterior importado';
     return `${shortDate(r.validFrom)}: ${text}`;
   });
@@ -129,7 +134,8 @@ function profileModel(p: NutritionProfile, subjectName: string | null): Profile 
     kind: 'PROFILE',
     subjectName,
     dueDate: p.dueDate === null ? null : longDate(p.dueDate),
-    onboarded: p.onboarded,
+    doctor: p.mode === 'DOCTOR' ? notCalculated(subjectName) : null,
+    onboarded: p.onboarded || p.mode === 'DOCTOR',
     basics: basicsOf(p),
     food: [
       { label: 'Preferencias', chips: chips(p.food.preferences) },

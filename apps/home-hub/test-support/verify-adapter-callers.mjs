@@ -2,11 +2,23 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const ALLOWED_ADAPTER_IMPORTERS = ['src/app/nutrition/perfil/LiveProfilePanel.tsx'];
-/** Each Nutrition read is a pair: one server adapter, one loader only that adapter may reach. */
-const PAIRS = [
+/**
+ * Who may reach personal data: the server adapters, their loaders and the calls behind them, by the text of
+ * each module in src. It reads names and paths, it does not run anything, so a path or a name put together
+ * from two strings stays out of its reach, and so does an area reached through a path in backticks. The probes
+ * of verify-server-only-client-import.mjs and the checks of the services themselves stand behind it.
+ */
+
+export const ALLOWED_ADAPTER_IMPORTERS = ['src/app/nutrition/perfil/LiveProfilePanel.tsx', 'src/app/health/perfil/LiveChoicePanel.tsx'];
+/**
+ * Each area's reads are pairs: one server adapter, one loader only that adapter may reach. An adapter without a
+ * loader leaves `loader` and `loaderPattern` out. A route handler named in `allowed` may import that adapter and
+ * nothing else of its area. `callsNothing`: what stands behind that adapter gets its reads from another one.
+ */
+export const PAIRS = [
   {
     name: 'profile',
+    area: 'nutrition',
     adapter: 'src/integration/nutrition/profile.server.ts',
     loader: 'src/integration/nutrition/profile-loader.ts',
     adapterPattern: /profile\.server/,
@@ -15,6 +27,7 @@ const PAIRS = [
   },
   {
     name: 'diary',
+    area: 'nutrition',
     adapter: 'src/integration/nutrition/diary.server.ts',
     loader: 'src/integration/nutrition/diary-loader.ts',
     adapterPattern: /diary\.server/,
@@ -23,6 +36,7 @@ const PAIRS = [
   },
   {
     name: 'period',
+    area: 'nutrition',
     adapter: 'src/integration/nutrition/period.server.ts',
     loader: 'src/integration/nutrition/period-loader.ts',
     adapterPattern: /period\.server/,
@@ -33,11 +47,76 @@ const PAIRS = [
       'src/app/nutrition/nutriente/LiveNutrientPanel.tsx',
     ],
   },
+  {
+    name: 'health',
+    area: 'health',
+    adapter: 'src/integration/health/health.server.ts',
+    loader: 'src/integration/health/health-loader.ts',
+    adapterPattern: /(?<![\w-])health\.server(?![\w-])/,
+    loaderPattern: /(?<![\w-])health-loader(?![\w-])/,
+    allowed: [
+      'src/app/health/LiveTodayPanel.tsx',
+      'src/app/health/dias/LiveDaysPanel.tsx',
+      'src/app/health/examenes/LiveLabsPanel.tsx',
+      'src/app/health/llenar/LiveFillPanel.tsx',
+      'src/app/health/citas/LiveVisitsPanel.tsx',
+      'src/app/health/entender/LiveStoryPanel.tsx',
+      'src/app/health/perfil/LiveChoicePanel.tsx',
+      'src/app/health/imprimir/LivePrintPanel.tsx',
+      // Nutrición: what the doctor allows and the meals of the day, and whether the two profiles agree.
+      'src/app/nutrition/hoy/LiveDoctorPanel.tsx',
+      'src/app/nutrition/perfil/LiveProfileMatch.tsx',
+    ],
+  },
+  {
+    name: 'health-write',
+    area: 'health',
+    adapter: 'src/integration/health/health-write.server.ts',
+    loader: 'src/integration/health/health-write.ts',
+    adapterPattern: /(?<![\w-])health-write\.server(?![\w-])/,
+    loaderPattern: /(?<![\w-])health-write(?![\w-]|\.server)/,
+    allowed: ['src/app/api/health/draft/route.ts', 'src/app/api/health/confirm/route.ts'],
+  },
+  {
+    // An open day form reads its day again: through the adapter of the reads, which is closed to route handlers.
+    name: 'fill-read',
+    area: 'health',
+    adapter: 'src/integration/health/fill-read.server.ts',
+    loader: 'src/integration/health/fill-read.ts',
+    adapterPattern: /(?<![\w-])fill-read\.server(?![\w-])/,
+    loaderPattern: /(?<![\w-])fill-read(?![\w-]|\.server)/,
+    allowed: ['src/app/api/health/fill/route.ts'],
+    callsNothing: true,
+  },
+  {
+    // One profile, saved in Nutrition and in Health.
+    name: 'mode-write',
+    area: 'person',
+    adapter: 'src/integration/person/mode-write.server.ts',
+    loader: 'src/integration/person/mode-write.ts',
+    adapterPattern: /(?<![\w-])mode-write\.server(?![\w-])/,
+    loaderPattern: /(?<![\w-])mode-write(?![\w-]|\.server)/,
+    allowed: ['src/app/api/profile/draft/route.ts', 'src/app/api/profile/confirm/route.ts'],
+  },
 ];
+/**
+ * What mints a delegation, or calls a service with one: any kind of record can be saved with it. Besides the
+ * loaders of PAIRS only the two modules that define these functions name them.
+ */
+const CALLS = /\b(?:callService|mintDelegation|mintNutritionDelegation)\b/g;
+const CALLS_DEFINED_IN = ['src/integration/home/delegation.ts', 'src/integration/nutrition/nutrition-delegation.ts'];
+/** The path of an import that ends in a route handler, or in a test. */
+const ROUTE_PATH = /['"`](?:\.{1,2}|@)\/(?:[^'"`\n]*\/)?route(?:\.[cm]?[jt]sx?)?['"`]/;
+const TEST_PATH = /['"`](?:\.{1,2}|@)\/[^'"`\n]*\.test(?:\.[cm]?[jt]sx?)?['"`]/;
 const USE_SERVER = /^\s*['"]use server['"]/m;
 const USE_CLIENT = /^\s*['"]use client['"]/m;
-/** Any module specifier that reaches into a nutrition/ directory, by alias or relative path. */
-const NUTRITION_SPECIFIER = /['"][^'"\n]*\bnutrition\/[^'"\n]*['"]/;
+/** The areas closed to route handlers and 'use server' modules: any module specifier that reaches into their directory. */
+const AREAS = [
+  { area: 'nutrition', label: 'Nutrition', specifier: /['"][^'"\n]*\bnutrition\/[^'"\n]*['"]/g },
+  { area: 'health', label: 'Health', specifier: /['"][^'"\n]*\bhealth\/[^'"\n]*['"]/g },
+  { area: 'person', label: 'Person', specifier: /['"][^'"\n]*\bperson\/[^'"\n]*['"]/g },
+];
+const fileName = (path) => path.split('/').pop().replace(/\.ts$/, '');
 
 async function walk(directory) {
   const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
@@ -45,16 +124,16 @@ async function walk(directory) {
   for (const entry of entries) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) files.push(...await walk(path));
-    else if (/\.(ts|tsx|js|jsx|mjs)$/.test(entry.name)) files.push(path);
+    else if (/\.[cm]?[jt]sx?$/.test(entry.name)) files.push(path);
   }
   return files;
 }
 
 /**
- * Static proof that readNutritionProfile is reachable only from its one server component,
- * and that loadNutritionProfile is reachable only through readNutritionProfile's context check.
+ * Static proof that each server adapter is reachable only from the server components it names, each loader
+ * only through its adapter's context check, and the calls behind them only from the loaders.
  */
-export async function findViolations(root) {
+export async function findViolations(root, pairs = PAIRS) {
   const violations = [];
   const seenAdapters = new Set();
   for (const file of await walk(join(root, 'src'))) {
@@ -62,43 +141,52 @@ export async function findViolations(root) {
     if (/\.test\.(ts|tsx)$/.test(rel)) continue;
     const text = await readFile(file, 'utf8');
 
-    const ownPair = PAIRS.find((pair) => pair.adapter === rel);
+    if (!CALLS_DEFINED_IN.includes(rel) && !pairs.some((pair) => pair.loader === rel && !pair.callsNothing)) {
+      for (const name of new Set(text.match(CALLS))) violations.push(`${rel}: uses ${name}; only the loaders may`);
+    }
+    if (ROUTE_PATH.test(text)) violations.push(`${rel}: a route handler is for the browser; no module may import one`);
+    if (TEST_PATH.test(text)) violations.push(`${rel}: imports a test file, whose own imports are not checked`);
+
+    const ownPair = pairs.find((pair) => pair.adapter === rel);
     if (ownPair) {
       seenAdapters.add(ownPair.name);
-      const guard = text.indexOf('assertIssuedContext(');
-      const cookies = text.indexOf('cookies()');
-      if (guard === -1 || (cookies !== -1 && cookies < guard)) {
+      const beforeEachRead = text.split('cookies()').slice(0, -1);
+      if (!text.includes('assertIssuedContext(') || beforeEachRead.some((part) => !part.includes('assertIssuedContext('))) {
         violations.push(`${rel}: must call assertIssuedContext(...) before reading cookies`);
       }
       continue;
     }
 
-    for (const pair of PAIRS) {
+    for (const pair of pairs) {
       const mentionsAdapter = pair.adapterPattern.test(text);
-      const adapterName = pair.adapter.split('/').pop().replace(/\.ts$/, '');
+      const adapterName = fileName(pair.adapter);
       if (mentionsAdapter && !pair.allowed.includes(rel)) {
         violations.push(`${rel}: imports ${adapterName} but is not an allowed importer`);
       }
       if (mentionsAdapter && USE_CLIENT.test(text)) {
         violations.push(`${rel}: a client component must never import ${adapterName}`);
       }
-      if (rel !== pair.loader && pair.loaderPattern.test(text)) {
-        const loaderName = pair.loader.split('/').pop().replace(/\.ts$/, '');
-        violations.push(`${rel}: imports ${loaderName}; only ${adapterName} may, after assertIssuedContext`);
+      if (pair.loader && rel !== pair.loader && pair.loaderPattern.test(text)) {
+        violations.push(`${rel}: imports ${fileName(pair.loader)}; only ${adapterName} may, after assertIssuedContext`);
       }
     }
-    if (USE_SERVER.test(text) && NUTRITION_SPECIFIER.test(text)) {
-      violations.push(`${rel}: a 'use server' module must not import the Nutrition integration`);
-    }
-    if (/\/route\.(ts|tsx|js)$/.test(rel) && NUTRITION_SPECIFIER.test(text)) {
-      violations.push(`${rel}: a route handler must not import the Nutrition integration`);
+    for (const { area, label, specifier } of AREAS) {
+      const specifiers = (text.match(specifier) ?? []).map((quoted) => quoted.slice(1, -1).replace(/\.ts$/, ''));
+      if (specifiers.length === 0) continue;
+      if (USE_SERVER.test(text)) {
+        violations.push(`${rel}: a 'use server' module must not import the ${label} integration`);
+      }
+      const own = pairs.filter((pair) => pair.area === area && pair.allowed.includes(rel)).map((pair) => `${area}/${fileName(pair.adapter)}`);
+      if (/\/route\.[cm]?[jt]sx?$/.test(rel) && specifiers.some((path) => !own.some((name) => path.endsWith(`/${name}`)))) {
+        violations.push(`${rel}: a route handler must not import the ${label} integration${own.length > 0 ? ` beyond ${own.join(', ')}` : ''}`);
+      }
     }
   }
   if (seenAdapters.size === 0) {
     // Nothing at all to verify: one violation (the original behaviour), naming the first adapter.
-    violations.push(`${PAIRS[0].adapter}: not found, so there is nothing to verify`);
+    violations.push(`${pairs[0].adapter}: not found, so there is nothing to verify`);
   } else {
-    for (const pair of PAIRS) {
+    for (const pair of pairs) {
       if (!seenAdapters.has(pair.name)) violations.push(`${pair.adapter}: not found, so there is nothing to verify`);
     }
   }
@@ -111,5 +199,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.stderr.write(`${violations.join('\n')}\n`);
     process.exit(1);
   }
-  process.stdout.write('Adapter callers verified: only the allowed server component reaches profile.server, and only profile.server, diary.server and period.server reach their loaders.\n');
+  const adapters = PAIRS.map((pair) => fileName(pair.adapter)).join(', ');
+  process.stdout.write(`Adapter callers verified: ${adapters} are each reached only by the files they allow, each loader only by its own adapter, and the calls to the services only by the loaders.\n`);
 }

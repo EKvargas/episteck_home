@@ -1,5 +1,5 @@
-import type { BootstrapContext } from '../home/Viewer.ts';
-import { resolveRequestedPerson, type F3ActiveContext } from '../home/active-context.ts';
+import type { BootstrapContext } from './Viewer.ts';
+import { resolveRequestedPerson, type F3ActiveContext } from './active-context.ts';
 
 export type SearchParamsRecord = Record<string, string | string[] | undefined>;
 
@@ -20,7 +20,7 @@ export function pickSubject(
     subjectName,
     stale: status === 'STALE_CONTEXT',
     self: activeContext.personId === bootstrap.viewer.personId,
-    // Links between nutrition pages carry `person` only when this URL does.
+    // Links between the pages of an area carry `person` only when this URL does.
     linkPerson: raw === undefined ? null : activeContext.personId,
   };
 }

@@ -43,14 +43,14 @@ test('prototype routes label domain content and make no consent or live-source c
     } else await expect(demoNote).toBeVisible();
   }
   for (const path of [
-    '/app', '/app/health', '/app/nutrition/perfil', '/app/nutrition/pregnancy',
+    '/app', '/app/nutrition/perfil', '/app/nutrition/pregnancy',
     '/app/calendar', '/app/memory', '/app/ask', '/app/kiosk', '/app/settings/privacy',
   ]) {
     await page.goto(path);
     await settled(path);
     expect(await page.locator('body').innerText(), path).not.toMatch(forbiddenClaims);
   }
-  for (const path of ['/app', '/app/health', '/app/nutrition/perfil']) {
+  for (const path of ['/app', '/app/calendar', '/app/nutrition/perfil']) {
     await page.goto(path);
     await page.getByRole('tab', { name: 'Synthetic Care Context' }).click();
     await settled(path, true);

@@ -4,7 +4,7 @@ import {
   nutrientDetailOutcome, toNutrientDetailModel, type DetailCode, type NutrientDetailModel,
 } from '@/components/features/nutrition/nutrient-detail-model';
 import { RangeLinks } from '@/components/features/nutrition/PeriodPanel';
-import { resolveLiveSubject } from '@/integration/nutrition/live-subject.server';
+import { resolveLiveSubject } from '@/integration/home/live-subject.server';
 import { berlinClock } from '@/integration/nutrition/nutrition-format';
 import { readDiaryPeriod } from '@/integration/nutrition/period.server';
 import { chipFromPeriod, UNKNOWN_CHIP, type ProfileChip } from '@/integration/nutrition/profile-chip';

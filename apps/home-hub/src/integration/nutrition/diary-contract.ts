@@ -1,3 +1,5 @@
+import { MODES, type Mode } from './profile-contract.ts';
+
 export type DayStatus = 'NO_ENTRIES' | 'OPEN' | 'COMPLETE';
 export type SugarStatus = 'NONE' | 'KNOWN' | 'PARTIAL';
 export type ConversionMethod = 'USER_STATED' | 'SOURCE_SERVING' | 'PRESET' | 'AGENT_ESTIMATE';
@@ -50,7 +52,8 @@ export interface DiaryDay {
   /** All fifteen nutrients, from day.nutrients. */
   nutrients: Record<DayNutrient, NutrientBlock>;
   date: string;
-  mode: 'GENERAL' | 'PREGNANCY';
+  /** Of the day itself. The Hub reads only today, so here it is also the mode of now. */
+  mode: Mode;
   trimester: 1 | 2 | 3 | null;
   /** day_status */
   dayStatus: DayStatus;
@@ -71,7 +74,6 @@ const DECIMAL = /^\d+(\.\d+)?$/;
 const METHODS: readonly string[] = ['USER_STATED', 'SOURCE_SERVING', 'PRESET', 'AGENT_ESTIMATE'];
 const DAY_STATUSES: readonly string[] = ['NO_ENTRIES', 'OPEN', 'COMPLETE'];
 const SUGAR_STATUSES: readonly string[] = ['NONE', 'KNOWN', 'PARTIAL'];
-const MODES: readonly string[] = ['GENERAL', 'PREGNANCY'];
 
 function bad(what: string): never {
   throw new TypeError(`diary: invalid ${what}`);
@@ -190,7 +192,7 @@ function parseLimit(raw: unknown): DiaryLimit | null {
 export function parseDayWire(body: unknown): DiaryDay {
   const day = obj(body, 'day');
   const mode = day.mode;
-  if (typeof mode !== 'string' || !MODES.includes(mode)) bad('mode');
+  if (typeof mode !== 'string' || !(MODES as readonly string[]).includes(mode)) bad('mode');
   const dayStatus = day.day_status;
   if (typeof dayStatus !== 'string' || !DAY_STATUSES.includes(dayStatus)) bad('day_status');
   const sugarStatus = day.sugar_status;

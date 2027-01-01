@@ -1,0 +1,163 @@
+/* The sheets of Salud on paper. On the screen the same page, as it comes out of the printer, only smaller. */
+
+/* ---- the way here from another screen. Those are full, so it takes the gap around it too: all of it at normal text, and with larger
+   text a part, because the gap grows and the 44 px do not. It never lies over its neighbours. */
+.link {
+  --gap: max(-0.375rem, -6px);
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: var(--gap) 0;
+  color: var(--olin-text-main);
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+.link:focus-visible { outline: 2px solid var(--olin-accent); outline-offset: -2px; }
+
+/* ---- the screen around the sheet */
+.sheets { display: flex; flex-wrap: wrap; gap: 0 1.25rem; border-bottom: 1px solid var(--olin-surface-border); }
+.sheets a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; font-size: 1rem; font-weight: 500; }
+.sheets a[aria-current='page'] { font-weight: 700; box-shadow: inset 0 -3px var(--olin-accent); }
+.sheets a:focus-visible { outline: 2px solid var(--olin-accent); outline-offset: -2px; }
+.button { gap: 0.5rem; width: 100%; border: 0; font-family: inherit; line-height: 1.25; cursor: pointer; }
+
+/* ---- the sheet: every length is in --mm, so that print-pages.ts can count with it */
+.paper {
+  /* Black on white in every theme: a printer draws no background, and the light ink of a dark theme would be lost. */
+  --olin-text-main: #000;
+  --olin-surface-card: #fff;
+  --olin-surface-border: #888;
+  --olin-surface-border-strong: #000;
+  --olin-accent: #c4643c;
+  --olin-badge-bg: #fae7db;
+  --olin-status-success: #2a5d3b;
+  --olin-status-caution: #a5640d;
+  --olin-status-progress: #1f406b;
+  --olin-status-error: #a83232;
+  --olin-font-body: var(--ep-font-sans);
+
+  /* One millimetre of the page. A Letter page is 215.9 of them wide. */
+  --unit: calc(100cqw / 215.9);
+  /* One step smaller, as SMALL in print-pages.ts. */
+  --step: 1;
+  container-type: inline-size;
+  display: grid;
+  gap: 0.75rem;
+  color-scheme: light;
+  color: var(--olin-text-main);
+  font-family: var(--olin-font-body);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.paper[data-small] { --step: 0.84; }
+.page {
+  --mm: calc(var(--unit) * var(--step));
+  min-width: 0;
+  min-height: calc(var(--unit) * 279.4);
+  padding: calc(var(--unit) * 12);
+  background: var(--olin-surface-card);
+  border-radius: 2px;
+  box-shadow: var(--olin-shadow-elevation);
+  font-size: calc(var(--mm) * 3.7);
+  line-height: 1.3;
+  /* A text of the doctor has its own lines. */
+  white-space: pre-line;
+}
+/* Nothing of the browser's own. It has less weight than any class below. */
+:where(.page) :is(p, h3, h4, h5, ul, ol, li) { margin: 0; padding: 0; list-style: none; font-size: inherit; line-height: inherit; }
+
+.top { margin-bottom: calc(var(--mm) * 1.5); padding-bottom: calc(var(--mm) * 2); border-bottom: calc(var(--mm) * 0.6) solid; }
+.line { display: flex; justify-content: space-between; gap: calc(var(--mm) * 4); font-size: calc(var(--mm) * 3.5); }
+.name { font-size: calc(var(--mm) * 6.4); font-weight: 700; }
+.again { font-weight: 600; }
+
+.part { padding-top: calc(var(--mm) * 3); }
+.partTitle { margin-bottom: calc(var(--mm) * 1.5); font-size: calc(var(--mm) * 4.9); font-weight: 700; }
+.problem { font-weight: 700; }
+.part > p + :is(.rows, .table) { margin-top: calc(var(--mm) * 1.5); }
+
+/* ---- lists */
+.rows { display: grid; column-gap: calc(var(--mm) * 5); font-size: calc(var(--mm) * 4.4); }
+.rows:not([data-layout='LIST']) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* The left column first: the pills are in the order of the day. */
+.rows[data-layout='DOWN'] { grid-template-rows: repeat(var(--lines), auto); grid-auto-flow: column; }
+.row { min-width: 0; break-inside: avoid; }
+.row:is([data-kind='PILL'], [data-kind='TEST'], [data-kind='QUESTION'], [data-kind='NOTED']) {
+  padding-block: calc(var(--mm) * 0.7);
+  border-bottom: calc(var(--mm) * 0.2) solid var(--olin-surface-border);
+}
+.ends { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: calc(var(--mm) * 3); }
+.ends > :last-child { text-align: end; }
+.word { font-size: calc(var(--mm) * 3.7); font-weight: 600; }
+.word [data-tone='urgent'] { font-weight: 800; text-decoration: underline; text-decoration-thickness: calc(var(--mm) * 0.5); }
+.row small, .row[data-kind='NOTED'] { font-size: calc(var(--mm) * 3.7); }
+
+.row[data-kind='FACT'] { padding-bottom: calc(var(--mm) * 3); }
+.factTitle { font-size: calc(var(--mm) * 3.7); font-weight: 500; }
+.fact { font-size: calc(var(--mm) * 5.3); font-weight: 700; }
+/* Where there are several each has a mark, and its second line begins where its first one does. The mark is out of the
+   flow of the text: before a very long word it would have a line of its own, which print-pages.ts does not count. */
+li.fact { position: relative; padding-inline-start: calc(var(--mm) * 4); }
+li.fact::before { content: '•'; position: absolute; inset-inline-start: 0; }
+/* A gap is there to be filled by hand or asked about: it does not look like an answer. */
+.fact[data-unknown] { font-weight: 500; font-style: italic; }
+
+/* ---- the cards: the title has 20 pt also where everything else is a step smaller */
+.row[data-kind='CARD'] { padding-bottom: calc(var(--mm) * 3.5); }
+.card {
+  height: 100%;
+  padding: calc(var(--mm) * 2.5);
+  border: calc(var(--mm) * 0.35) solid;
+  border-radius: calc(var(--mm) * 3);
+}
+.card[data-tone='URGENT'] { border-width: calc(var(--mm) * 1); }
+.cardTop { display: flex; align-items: center; gap: calc(var(--mm) * 3); min-height: calc(var(--mm) * 22); }
+.cardTop > :last-child { flex: 1; min-width: 0; }
+.cardTop > .picture { flex: none; width: calc(var(--mm) * 22); height: calc(var(--mm) * 22); }
+.cardTitle { font-size: calc(var(--unit) * 7.06); line-height: 1.15; font-weight: 700; }
+.cardWord { font-size: calc(var(--mm) * 4.4); font-weight: 700; }
+.cardLine { font-size: calc(var(--mm) * 5.3); }
+
+/* ---- tables */
+.table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: calc(var(--mm) * 3.7); }
+.table :is(th, td) {
+  padding: calc(var(--mm) * 0.75) calc(var(--mm) * 1);
+  border-bottom: calc(var(--mm) * 0.2) solid var(--olin-surface-border);
+  text-align: start;
+  vertical-align: top;
+}
+.table th { font-weight: 600; }
+.table thead th { border-bottom: calc(var(--mm) * 0.4) solid; font-size: calc(var(--mm) * 3.2); }
+.table tr { break-inside: avoid; }
+.values { display: grid; grid-template-columns: repeat(var(--values), minmax(0, 1fr)); gap: calc(var(--mm) * 0.8) calc(var(--mm) * 1); }
+.values > :first-child { grid-column-start: var(--first); }
+.values :is(strong, small, b) { display: block; }
+.call { padding-top: calc(var(--mm) * 1); font-weight: 600; }
+.values :is(small, b) { font-size: calc(var(--mm) * 3.2); }
+
+/* ---- paper */
+@page sheet { size: letter; margin: 12mm; }
+@media print {
+  /* Only the sheet, and what is around it: not one bar, tab or button of the app. */
+  body:has(.paper) *:not(:has(.paper), .paper, .paper *) { display: none !important; }
+  /* What is around it takes no room. While the session is being checked the page is hidden on the screen only: the print
+     dialog of a phone can be what starts that check, and the paper would be blank. */
+  :is(html, body, body *):has(.paper) {
+    display: block !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    background: none !important;
+    border: 0 !important;
+  }
+  .paper { --unit: 1mm; page: sheet; container-type: normal; display: block; }
+  /* A frame on the very edge of what the printer may use would lose half its line. */
+  .page { min-height: 0; padding: 0 0.3mm; border-radius: 0; box-shadow: none; }
+  .page:not(:last-child) { break-after: page; }
+}

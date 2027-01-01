@@ -27,9 +27,11 @@ export type WeeklyPanelModel =
 
 /** The ten vitamins and minerals as grouped rows; formats the backend's averages, never calculates them. */
 export function microGroups(summary: PeriodSummary, range: RangeDays, person: string | null): WeeklyGroup<WeeklyRow>[] {
+  const isDoctor = summary.modeNow === 'DOCTOR';
   const rows = MICRONUTRIENTS.map((code): WeeklyRow => {
     const average = summary.averages[code];
-    const target = latestTarget(summary.days, code);
+    // The goals of earlier days are not the goals of now.
+    const target = isDoctor ? null : latestTarget(summary.days, code);
     const unit = target?.unit ?? unitOf(code);
     return {
       code,
@@ -40,7 +42,7 @@ export function microGroups(summary: PeriodSummary, range: RangeDays, person: st
       href: nutritionHref(`/nutrition/nutriente/${code}`, person, { rango: String(range) }),
     };
   });
-  return groupWeekly(rows);
+  return groupWeekly(rows, isDoctor);
 }
 
 /** Fixed-vocabulary label for the one log line per read. */

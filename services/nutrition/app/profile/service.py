@@ -48,7 +48,8 @@ def _changed_fields(before: ProfileInputs | None, after: ProfileInputs) -> list[
 
 
 def _refs(rows: list[dict]) -> list[VersionRef]:
-    return [VersionRef(r["version"], date.fromisoformat(r["valid_from"]), r["origin"])
+    return [VersionRef(r["version"], date.fromisoformat(r["valid_from"]), r["origin"],
+                       r["doc"]["inputs"].get("mode", "GENERAL"))
             for r in rows]
 
 
@@ -87,10 +88,13 @@ class ProfileService:
     def today(self) -> date:
         return self._clock().astimezone(self._tz).date()
 
-    def _row_on(self, person: str, day: date) -> dict | None:
-        rows = self._store.list_versions(person)
+    @staticmethod
+    def _in_force(rows: list[dict], day: date) -> dict | None:
         number = version_in_force(_refs(rows), day)
         return next((r for r in rows if r["version"] == number), None) if number else None
+
+    def _row_on(self, person: str, day: date) -> dict | None:
+        return self._in_force(self._store.list_versions(person), day)
 
     def inputs_on(self, person: str, day: date) -> ProfileInputs | None:
         row = self._row_on(person, day)
@@ -106,8 +110,11 @@ class ProfileService:
         row = self._row_on(person, day)
         return row["version"] if row else None
 
-    def has_onboarded(self, person: str) -> bool:
-        return _onboarded(self._store.list_versions(person))
+    def standing_on(self, person: str, day: date) -> tuple[bool, str]:
+        """Whether the person is onboarded, and their mode on `day`: both from one read."""
+        rows = self._store.list_versions(person)
+        row = self._in_force(rows, day)
+        return _onboarded(rows), inputs_from_doc(row["doc"]["inputs"]).mode if row else "GENERAL"
 
     def _doc(self, inputs: ProfileInputs, changed: list[str], valid_from: date) -> dict:
         return {"inputs": inputs_to_doc(inputs), "changed": changed,
@@ -115,23 +122,25 @@ class ProfileService:
 
     def record_mode(self, person: str, mode: str, due_date: date | None) -> dict:
         today = self.today()
-        latest = self._store.latest(person)
-        base = inputs_from_doc(latest["doc"]["inputs"]) if latest else ProfileInputs()
         changes: dict = {"mode": mode, "due_date": due_date if mode == "PREGNANCY" else None}
-        if mode == "PREGNANCY":
+        if mode != "GENERAL":
             changes["goal"] = None
-        else:
+        if mode != "PREGNANCY":
             changes["pre_pregnancy_weight_kg"] = None
-        new = replace(base, **changes)
-        # A stale weight date must not block a mode switch; it is not what changes here.
-        validate_inputs(replace(new, weight_measured_on=None), today)
-        changed = ["mode", "due_date"]
-        if base.goal is not None and new.goal is None:
-            changed.append("goal")
-        if base.pre_pregnancy_weight_kg is not None and new.pre_pregnancy_weight_kg is None:
-            changed.append("pre_pregnancy_weight_kg")
-        return self._store.append_version(
-            person, self._doc(new, changed, today), today.isoformat(), "MODE", METHOD_V1)
+
+        def build(latest_doc: dict | None) -> dict:
+            base = inputs_from_doc(latest_doc["inputs"]) if latest_doc else ProfileInputs()
+            new = replace(base, **changes)
+            # A stale weight date must not block a mode switch; it is not what changes here.
+            validate_inputs(replace(new, weight_measured_on=None), today)
+            changed = ["mode", "due_date"]
+            if base.goal is not None and new.goal is None:
+                changed.append("goal")
+            if base.pre_pregnancy_weight_kg is not None and new.pre_pregnancy_weight_kg is None:
+                changed.append("pre_pregnancy_weight_kg")
+            return self._doc(new, changed, today)
+
+        return self._store.append_version(person, build, today.isoformat(), "MODE", METHOD_V1)
 
     # ---- views ----------------------------------------------------------
     def _view(self, person: str, inputs: ProfileInputs, *, version: int | None,
@@ -167,7 +176,9 @@ class ProfileService:
             "targets": targets_json(ts),
             "history": self._history(rows),
             # kept for the deployed Hub (profile-contract.ts)
-            "context": inputs.mode, "target_source": "REFERENCE_TARGET",
+            "context": inputs.mode,
+            "target_source": ("PROFESSIONAL_PROVIDED" if inputs.mode == "DOCTOR"
+                              else "REFERENCE_TARGET"),
             "targets_flat": {n: str(t.value) for n, t in ts.targets.items()},
         }
 

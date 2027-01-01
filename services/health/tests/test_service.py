@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from app.domain.day import parse_day
 from app.domain.validate import HealthInvalid
 from app.service import (
     AccessDenied,
@@ -16,33 +17,15 @@ from app.service import (
 )
 from app.store.repo import DraftExpired, DraftNotFound, VersionConflict
 from tests.support import (
-    ACTOR, DAY, DENY, NOW, OK, OTHER, P, PLAN, SETTINGS, SIBLING, TARGETS,
-    lab, pill, seed,
+    ACTOR, DAY, DENY, NOW, OK, OTHER, P, PLAN, SETTINGS, SIBLING, TARGETS, TODAY,
+    actions, at, change, changes, lab, pill, refused, save, seed,
 )
 
-TODAY = "2027-01-15"
 NOTE = {"on": "2027-01-01", "doctor": "Dr X", "text": "drink as agreed"}
-
-
-def save(service, kind, key, payload, base=0, person=P):
-    draft = service.propose(OK, person, kind, key, base, payload, "APP_FORM")["draft_id"]
-    return service.confirm(OK, person, kind, draft)
 
 
 def save_day(service, payload, key="2027-01-01", base=0):
     return save(service, "DAY", key, payload, base)
-
-
-def refused(call) -> tuple[str, str]:
-    with pytest.raises(HealthInvalid) as error:
-        call()
-    return error.value.field, error.value.reason
-
-
-def actions(authorizer):
-    _, requirements = authorizer.calls[-1]
-    assert {(r.subject, r.domain) for r in requirements} == {(P, "HEALTH")}
-    return [r.action for r in requirements]
 
 
 # --- access ------------------------------------------------------------------------
@@ -58,11 +41,12 @@ def operations(service):
         "confirm": lambda t: service.confirm(t, P, "DAY", "some-draft"),
         "get_day": lambda t: service.get_day(t, P, None),
         "get_summary": lambda t: service.get_summary(t, P),
+        "get_days": lambda t: service.get_days(t, P, "2027-01-09", TODAY),
         "list_records": lambda t: service.list_records(t, P, "PLAN", None, None),
     }
 
 
-OPERATIONS = ["propose", "confirm", "get_day", "get_summary", "list_records"]
+OPERATIONS = ["propose", "confirm", "get_day", "get_days", "get_summary", "list_records"]
 
 
 @pytest.mark.parametrize("name", OPERATIONS)
@@ -106,6 +90,9 @@ def test_each_operation_asks_home_once(service, authorizer):
     ("PLAN", ["VIEW", "MANAGE"]),
     ("TARGETS", ["VIEW", "MANAGE"]),
     ("SETTINGS", ["VIEW", "MANAGE"]),
+    ("STORY", ["VIEW", "MANAGE"]),
+    ("QUESTION", ["VIEW", "CREATE", "UPDATE"]),
+    ("EMERGENCY", ["VIEW", "MANAGE"]),
 ])
 def test_the_actions_of_a_write_go_in_one_batch(service, authorizer, kind, expected):
     with pytest.raises(DraftNotFound):
@@ -114,12 +101,39 @@ def test_the_actions_of_a_write_go_in_one_batch(service, authorizer, kind, expec
     assert actions(authorizer) == expected
 
 
-def test_reading_needs_view_only(service, authorizer):
-    service.get_day(OK, P, None)
-    service.get_summary(OK, P)
-    service.list_records(OK, P, "PLAN", None, None)
-    assert len(authorizer.calls) == 3
+@pytest.mark.parametrize("name", ["get_day", "get_days", "list_records"])
+def test_reading_needs_view_only(service, authorizer, name):
+    operations(service)[name](OK)
+    assert len(authorizer.calls) == 1
     assert actions(authorizer) == ["VIEW"]
+
+
+@pytest.mark.parametrize("granted, may_write, may_manage", [
+    ((), False, False),
+    (("CREATE",), False, False),
+    (("UPDATE",), False, False),
+    (("CREATE", "UPDATE"), True, False),
+    (("MANAGE",), False, True),
+    (("CREATE", "MANAGE"), False, True),
+    (("UPDATE", "MANAGE"), False, True),
+    (("CREATE", "UPDATE", "MANAGE"), True, True),
+])
+def test_the_summary_says_what_the_viewer_may_do(
+    service, authorizer, granted, may_write, may_manage
+):
+    authorizer.grants[OK] = (ACTOR, {"VIEW", *granted})
+    summary = service.get_summary(OK, P)
+    assert (summary["may_write"], summary["may_manage"]) == (may_write, may_manage)
+    assert type(summary["may_write"]) is type(summary["may_manage"]) is bool
+    assert len(authorizer.calls) == 1
+    assert actions(authorizer) == ["VIEW", "CREATE", "UPDATE", "MANAGE"]
+
+
+def test_no_other_permission_replaces_view(service, repo_spy, authorizer):
+    authorizer.grants[OK] = (ACTOR, {"CREATE", "UPDATE", "MANAGE"})
+    with pytest.raises(AccessDenied):
+        service.get_summary(OK, P)
+    assert repo_spy.calls == [] and len(authorizer.calls) == 1
 
 
 @pytest.mark.parametrize("person", ["SELF", "", "  ", f" {P}", f"{P} "])
@@ -165,6 +179,14 @@ def test_an_expired_draft_tells_its_proposer(service, clock):
         service.confirm(OK, P, "DAY", d)
 
 
+def test_a_deleted_draft_is_no_draft(service, clock):
+    d = service.propose(OK, P, "DAY", "2027-01-01", 0, DAY, "APP_FORM")["draft_id"]
+    clock.now = NOW + timedelta(days=8)
+    service.propose(OK, OTHER, "NOTE", None, 0, NOTE, "APP_FORM")
+    with pytest.raises(DraftNotFound):
+        service.confirm(OK, P, "DAY", d)
+
+
 def test_confirm_returns_key_and_version_again_on_a_retry(service):
     d = service.propose(OK, P, "DAY", "2027-01-01", 0, DAY, "APP_FORM")["draft_id"]
     for _ in range(2):
@@ -204,14 +226,6 @@ def test_a_plan_changed_while_proposing_a_day_is_a_conflict(service, seeded, rep
 
 
 # --- changes -----------------------------------------------------------------------
-def changes(service, kind, key, payload, base=0):
-    return service.propose(OK, P, kind, key, base, payload, "APP_FORM")["changes"]
-
-
-def change(field, before, after):
-    return {"field": field, "before": before, "after": after}
-
-
 def test_a_second_mark_shows_the_first(service):
     save_day(service, {"doses": {"a": {"state": "TAKEN", "time": "08:40"}}})
     r = service.propose(OK, P, "DAY", "2027-01-01", 1, {"doses": {"a": {"state": "TAKEN", "time": "10:00"}}}, "APP_FORM")
@@ -288,6 +302,7 @@ def test_a_managed_record_has_one_key(service_without_settings, kind):
 
 @pytest.mark.parametrize("kind, payload", [
     ("LAB", lab("5,9")), ("APPOINTMENT", {"on": "2027-02-01"}), ("NOTE", NOTE),
+    ("QUESTION", {"text": "¿Una pregunta de ejemplo?"}),
 ])
 def test_the_service_makes_new_keys_and_accepts_only_existing_ones(service, kind, payload):
     key = save(service, kind, None, payload)["key"]
@@ -381,8 +396,9 @@ def test_a_day_never_saved(service):
     assert [(row["item_id"], row["state"], row["time"]) for row in view["doses"]] == [
         ("a", "UNMARKED", None), ("b", "UNMARKED", None)]
     assert view == {
-        "date": TODAY, "version": 0, "saved_by": None, "saved_at": None,
-        "doses": view["doses"], "bp": None, "water": None, "urine": None, "meals": None,
+        "date": TODAY, "version": 0, "saved_by": None, "saved_by_name": None,
+        "saved_at": None, "payload": {}, "doses": view["doses"], "other_pills": [],
+        "bp": None, "weight_g": None, "water": None, "urine": None, "meals": None,
         "symptoms": None, "alerts": [], "plan_version": None, "plan_changed": False,
     }
 
@@ -440,6 +456,51 @@ def test_the_summary(service, seeded):
     assert summary["missing_limits"] == []
 
 
+def test_the_summary_keeps_a_lab_call_that_the_newest_reports_do_not_carry(service):
+    sodium = {"test": "SODIUM", "value_text": "140", "unit": "mmol/L"}
+    old = save(service, "LAB", None, lab("5,9", "2027-01-01"))["key"]
+    for on in ("2027-01-02", "2027-01-03", "2027-01-04"):
+        save(service, "LAB", None, {"taken_on": on, "results": [sodium]})
+    # No limits yet: nothing to call about, and the list is there.
+    assert service.get_summary(OK, P)["open_lab_calls"] == []
+
+    save(service, "TARGETS", None, TARGETS)
+    summary = service.get_summary(OK, P)
+    assert old not in [row["key"] for row in summary["latest_labs"]]
+    assert summary["open_lab_calls"] == [{
+        "key": old, "taken_on": "2027-01-01", "test": "POTASSIUM", "label": None,
+        "value_text": "5,9", "unit": "mmol/L"}]
+    assert service.get_summary(OK, OTHER)["open_lab_calls"] == []
+
+    settling = save(service, "LAB", None, lab("4,9", "2027-01-05"))["key"]
+    assert service.get_summary(OK, P)["open_lab_calls"] == []
+    save(service, "LAB", settling, {**lab("4,9", "2027-01-05"), "withdrawn": True}, base=1)
+    assert [call["key"] for call in service.get_summary(OK, P)["open_lab_calls"]] == [old]
+
+
+def test_a_call_opens_again_when_the_report_that_settled_it_is_corrected(service):
+    save(service, "TARGETS", None, TARGETS)
+    old = save(service, "LAB", None, lab("5,9", "2027-01-02"))["key"]
+    settling = save(service, "LAB", None, lab("4,9", "2027-01-05"))["key"]
+
+    def open_calls():
+        calls = service.get_summary(OK, P)["open_lab_calls"]
+        return [(call["key"], call["value_text"]) for call in calls]
+
+    assert open_calls() == []
+    # It was taken before the one it seemed to settle.
+    save(service, "LAB", settling, lab("4,9", "2027-01-01"), base=1)
+    assert open_calls() == [(old, "5,9")]
+    save(service, "LAB", settling, lab("4,9", "2027-01-05"), base=2)
+    assert open_calls() == []
+    # Its value cannot be read, so it was compared with nothing.
+    save(service, "LAB", settling, lab("<4,9", "2027-01-05"), base=3)
+    assert open_calls() == [(old, "5,9")]
+    # Read again, it is beyond the limit too: the newest call is the one that stands.
+    save(service, "LAB", settling, lab("5,8", "2027-01-05"), base=4)
+    assert open_calls() == [(settling, "5,8")]
+
+
 def test_the_summary_without_a_time_zone(service_without_settings, repo):
     service = service_without_settings
     save(service, "APPOINTMENT", None, {"on": "2027-03-01"})
@@ -448,7 +509,9 @@ def test_the_summary_without_a_time_zone(service_without_settings, repo):
     assert summary["today"] is None and summary["next_appointment"] is None
     assert summary["targets"] is None and summary["settings"] is None
     assert len(summary["latest_labs"]) == 1
-    assert summary["missing_limits"] == ["BP", "WATER", "POTASSIUM"]
+    assert summary["open_lab_calls"] == []
+    save(service, "TARGETS", None, TARGETS)
+    assert len(service.get_summary(OK, P)["open_lab_calls"]) == 1
 
 
 @pytest.mark.parametrize("over, missing", [
@@ -470,7 +533,8 @@ def test_records_are_listed_with_their_version_and_range(service):
     (record,) = service.list_records(OK, P, "NOTE", "2027-01-02", "2027-01-05")
     assert record == {
         "key": record["key"], "version": 1, "plan_version": None, "saved_by": ACTOR,
-        "saved_at": "2027-01-15T12:00:00.000000+00:00", "source": "APP_FORM",
+        "saved_by_name": None, "saved_at": "2027-01-15T12:00:00.000000+00:00",
+        "source": "APP_FORM",
         "payload": {**NOTE, "on": "2027-01-05", "withdrawn": False},
     }
     assert service.list_records(OK, OTHER, "NOTE", None, None) == []
@@ -549,7 +613,8 @@ def test_a_marked_pill_the_new_plan_stopped_stays(service, seeded, state):
     save_day(service, {"doses": {"old": {"state": state, "time": "08:00"}}}, key=TODAY)
     save(service, "PLAN", None, NEW_PLAN, base=2)
     stopped = {"item_id": "old", "name": "Pill old", "dose": "2", "moment": "NIGHT",
-               "state": state, "time": "08:00", "missed_instruction": None, "stopped": True}
+               "state": state, "time": "08:00", "missed_instruction": None, "stopped": True,
+               "last_taken_on": None, "in_current_plan": False}
     assert service.get_day(OK, P, None)["doses"][0] == stopped
     # Saved again under the new plan, twice: still valid and still named.
     again = {"doses": {"old": {"state": state, "time": "08:00"}, "a": TAKEN}}
@@ -654,11 +719,6 @@ def test_dose_rows_carry_the_missed_instruction(service):
 
 
 # --- a sheet that arrives after the plan changed -----------------------------------
-def at(day, hour, minute=0):
-    """A moment of January 2027 on the person's clock, which is five hours behind UTC."""
-    return datetime(2027, 1, day, hour, minute, tzinfo=timezone.utc) + timedelta(hours=5)
-
-
 @pytest.fixture
 def history(service_without_settings, repo, clock):
     """Plan 1 (a, b) from the 10th, plan 2 (a, new) from 12:00 on the 12th; it is the 15th."""
@@ -750,7 +810,8 @@ def test_a_pill_taken_before_the_plan_changed_that_day_is_accepted(
         ("a", "TAKEN", True), ("a2", "UNMARKED", False), ("b", "UNMARKED", False)]
     assert view["doses"][0] == {
         "item_id": "a", "name": "Pill a", "dose": "1", "moment": "BREAKFAST",
-        "state": "TAKEN", "time": "08:40", "missed_instruction": None, "stopped": True}
+        "state": "TAKEN", "time": "08:40", "missed_instruction": None, "stopped": True,
+        "last_taken_on": None, "in_current_plan": False}
     assert (view["plan_version"], view["plan_changed"]) == (2, True)
     if day_of_entry == 12:
         assert service.get_summary(OK, P)["today"] == view
@@ -1071,3 +1132,343 @@ def test_a_lone_surrogate_in_a_key_is_an_unknown_key(service, kind):
 def test_a_lone_surrogate_as_a_draft_id_is_no_draft(service):
     with pytest.raises(DraftNotFound):
         service.confirm(OK, P, "DAY", "\ud800")
+
+
+# --- what the screens need ---------------------------------------------------------
+def with_settings(service, base=1, **over):
+    save(service, "SETTINGS", None, {**SETTINGS, **over}, base=base)
+
+
+def ids(rows):
+    return [row["item_id"] for row in rows]
+
+
+def test_day_view_carries_the_saved_payload(service):
+    save_day(service, {**DAY, "weight_g": 70500})
+    view = service.get_day(OK, P, "2027-01-01")
+    assert view["payload"] == parse_day({**DAY, "weight_g": 70500})
+    assert view["weight_g"] == 70500
+    assert service.get_day(OK, P, None)["payload"] == {}
+
+
+def test_a_pill_dropped_today_is_offered_apart(service):
+    save(service, "PLAN", None, {"items": [pill("a")]}, base=1)
+    view = service.get_day(OK, P, None)
+    assert view["other_pills"] == [
+        {"item_id": "b", "name": "Pill b", "dose": "1", "moment": "NIGHT",
+         "in_current_plan": False}]
+    assert ids(view["doses"]) == ["a"]
+    # It can still be marked, and yesterday had no such pill.
+    save_day(service, {"doses": {"b": TAKEN}}, key=TODAY)
+    assert service.get_day(OK, P, "2027-01-14")["other_pills"] == []
+
+
+def test_a_marked_dropped_pill_is_not_offered_again(service):
+    save_day(service, {"doses": {"b": TAKEN}}, key=TODAY)
+    save(service, "PLAN", None, {"items": [pill("a")]}, base=1)
+    view = service.get_day(OK, P, None)
+    assert states(view) == [("b", "TAKEN", True), ("a", "UNMARKED", False)]
+    assert view["other_pills"] == []
+
+
+def test_a_past_day_offers_the_pills_of_the_plan_that_came_later_that_day(service, clock):
+    save_day(service, DAY, key=TODAY)
+    save(service, "PLAN", None, {"items": [pill("c")]}, base=1)
+    save(service, "PLAN", None, {"items": [pill("d"), pill("c", moment="LUNCH")]}, base=2)
+    clock.now = NOW + timedelta(days=1)
+    view = service.get_day(OK, P, TODAY)
+    assert ids(view["doses"]) == ["a", "b"]
+    assert [(row["item_id"], row["moment"]) for row in view["other_pills"]] == [
+        ("d", "BREAKFAST"), ("c", "LUNCH")]
+
+
+def in_list_now(rows):
+    return {row["item_id"]: row["in_current_plan"] for row in rows}
+
+
+def test_a_pill_that_came_after_the_last_save_is_in_the_list_now(service, clock):
+    """Both are outside the list the day keeps, but only one of them is over."""
+    save_day(service, {"doses": {"b": TAKEN}}, key=TODAY)
+    replace_b_with_new(service)
+    clock.now = NOW + timedelta(days=1)
+    view = service.get_day(OK, P, TODAY)
+    assert in_list_now(view["doses"]) == {"a": True, "b": False}
+    assert in_list_now(view["other_pills"]) == {"new": True}
+    # Marked, it is a row outside the list of that day, and still in the one of now.
+    save_day(service, {"doses": {"b": TAKEN, "new": TAKEN}}, key=TODAY, base=1)
+    view = service.get_day(OK, P, TODAY)
+    assert states(view)[0] == ("new", "TAKEN", True) and view["other_pills"] == []
+    assert in_list_now(view["doses"]) == {"new": True, "a": True, "b": False}
+    save(service, "PLAN", None, {"items": [pill("a")]}, base=2)
+    assert in_list_now(service.get_day(OK, P, TODAY)["doses"]) == {
+        "new": False, "a": True, "b": False}
+
+
+def test_a_changed_dose_is_a_new_pill_of_the_list(service, clock):
+    save_day(service, DAY, key=TODAY)
+    save(service, "PLAN", None, RENAMED, base=1)
+    clock.now = NOW + timedelta(days=1)
+    view = service.get_day(OK, P, TODAY)
+    assert in_list_now(view["doses"]) == {"a": False, "b": True}
+    assert in_list_now(view["other_pills"]) == {"a2": True}
+
+
+def test_without_a_list_no_pill_is_in_it(service, clock):
+    save_day(service, DAY, key=TODAY)
+    save(service, "PLAN", None, {"items": []}, base=1)
+    assert in_list_now(service.get_day(OK, P, None)["doses"]) == {"a": False}
+
+
+def with_injection(service):
+    items = [pill("a"), pill("x", moment="NOT_DAILY")]
+    save(service, "PLAN", None, {"items": items}, base=1)
+
+
+def last_taken(view):
+    return {row["item_id"]: (row["state"], row["last_taken_on"]) for row in view["doses"]}
+
+
+def test_not_daily_says_when_it_was_last_taken(service):
+    with_injection(service)
+    assert last_taken(service.get_day(OK, P, None))["x"] == ("UNMARKED", None)
+    save_day(service, {"doses": {"x": TAKEN, "a": TAKEN}}, key="2027-01-08")
+    # A daily pill has no such date: the day itself says it.
+    assert last_taken(service.get_day(OK, P, None)) == {
+        "a": ("UNMARKED", None), "x": ("UNMARKED", "2027-01-08")}
+    assert last_taken(service.get_day(OK, P, "2027-01-08"))["x"] == ("TAKEN", "2027-01-08")
+
+
+def test_last_taken_ignores_later_days(service):
+    with_injection(service)
+    save_day(service, {"doses": {"x": TAKEN}}, key="2027-01-08")
+    assert last_taken(service.get_day(OK, P, "2027-01-07"))["x"] == ("UNMARKED", None)
+
+
+def given_then_replaced(service, *, old, new):
+    """``old`` was taken on 8 January; then the plan has ``new`` in its place."""
+    save(service, "PLAN", None, {"items": [pill("a"), old]}, base=1)
+    save_day(service, {"doses": {old["id"]: TAKEN}}, key="2027-01-08")
+    save(service, "PLAN", None, {"items": [pill("a"), new]}, base=2)
+
+
+STRONGER = pill("x2", name="Pill x", dose="2", moment="NOT_DAILY")
+
+
+@pytest.mark.parametrize("old", [
+    pill("x", moment="NOT_DAILY"),
+    pill("x", moment="BREAKFAST"),  # it was daily then
+    pill("x", moment="NOT_DAILY", name="PILL   X"),
+])
+def test_a_changed_dose_keeps_the_last_date_of_the_medicine(service, old):
+    given_then_replaced(service, old=old, new=STRONGER)
+    assert last_taken(service.get_day(OK, P, None))["x2"] == ("UNMARKED", "2027-01-08")
+    # The later day is still unknown to an earlier one.
+    assert last_taken(service.get_day(OK, P, "2027-01-07"))["x2"] == ("UNMARKED", None)
+
+
+def test_another_medicine_does_not_lend_its_date(service):
+    given_then_replaced(
+        service, old=pill("y", moment="NOT_DAILY"), new=pill("x", moment="NOT_DAILY"))
+    assert last_taken(service.get_day(OK, P, None))["x"] == ("UNMARKED", None)
+
+
+def test_the_new_dose_shows_that_the_old_one_was_taken_today(service):
+    with_injection(service)
+    save_day(service, {"doses": {"x": TAKEN}}, key=TODAY)
+    save(service, "PLAN", None, {"items": [STRONGER]}, base=2)
+    assert last_taken(service.get_day(OK, P, None)) == {
+        "x": ("TAKEN", TODAY), "x2": ("UNMARKED", TODAY)}
+
+
+def test_the_store_is_asked_once_for_each_medicine_that_is_not_daily(service, repo_spy):
+    given_then_replaced(service, old=pill("x", moment="NOT_DAILY"), new=STRONGER)
+    repo_spy.calls.clear()
+    service.get_day(OK, P, None)
+    assert repo_spy.calls.count("last_taken") == 1
+
+
+def test_saved_by_name_comes_from_settings(service):
+    save_day(service, DAY)
+    save(service, "NOTE", None, NOTE)
+    save(service, "LAB", None, lab("5,1"))
+    save(service, "APPOINTMENT", None, {"on": "2027-02-01"})
+    save(service, "TARGETS", None, TARGETS)
+
+    def names():
+        summary = service.get_summary(OK, P)
+        return {
+            service.get_day(OK, P, "2027-01-01")["saved_by_name"],
+            *(row["saved_by_name"] for kind in ("DAY", "NOTE", "LAB", "SETTINGS")
+              for row in service.list_records(OK, P, kind, None, None)),
+            *(summary[one]["saved_by_name"]
+              for one in ("next_appointment", "targets", "settings")),
+            *(row["saved_by_name"] for many in ("latest_labs", "latest_notes")
+              for row in summary[many]),
+        }
+
+    assert names() == {None}
+    with_settings(service, people=[{"person_id": ACTOR, "name": "Luz"}])
+    assert names() == {"Luz"}
+    assert service.get_day(OK, P, None)["saved_by_name"] is None  # nobody saved it
+    with_settings(service, base=2, people=[{"person_id": OTHER, "name": "Luz"}])
+    assert names() == {None}
+
+
+def test_get_days_returns_saved_days_in_order(service):
+    for key in ("2027-01-13", "2027-01-11", "2027-01-08"):
+        save_day(service, DAY, key=key)
+    days = service.get_days(OK, P, "2027-01-09", TODAY)
+    assert [day["date"] for day in days] == ["2027-01-11", "2027-01-13"]
+    assert days == [service.get_day(OK, P, day) for day in ("2027-01-11", "2027-01-13")]
+    assert service.get_days(OK, P, "2027-01-09", "2027-01-10") == []
+
+
+def test_get_days_refuses_more_than_31_days(service):
+    def days(start, end):
+        return lambda: service.get_days(OK, P, start, end)
+
+    assert refused(days("2027-01-01", "2027-02-01")) == ("end", "TOO_LONG")
+    assert days("2027-01-01", "2027-01-31")() == []
+    assert refused(days("2027-01-02", "2027-01-01")) == ("start", "AFTER_END")
+    assert days(TODAY, TODAY)() == []
+    assert refused(days(None, TODAY)) == ("start", "REQUIRED")
+    assert refused(days(TODAY, "tomorrow")) == ("end", "INVALID_DATE")
+
+
+def test_get_days_needs_view(service, authorizer):
+    with pytest.raises(AccessDenied):
+        service.get_days(DENY, P, "2027-01-09", TODAY)
+    save_day(service, DAY, key=TODAY)
+    save_day(service, DAY, key="2027-01-14")
+    authorizer.calls.clear()
+    assert len(service.get_days(OK, P, "2027-01-09", TODAY)) == 2
+    assert len(authorizer.calls) == 1 and actions(authorizer) == ["VIEW"]
+
+
+HIGH = {"bp": [{"moment": "MORNING", "systolic": 160, "diastolic": 90}]}
+CALL_FOR_PRESSURE = [{"code": "CALL_DOCTOR", "field": "bp.MORNING"}]
+
+
+def test_day_records_carry_alerts(service):
+    save_day(service, HIGH)
+    (record,) = service.list_records(OK, P, "DAY", None, None)
+    assert record["alerts"] == []
+    save(service, "TARGETS", None, TARGETS)
+    (record,) = service.list_records(OK, P, "DAY", None, None)
+    assert record["alerts"] == CALL_FOR_PRESSURE
+
+
+# --- the profile -------------------------------------------------------------------
+STANDARD = {"kind": "STANDARD", "label": None, "doctor": None, "due_date": None,
+            "weeks": None, "sections": []}
+
+
+@pytest.mark.parametrize("due_date, weeks", [
+    ("2027-05-07", 24), ("2027-05-08", 23), ("2026-10-01", None), (None, None),
+    ("2027-10-22", 0), ("2027-10-23", None), ("2026-12-26", 42), ("2026-12-25", None),
+])
+def test_pregnancy_counts_weeks(service, due_date, weeks):
+    with_settings(service, profile={"kind": "PREGNANCY", "due_date": due_date})
+    assert service.get_summary(OK, P)["profile"] == {
+        **STANDARD, "kind": "PREGNANCY", "due_date": due_date, "weeks": weeks}
+
+
+def test_weeks_change_at_the_persons_midnight(service, clock):
+    with_settings(service, profile={"kind": "PREGNANCY", "due_date": "2027-05-08"})
+    for now, weeks in ((at(15, 23, 59), 23), (at(16, 0), 24)):  # both the 16th in UTC
+        clock.now = now
+        assert service.get_summary(OK, P)["profile"]["weeks"] == weeks
+
+
+def test_everyone_starts_standard(service_without_settings, repo):
+    def shown():
+        summary = service_without_settings.get_summary(OK, P)
+        return summary["profile"], summary["missing_limits"]
+
+    assert shown() == (STANDARD, [])
+    seed(repo, "SETTINGS", SETTINGS)  # saved before there were profiles
+    assert shown() == (STANDARD, [])
+
+
+def test_a_default_profile_is_never_shared(service):
+    service.get_summary(OK, P)["profile"]["sections"].append("WATER")
+    assert service.get_summary(OK, P)["profile"] == STANDARD
+
+
+def test_care_turns_sections_on(service):
+    care = {"kind": "CARE", "label": "An example condition", "doctor": "Dr X"}
+    with_settings(service, profile={**care, "sections": ["WATER", "LIMITS"]})
+    summary = service.get_summary(OK, P)
+    assert summary["profile"] == {**STANDARD, **care, "sections": ["WATER", "LIMITS"]}
+    assert summary["missing_limits"] == ["BP", "WATER", "POTASSIUM"]
+    with_settings(service, base=2, profile={**care, "sections": ["WATER"]})
+    assert service.get_summary(OK, P)["missing_limits"] == []
+
+
+def test_alerts_do_not_depend_on_the_profile(service):
+    save(service, "TARGETS", None, TARGETS)
+    save(service, "LAB", None, lab("5,9"))
+    save_day(service, {**HIGH, "symptoms": {"flags": ["BREATHLESSNESS"]}}, key=TODAY)
+
+    def warnings():
+        summary = service.get_summary(OK, P)
+        (day,) = service.list_records(OK, P, "DAY", None, None)
+        assert day["alerts"] == summary["today"]["alerts"]
+        return summary["today"]["alerts"], summary["latest_labs"][0]["alerts"]
+
+    expected = ([{"code": "CALL_NOW", "field": "symptoms"}, *CALL_FOR_PRESSURE],
+                [{"code": "CALL_DOCTOR", "field": "POTASSIUM"}])
+    assert warnings() == expected
+    for base, profile in enumerate((
+        {"kind": "STANDARD"}, {"kind": "PREGNANCY"}, {"kind": "CARE", "label": "x"},
+        {"kind": "CARE", "label": "x", "sections": ["LIMITS"]},
+    ), start=1):
+        with_settings(service, base=base, profile=profile)
+        assert warnings() == expected
+
+
+def test_limits_the_doctor_recorded_are_checked_for_gaps_in_any_profile(service):
+    save(service, "TARGETS", None, {**TARGETS, "water_ml": None})
+    assert service.get_summary(OK, P)["profile"] == STANDARD
+    assert service.get_summary(OK, P)["missing_limits"] == ["WATER"]
+
+
+NO_LIMIT = {**TARGETS, "water_ml": None, "bp_call_above": None, "bp_call_below": None, "lab_call": []}
+
+
+@pytest.mark.parametrize("recorded, missing", [
+    ({}, []),
+    ({"doctor_phone": "000 111 222", "emergency_phone": "000"}, []),
+    ({"foods": {"allowed": ["a"], "limited": [], "avoid": []}}, []),
+    ({"bp_call_above": {"systolic": 150, "diastolic": 95}}, ["WATER", "POTASSIUM"]),
+    ({"bp_call_below": {"systolic": 90, "diastolic": 60}}, ["BP", "WATER", "POTASSIUM"]),
+    ({"water_ml": 1500}, ["BP", "POTASSIUM"]),
+    ({"lab_call": [{"test": "SODIUM", "unit": "mmol/L", "above": "150", "below": None}]},
+     ["BP", "WATER", "POTASSIUM"]),
+])
+def test_only_a_limit_makes_the_others_missing(service, recorded, missing):
+    # A phone number or a list of foods says nothing about limits.
+    save(service, "TARGETS", None, {**NO_LIMIT, "foods": None, **recorded})
+    assert service.get_summary(OK, P)["missing_limits"] == missing
+    # Whoever follows limits has them checked also when there is none at all.
+    with_settings(service, profile={"kind": "CARE", "label": "x", "sections": ["LIMITS"]})
+    checked = service.get_summary(OK, P)["missing_limits"]
+    assert checked == (missing or ["BP", "WATER", "POTASSIUM"])
+
+
+def test_settings_saved_before_the_new_fields_can_be_saved_again_unchanged(service, clock):
+    save_day(service, MISREAD, key=TODAY)
+    clock.now = NOW + timedelta(minutes=1)
+    proposed = service.propose(OK, P, "SETTINGS", None, 1, SETTINGS, "APP_FORM")
+    assert proposed["changes"] == []
+    assert service.confirm(OK, P, "SETTINGS", proposed["draft_id"])["version"] == 2
+    assert service.get_day(OK, P, None)["urine"]["total"]["ml"] == 250
+
+
+def test_a_new_profile_shows_only_what_was_said_as_changes(service):
+    with_profile = {**SETTINGS, "profile": {"kind": "PREGNANCY", "due_date": "2027-05-07"},
+                    "moment_times": {"BREAKFAST": "08:00"}}
+    assert changes(service, "SETTINGS", None, with_profile, base=1) == [
+        change("profile.kind", None, "PREGNANCY"),
+        change("profile.due_date", None, "2027-05-07"),
+        change("moment_times.BREAKFAST", None, "08:00")]

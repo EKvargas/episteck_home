@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { CaretRight, Info } from '@phosphor-icons/react/ssr';
+import { DOCTOR_GOALS } from '@/integration/nutrition/doctor-goals';
 import type { ProfilePanelModel } from '@/integration/nutrition/profile-panel-model';
 import { ChatPrompt } from './ChatPrompt';
 import { RetryButton } from './RetryButton';
@@ -8,9 +9,10 @@ import styles from './ProfilePanel.module.css';
 const CREATE_PROMPT = { label: 'Copiar «Quiero crear mi perfil»', prompt: 'Quiero crear mi perfil' };
 const BOT_LEAD = 'Tu bot te hace unas ocho preguntas y calcula tus objetivos.';
 // Like Hoy's prompt: the label names the copy action and quotes the start of the message.
-const CHANGE_LABEL = 'Copiar «Quiero cambiar mi perfil»';
-const CHANGE_LEAD = 'Los cambios del perfil se hacen en el chat.';
-const CHANGE_PROMPT = 'Quiero cambiar mi perfil: [dato] ahora es [valor]. Si es sobre la comida: [lo que me gusta, lo que no me gusta o intolerancias]. Muéstrame los objetivos nuevos antes de guardar.';
+// Which of the three profiles somebody has is chosen in the app: see ProfileMatch.
+const CHANGE_LABEL = 'Copiar «Quiero cambiar mis datos»';
+const CHANGE_LEAD = 'Tus datos, como el peso, la actividad o lo que te gusta comer, se cambian en el chat.';
+const CHANGE_PROMPT = 'Quiero cambiar mis datos de nutrición: [dato] ahora es [valor]. Si es sobre la comida: [lo que me gusta, lo que no me gusta o intolerancias]. Muéstrame los objetivos nuevos antes de guardar.';
 
 /** Error and empty states keep today's framed panel; the profile itself is an open page with one surface per group. */
 function Frame({ title, role, tone, busy, children }: {
@@ -42,6 +44,51 @@ function Group({ id, title, aside, children }: { id: string; title: string; asid
   );
 }
 
+type ProfileModel = Extract<ProfilePanelModel, { kind: 'PROFILE' }>;
+
+/** The goals Olin calculates, each with where it comes from. */
+function Goals({ model }: { model: ProfileModel }) {
+  return (
+    <Group id="perfil-objetivos" title="Objetivos diarios" aside={model.targetsSince}>
+      {model.targets.length > 0 && (
+        <ul className={`${styles.surface} ${styles.targets}`}>
+          {model.targets.map((t) => (
+            <li key={t.label} className={styles.target}>
+              <span className={styles.targetLabel}>{t.label}</span>
+              <span className={styles.targetValue}>{t.value}</span>
+              <details className={styles.why}>
+                <summary className={styles.whySummary} aria-label={`De dónde sale: ${t.label}`}>
+                  <Info className={styles.whyIcon} weight="bold" aria-hidden="true" />
+                </summary>
+                <p className={styles.whyBody}>{t.source}</p>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+      {model.missing.length > 0 && (
+        <div className={styles.missing}>
+          <p className={styles.missingTitle}>Faltan datos para…</p>
+          <ul className={styles.missingList}>
+            {model.missing.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+        </div>
+      )}
+      {model.note !== null && <p className={styles.note}>{model.note}</p>}
+    </Group>
+  );
+}
+
+/** The goals are the doctor's: there is nothing to list, to explain or to complete. */
+function DoctorGoals({ text }: { text: string }) {
+  return (
+    <div className={`${styles.surface} ${styles.doctor}`} data-testid="doctor-goals">
+      <p className={styles.doctorTitle}>{DOCTOR_GOALS}</p>
+      <p className={styles.note}>{text}</p>
+    </div>
+  );
+}
+
 export function ProfilePanel({ model, signInHref }: { model: ProfilePanelModel; signInHref: string }) {
   switch (model.kind) {
     case 'LOADING':
@@ -68,40 +115,16 @@ export function ProfilePanel({ model, signInHref }: { model: ProfilePanelModel; 
               <ChatPrompt {...CREATE_PROMPT} lead={BOT_LEAD} />
             </div>
           )}
-          <Group id="perfil-objetivos" title="Objetivos diarios" aside={model.targetsSince}>
-            {model.targets.length > 0 && (
-              <ul className={`${styles.surface} ${styles.targets}`}>
-                {model.targets.map((t) => (
-                  <li key={t.label} className={styles.target}>
-                    <span className={styles.targetLabel}>{t.label}</span>
-                    <span className={styles.targetValue}>{t.value}</span>
-                    <details className={styles.why}>
-                      <summary className={styles.whySummary} aria-label={`De dónde sale: ${t.label}`}>
-                        <Info className={styles.whyIcon} weight="bold" aria-hidden="true" />
-                      </summary>
-                      <p className={styles.whyBody}>{t.source}</p>
-                    </details>
-                  </li>
+          {model.doctor === null ? <Goals model={model} /> : <DoctorGoals text={model.doctor} />}
+          {model.basics.length > 0 && (
+            <Group id="perfil-datos" title="Datos">
+              <dl className={`${styles.surface} ${styles.facts}`}>
+                {model.basics.map((row) => (
+                  <div key={row.label} className={styles.fact}><dt>{row.label}</dt><dd>{row.value}</dd></div>
                 ))}
-              </ul>
-            )}
-            {model.missing.length > 0 && (
-              <div className={styles.missing}>
-                <p className={styles.missingTitle}>Faltan datos para…</p>
-                <ul className={styles.missingList}>
-                  {model.missing.map((line) => <li key={line}>{line}</li>)}
-                </ul>
-              </div>
-            )}
-            <p className={styles.note}>{model.note}</p>
-          </Group>
-          <Group id="perfil-datos" title="Datos">
-            <dl className={`${styles.surface} ${styles.facts}`}>
-              {model.basics.map((row) => (
-                <div key={row.label} className={styles.fact}><dt>{row.label}</dt><dd>{row.value}</dd></div>
-              ))}
-            </dl>
-          </Group>
+              </dl>
+            </Group>
+          )}
           <Group id="perfil-comida" title="Comida">
             <div className={`${styles.surface} ${styles.food}`}>
               {model.food.map((row) => (
@@ -125,7 +148,8 @@ export function ProfilePanel({ model, signInHref }: { model: ProfilePanelModel; 
               {model.history.map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}
             </ul>
           </details>
-          <ChatPrompt label={CHANGE_LABEL} prompt={CHANGE_PROMPT} lead={CHANGE_LEAD} />
+          {/* Its message asks for new goals, which nobody calculates when the doctor sets them. */}
+          {model.doctor === null && <ChatPrompt label={CHANGE_LABEL} prompt={CHANGE_PROMPT} lead={CHANGE_LEAD} />}
         </section>
       );
     case 'ABSENT':

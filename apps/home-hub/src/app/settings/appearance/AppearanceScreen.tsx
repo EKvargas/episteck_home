@@ -6,7 +6,8 @@ import { useOlinTheme } from '@/theme/ThemeProvider';
 import { OLIN_THEMES } from '@/theme/registry';
 import { OlinThemeId } from '@/theme/types';
 import styles from './AppearanceScreen.module.css';
-import { CheckCircle } from '@phosphor-icons/react';
+import { CaretRight, CheckCircle } from '@phosphor-icons/react';
+import { PROFILE_PATH, saludPath } from '@/components/features/health/health-format';
 
 export function AppearanceScreen() {
   const { activeContext } = useAppContext();
@@ -33,7 +34,12 @@ export function AppearanceScreen() {
           Perfil de nutrición
         </Link>
       </nav>
-      
+
+      <Link href={saludPath(PROFILE_PATH, activeContext.personId)} prefetch={false} className={styles.profileLink} lang="es">
+        Perfil de Nutrición y Salud
+        <CaretRight size={18} weight="bold" aria-hidden="true" />
+      </Link>
+
       <div className={styles.grid}>
         {themes.map(theme => {
           const isActive = activeTheme === theme.id;

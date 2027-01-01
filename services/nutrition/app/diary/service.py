@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import sqlite3
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Any
@@ -22,6 +23,7 @@ from nutrition_domain.nutrient_totals import (
 )
 from nutrition_domain.free_sugars import FREE_SUGAR_MAP_VERSION, FreeSugarClass, classify, item_free_sugars_g
 from nutrition_domain.portions import to_grams
+from nutrition_domain.profile import ProfileInvalid
 from nutrition_domain.rules import effective_limit, trimester
 
 from .nutrients import average_json, day_totals, free_sugar_block, nutrient_blocks
@@ -31,7 +33,7 @@ from ..service import AccessAuthorizer, _refuse_unless_allowed
 if TYPE_CHECKING:  # the profile service imports this module's exceptions
     from ..profile.service import ProfileService
 
-MODES = ("GENERAL", "PREGNANCY")
+MODES = ("GENERAL", "PREGNANCY", "DOCTOR")
 BLS_ATTRIBUTION = "Datos: Max Rubner-Institut, BLS 4.0"
 MAX_ITEMS = 30
 MAX_LABEL = 120
@@ -166,7 +168,7 @@ class DiaryService:
         inputs = self._profiles.inputs_on(person, day)
         if inputs is None:
             return "GENERAL", None
-        return ("PREGNANCY" if inputs.mode == "PREGNANCY" else "GENERAL"), inputs.due_date
+        return inputs.mode, inputs.due_date
 
     def _today(self) -> date:
         return self._clock().astimezone(self._tz).date()
@@ -300,7 +302,9 @@ class DiaryService:
     def _day(self, person: str, day: date) -> dict:
         core, entries, _ = self._day_core(person, day)
         items = [i for e in entries for i in e["items"]]
-        return {**core,
+        today = self._today()
+        mode = core["mode"] if day == today else self._mode_on(person, today)[0]
+        return {**core, **_mode_now(mode),
                 "entries": [{"id": e["id"], "consumed_at": e["consumed_at"], "items": e["items"]}
                             for e in entries],
                 "attribution": _attribution(items)}
@@ -396,9 +400,11 @@ class DiaryService:
                  due_date: str | None = None) -> dict:
         self._authorize(delegation, subject_person_id, ["UPDATE", "VIEW"])
         if mode not in MODES:
-            raise InvalidField("mode", "mode must be GENERAL or PREGNANCY")
+            raise InvalidField("mode", "mode must be GENERAL, PREGNANCY or DOCTOR")
         due = None
         if due_date is not None:
+            if mode == "DOCTOR":
+                raise ProfileInvalid("due_date", reason="NOT_ALLOWED_IN_MODE")
             if mode != "PREGNANCY":
                 raise InvalidField("due_date", "due_date is only allowed with PREGNANCY")
             due = _parse_day(due_date, "due_date")
@@ -429,9 +435,20 @@ class DiaryService:
                 "free_sugars": free_sugar_block(row.free_sugars, row.free_sugar_limit_g)})
             rows.append(row)
         averages = {**average_period(rows), FREE_SUGARS: average_free_sugars(rows)}
-        return {"start": first.isoformat(), "end": last.isoformat(),
-                "has_profile": self._profiles.has_onboarded(subject_person_id),
-                "days": days, "averages": average_json(averages)}
+        onboarded, mode = self._profiles.standing_on(subject_person_id, today)
+        if mode == "DOCTOR":
+            # An average is read as of today: in DOCTOR it is compared with nothing. Days keep theirs.
+            averages = {n: replace(a, average_percent=None) for n, a in averages.items()}
+        return {"start": first.isoformat(), "end": last.isoformat(), **_mode_now(mode),
+                "has_profile": onboarded, "days": days, "averages": average_json(averages)}
+
+
+def _mode_now(mode: str) -> dict:
+    """For the answer of a person in DOCTOR today: goals of an earlier day are not theirs now.
+
+    Nobody else gets the field.
+    """
+    return {"mode_now": mode} if mode == "DOCTOR" else {}
 
 
 def _attribution(items: list[dict]) -> list[str]:

@@ -9,9 +9,19 @@ from datetime import date
 from zoneinfo import ZoneInfo
 
 MAX_KEY_IN_FIELD = 64
+SHORT_TEXT = 120  # a name, or a few words
 
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+# A phone number. The Hub makes its call link by the same rules (phoneHref in
+# health-format.ts). No country starts with 0.
+_PHONE = re.compile(r"(?:\+(?![ .()-]*0))?[0-9 .()-]+")
+_COUNTRY = r"(?:\+|[ .()-]*00)[ .()-]*[1-9][0-9]{0,2}"
+# "+49 (0)176": people write this 0 and nobody dials it. Any other 0 there does not connect.
+_WRITTEN_ZERO = re.compile(rf"^({_COUNTRY}[ .()-]*)\(0\)")
+_DIALED_ZERO = re.compile(rf"{_COUNTRY}[ .()-]+0[ .()-]*[1-9]")
+FULL_PHONE = 7  # with fewer digits it is an emergency number, which stands alone: 911
+EMERGENCY_PHONE = 3
 
 
 class HealthInvalid(ValueError):
@@ -75,6 +85,18 @@ def choice(value: object, field: str, choices: tuple[str, ...]) -> str:
     return value
 
 
+def choices(value: object, field: str, allowed: tuple[str, ...], most: int) -> list[str]:
+    """Up to ``most`` of the ``allowed`` codes, each one once."""
+    chosen: list[str] = []
+    for index, one in enumerate(array(value, field, most)):
+        path = f"{field}.{index}"
+        code = choice(one, path, allowed)
+        if code in chosen:
+            raise HealthInvalid(path, "DUPLICATE")
+        chosen.append(code)
+    return chosen
+
+
 def clock_time(value: object, field: str) -> str | None:
     if value is None:
         return None
@@ -110,6 +132,40 @@ def text(value: object, field: str, most: int) -> str:
     if len(trimmed) > most:
         raise HealthInvalid(field, "TOO_LONG")
     return trimmed
+
+
+def optional_text(value: object, field: str, most: int = SHORT_TEXT) -> str | None:
+    """Trimmed text; absent or empty is None."""
+    return text(value, field, most) or None
+
+
+def required_text(value: object, field: str, most: int = SHORT_TEXT) -> str:
+    trimmed = text(value, field, most)
+    if not trimmed:
+        raise HealthInvalid(field, "REQUIRED")
+    return trimmed
+
+
+def phone(value: object, field: str, most: int, shortest: int) -> str | None:
+    """One phone number, kept as it was written; absent or empty is None.
+
+    ``shortest`` is how few digits it may have. Two numbers, an extension or words beside
+    the number are refused: whoever calls would dial the wrong digits.
+    """
+    written = text(value, field, most)
+    if not written:
+        return None
+    number = _WRITTEN_ZERO.sub(r"\1 ", written)
+    digits = re.sub(r"[^0-9]", "", number)
+    longest = 13 if written[0] == "+" else 15 if re.match("00[1-9]", digits) else 12
+    if (
+        not _PHONE.fullmatch(written)
+        or _DIALED_ZERO.match(number)
+        or not shortest <= len(digits) <= longest
+        or (len(digits) < FULL_PHONE and digits != written)
+    ):
+        raise HealthInvalid(field, "INVALID_PHONE")
+    return written
 
 
 def zone_info(name: object, field: str) -> ZoneInfo:

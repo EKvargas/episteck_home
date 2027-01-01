@@ -16,39 +16,60 @@ from app.domain.day import (
     VOLUME_ML,
     parse_day,
 )
+from app.domain.lab_tests import CALL_TESTS, LAB_TESTS
+from app.domain.story import parse_emergency, parse_question, parse_story
 from app.domain.validate import (
+    EMERGENCY_PHONE,
+    FULL_PHONE,
+    SHORT_TEXT,
     HealthInvalid,
     array,
     choice,
+    choices,
     clock_time,
     flag,
     integer,
     iso_date,
     obj,
-    text,
+    optional_text as _optional,
+    phone,
+    required_text as _required,
     zone_info,
 )
 
-KINDS = ("DAY", "LAB", "APPOINTMENT", "NOTE", "PLAN", "TARGETS", "SETTINGS")
-MANAGED_KINDS = frozenset({"PLAN", "TARGETS", "SETTINGS"})
-
-PLAN_MOMENTS = ("BREAKFAST", "MIDDAY", "LUNCH", "EVENING_18", "DINNER", "NIGHT")
-LAB_TESTS = (
-    "POTASSIUM", "CREATININE", "PHOSPHORUS", "UREA", "HEMOGLOBIN", "SODIUM", "CALCIUM",
-    "OTHER",
+KINDS = (
+    "DAY", "LAB", "APPOINTMENT", "NOTE", "PLAN", "TARGETS", "SETTINGS", "STORY", "QUESTION",
+    "EMERGENCY",
 )
-# A call limit is for one named test.
-CALL_TESTS = tuple(test for test in LAB_TESTS if test != "OTHER")
+MANAGED_KINDS = frozenset({"PLAN", "TARGETS", "SETTINGS", "STORY", "EMERGENCY"})
+
+DAILY_MOMENTS = ("BREAKFAST", "MIDDAY", "LUNCH", "EVENING_18", "DINNER", "NIGHT")
+NOT_DAILY = "NOT_DAILY"  # a medicine not taken every day, so a day without it is no gap
+PLAN_MOMENTS = (*DAILY_MOMENTS, NOT_DAILY)
 FOOD_LISTS = ("allowed", "limited", "avoid")
 
+# A profile says what is shown and asked. It never changes what warns.
+STANDARD = "STANDARD"  # where everyone starts
+PREGNANCY = "PREGNANCY"
+CARE = "CARE"
+PROFILE_KINDS = (STANDARD, PREGNANCY, CARE)
+CARE_SECTIONS = ("WATER", "URINE", "MEALS", "LIMITS", "EXPLANATION")
+# The kinds that take each of these fields; the others refuse it.
+_PROFILE_FIELD_KINDS = {
+    "label": (CARE,), "due_date": (PREGNANCY,), "sections": (PREGNANCY, CARE),
+}
+
 BOTTLE_ML = (1, VOLUME_ML[1])
-SHORT_TEXT = 120
 LONG_TEXT = 4000
 # A plan never has more items than one day can mark.
 MAX_PLAN_ITEMS = MAX_DOSES
 MAX_RESULTS = 60
 MAX_FOODS = 100
 MAX_VALUE_TEXT = 64
+MAX_LABEL = 60
+MAX_DOCTOR = 40
+MAX_PEOPLE = 10
+MAX_PERSON_NAME = 40
 
 _NUMBER = re.compile(r"[+-]?[0-9]+(?:[.,][0-9]+)?")
 # "1,234" is one thousand and more, or one and a bit. A lone 0 in front settles it.
@@ -61,17 +82,6 @@ def parse_lab_value(text: str) -> Decimal | None:
     if not _NUMBER.fullmatch(printed) or _AMBIGUOUS.fullmatch(printed):
         return None
     return Decimal(printed.replace(",", "."))
-
-
-def _optional(value: object, field: str, most: int = SHORT_TEXT) -> str | None:
-    return text(value, field, most) or None
-
-
-def _required(value: object, field: str, most: int = SHORT_TEXT) -> str:
-    trimmed = text(value, field, most)
-    if not trimmed:
-        raise HealthInvalid(field, "REQUIRED")
-    return trimmed
 
 
 def _number(value: object, field: str) -> str | None:
@@ -187,15 +197,70 @@ def _targets(raw: object) -> dict:
         "bp_call_below": below,
         "lab_call": _lab_calls(targets.get("lab_call")),
         "foods": _foods(targets.get("foods")),
-        "doctor_phone": _optional(targets.get("doctor_phone"), "doctor_phone"),
-        "emergency_phone": _optional(targets.get("emergency_phone"), "emergency_phone"),
+        "doctor_phone": phone(
+            targets.get("doctor_phone"), "doctor_phone", SHORT_TEXT, FULL_PHONE
+        ),
+        "emergency_phone": phone(
+            targets.get("emergency_phone"), "emergency_phone", SHORT_TEXT, EMERGENCY_PHONE
+        ),
     }
 
 
+def _profile(raw: object) -> dict | None:
+    if raw is None:
+        return None
+    profile = obj(raw, "profile", ("kind", "label", "doctor", "due_date", "sections"))
+    due_date = profile.get("due_date")
+    result = {
+        "kind": choice(profile.get("kind"), "profile.kind", PROFILE_KINDS),
+        "label": _optional(profile.get("label"), "profile.label", MAX_LABEL),
+        "doctor": _optional(profile.get("doctor"), "profile.doctor", MAX_DOCTOR),
+        "due_date": None if due_date is None else iso_date(due_date, "profile.due_date"),
+        "sections": choices(
+            profile.get("sections"), "profile.sections", CARE_SECTIONS, len(CARE_SECTIONS)
+        ),
+    }
+    for name, kinds in _PROFILE_FIELD_KINDS.items():
+        if result[name] and result["kind"] not in kinds:
+            raise HealthInvalid(f"profile.{name}", "NOT_FOR_KIND")
+    if result["kind"] == CARE and result["label"] is None:
+        raise HealthInvalid("profile.label", "REQUIRED")
+    return result
+
+
+def _people(raw: object) -> list[dict]:
+    """What the family calls each person who saves records."""
+    people: list[dict] = []
+    for index, value in enumerate(array(raw, "people", MAX_PEOPLE)):
+        field = f"people.{index}"
+        person = obj(value, field, ("person_id", "name"))
+        person_id = _required(person.get("person_id"), f"{field}.person_id")
+        if any(person_id == earlier["person_id"] for earlier in people):
+            raise HealthInvalid(f"{field}.person_id", "DUPLICATE")
+        people.append({
+            "person_id": person_id,
+            "name": _required(person.get("name"), f"{field}.name", MAX_PERSON_NAME),
+        })
+    return people
+
+
+def _moment_times(raw: object) -> dict | None:
+    """When each daily moment is, in the order of the day; None when nobody said any."""
+    if raw is None:
+        return None
+    given = obj(raw, "moment_times", DAILY_MOMENTS)
+    times = {
+        moment: clock_time(given.get(moment), f"moment_times.{moment}")
+        for moment in DAILY_MOMENTS
+    }
+    return {moment: time for moment, time in times.items() if time is not None} or None
+
+
 def _settings(raw: object) -> dict:
-    settings = obj(
-        raw, "settings", ("timezone", "water_bottle_ml", "urine_bottle_ml"), root=True
-    )
+    settings = obj(raw, "settings", (
+        "timezone", "water_bottle_ml", "urine_bottle_ml", "profile", "people",
+        "moment_times",
+    ), root=True)
     timezone = _required(settings.get("timezone"), "timezone")
     zone_info(timezone, "timezone")
     return {
@@ -204,6 +269,9 @@ def _settings(raw: object) -> dict:
             name: integer(settings.get(name), name, BOTTLE_ML)
             for name in ("water_bottle_ml", "urine_bottle_ml")
         },
+        "profile": _profile(settings.get("profile")),
+        "people": _people(settings.get("people")),
+        "moment_times": _moment_times(settings.get("moment_times")),
     }
 
 
@@ -275,6 +343,9 @@ _PARSERS = {
     "PLAN": _plan,
     "TARGETS": _targets,
     "SETTINGS": _settings,
+    "STORY": parse_story,
+    "QUESTION": parse_question,
+    "EMERGENCY": parse_emergency,
 }
 
 

@@ -60,7 +60,7 @@ test('Ajustes lists Perfil de nutrición, never prefetched; it opens Perfil', as
   const run = newRun();
   await signIn(page, 'absent', run);
   await page.goto('/app/settings/appearance');
-  const link = page.getByRole('link', { name: 'Perfil de nutrición' });
+  const link = page.getByRole('link', { name: 'Perfil de nutrición', exact: true });
   await expect(link).toHaveAttribute('href', '/app/nutrition/perfil?person=PSN-00001');
   await link.hover();
   await page.waitForLoadState('networkidle');

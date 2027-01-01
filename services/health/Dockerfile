@@ -11,7 +11,8 @@ FROM python:3.11-slim
 #     --custom-compile-command "see the header of services/health/Dockerfile" -o requirements.lock
 # Drop --upgrade to keep current pins and only add what pyproject.toml now needs. Then run
 # the Health tests in a venv installed from the lock and rebuild the image.
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
+# FASTMCP_CHECK_FOR_UPDATES: without it the MCP server asks PyPI for a newer version when it starts.
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 FASTMCP_CHECK_FOR_UPDATES=off
 WORKDIR /srv/services/health
 COPY services/health/requirements.lock ./requirements.lock
 RUN pip install --require-hashes --no-deps -r requirements.lock

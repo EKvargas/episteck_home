@@ -18,7 +18,7 @@ def test_hub_quadlet_publishes_only_loopback_and_uses_narrow_pasta_forwards():
     assert network.startswith('pasta:')
     options = network.removeprefix('pasta:').split(',')
     forwarded = {options[i + 1] for i, option in enumerate(options) if option == '-T'}
-    assert forwarded == {'9933', '9930'}
+    assert forwarded == {'9933', '9930', '9938'}
     assert options.count('-T') == len(forwarded)
     assert len(options) == 2 * len(forwarded)
     assert 'Network=host' not in QUADLET
@@ -29,6 +29,7 @@ def test_hub_quadlet_is_live_and_does_not_embed_upstream_secrets():
     assert 'HOME_HUB_DATA_MODE=LIVE' in QUADLET
     assert 'HOME_HUB_BFF_BASE_URL=http://127.0.0.1:9933' in QUADLET
     assert 'HOME_HUB_NUTRITION_BASE_URL=http://127.0.0.1:9930' in QUADLET
+    assert 'HOME_HUB_HEALTH_BASE_URL=http://127.0.0.1:9938' in QUADLET
     assert 'HOME_HUB_PUBLIC_ORIGIN=https://bff.home.episteck.com' in QUADLET
     assert 'TOKEN=' not in QUADLET
     assert 'SECRET=' not in QUADLET
@@ -42,9 +43,10 @@ def test_hub_quadlet_definition_is_not_activated_by_repo_files():
 def test_deployment_runbook_contains_unrun_live_isolation_proofs():
     runbook = (ROOT / 'README.md').read_text(encoding='utf-8')
     assert 'VERIFY LIVE gate' in runbook
-    assert '--network pasta:-T,9933,-T,9930' in runbook
-    assert '[9931,9932,9934]' in runbook
+    assert f'--network {_network_value()} ' in runbook
+    assert '[9931,9932,9934,9939]' in runbook
     assert '127.0.0.1:9930/health' in runbook
+    assert '127.0.0.1:9938/health' in runbook
     assert 'HOST_PUBLIC_IP:9940' in runbook
 
 
@@ -61,6 +63,8 @@ def test_home_hub_dockerfile_builds_standalone_with_build_dependencies_only():
     assert 'CMD ["node", "--experimental-strip-types", "prelisten.mjs"]' in dockerfile
     assert 'ARG HOME_HUB_NUTRITION_BASE_URL=http://127.0.0.1:9930' in dockerfile
     assert 'HOME_HUB_NUTRITION_BASE_URL=${HOME_HUB_NUTRITION_BASE_URL}' in dockerfile
+    assert 'ARG HOME_HUB_HEALTH_BASE_URL=http://127.0.0.1:9938' in dockerfile
+    assert 'HOME_HUB_HEALTH_BASE_URL=${HOME_HUB_HEALTH_BASE_URL}' in dockerfile
     assert 'TOKEN=' not in dockerfile
     assert 'SECRET=' not in dockerfile
 
@@ -108,3 +112,11 @@ def test_nginx_app_routes_preserve_upstream_csp_and_inherited_security_headers()
     for route in ('location = /app {', 'location ^~ /app/ {'):
         location = nginx.split(route, 1)[1].split('\n    }', 1)[0]
         assert 'add_header ' not in location
+
+
+def test_nginx_stops_big_bodies_before_the_hub_holds_them():
+    # Next reads a whole body into memory before the Hub can check it.
+    nginx = (ROOT.parent / 'home-bff' / 'nginx-home-bff.conf').read_text(encoding='utf-8')
+    for route in ('location = /app {', 'location ^~ /app/ {'):
+        location = nginx.split(route, 1)[1].split('\n    }', 1)[0]
+        assert '\n        client_max_body_size 128k;\n' in location

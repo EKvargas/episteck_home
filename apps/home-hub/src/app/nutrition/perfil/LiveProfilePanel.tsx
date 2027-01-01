@@ -1,12 +1,15 @@
+import { Suspense } from 'react';
 import { unstable_rethrow } from 'next/navigation';
+import { ProfileMatch } from '@/components/features/nutrition/ProfileMatch';
 import { ProfilePanel } from '@/components/features/nutrition/ProfilePanel';
-import { resolveLiveSubject } from '@/integration/nutrition/live-subject.server';
+import { resolveLiveSubject } from '@/integration/home/live-subject.server';
 import { outcomeLabel, toProfilePanelModel, type ProfilePanelModel } from '@/integration/nutrition/profile-panel-model';
 import { chipFromProfile, UNKNOWN_CHIP, type ProfileChip } from '@/integration/nutrition/profile-chip';
 import { readNutritionProfile } from '@/integration/nutrition/profile.server';
 import { SERVER_CONFIGURATION } from '@/integration/state/Environment.server';
 import { NutritionHeader } from '../NutritionHeader';
 import styles from '../page.module.css';
+import { LiveProfileMatch, type ProfileMatchProps } from './LiveProfileMatch';
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -15,7 +18,8 @@ function logOutcome(outcome: string) {
   console.info(`nutrition.profile outcome=${outcome}`);
 }
 
-type Resolved = { model: ProfilePanelModel; chip: ProfileChip };
+/** `match`: whom this profile is of and what it says, for the line about the one profile of both areas. */
+type Resolved = { model: ProfilePanelModel; chip: ProfileChip; match?: ProfileMatchProps };
 
 async function resolvePanel(searchParams: SearchParams): Promise<Resolved> {
   const subject = await resolveLiveSubject(searchParams);
@@ -36,7 +40,8 @@ async function resolvePanel(searchParams: SearchParams): Promise<Resolved> {
   logOutcome(outcomeLabel(envelope));
   const model = toProfilePanelModel(envelope, subject.subjectName);
   // The chip comes from this same payload: no second mint or read.
-  return { model, chip: envelope.delivery === 'READY' && envelope.data ? chipFromProfile(envelope.data) : UNKNOWN_CHIP };
+  if (envelope.delivery !== 'READY' || !envelope.data) return { model, chip: UNKNOWN_CHIP };
+  return { model, chip: chipFromProfile(envelope.data), match: { context: subject.context, person: subject.linkPerson, read: envelope.data } };
 }
 
 export async function LiveProfilePanel({ searchParams }: { searchParams: SearchParams }) {
@@ -55,6 +60,7 @@ export async function LiveProfilePanel({ searchParams }: { searchParams: SearchP
       <NutritionHeader view="profile" chip={resolved.chip} updatedAt={null} />
       {/* A div, not <main>: AppShell already renders the page's one main landmark. */}
       <div className={styles.grid}>
+        {resolved.match && <Suspense fallback={<ProfileMatch />}><LiveProfileMatch {...resolved.match} /></Suspense>}
         <ProfilePanel model={resolved.model} signInHref={signInHref} />
       </div>
     </>

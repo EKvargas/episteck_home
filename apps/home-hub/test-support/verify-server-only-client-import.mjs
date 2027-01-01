@@ -12,6 +12,7 @@ const env = {
   HOME_HUB_DATA_MODE: 'LIVE',
   HOME_HUB_BFF_BASE_URL: 'http://127.0.0.1:9933',
   HOME_HUB_NUTRITION_BASE_URL: 'http://127.0.0.1:9930',
+  HOME_HUB_HEALTH_BASE_URL: 'http://127.0.0.1:9938',
   HOME_HUB_PUBLIC_ORIGIN: 'http://127.0.0.1:3322',
 };
 
@@ -20,6 +21,10 @@ const PROBES = [
   ['@/integration/nutrition/profile.server', 'readNutritionProfile'],
   ['@/integration/nutrition/diary.server', 'readDiaryToday'],
   ['@/integration/nutrition/period.server', 'readDiaryPeriod'],
+  ['@/integration/health/health.server', 'readHealthSummary'],
+  ['@/integration/health/health-write.server', 'writeHealth'],
+  ['@/integration/health/fill-read.server', 'readFillAgain'],
+  ['@/integration/person/mode-write.server', 'writeProfile'],
 ];
 
 for (const [modulePath, exportName] of PROBES) {

@@ -1,0 +1,32 @@
+/* The drawings of Entender. A shape says its colors with one class for the fill and one for the line, all from the theme. */
+.picture { display: block; height: auto; }
+
+.ink { fill: var(--olin-text-main); }
+.paper { fill: var(--olin-surface-card); }
+.wash { fill: var(--olin-badge-bg); }
+.accent { fill: var(--olin-accent); }
+.soft { fill: color-mix(in srgb, var(--olin-accent) 55%, var(--olin-surface-card)); }
+.skin { fill: color-mix(in srgb, var(--olin-accent) 35%, var(--olin-surface-card)); }
+.red { fill: var(--olin-status-error); }
+.green { fill: var(--olin-status-success); }
+.sun { fill: color-mix(in srgb, var(--olin-status-caution) 65%, var(--olin-surface-card)); }
+.water { fill: color-mix(in srgb, var(--olin-status-progress) 45%, var(--olin-surface-card)); }
+.empty { fill: none; }
+
+.line { stroke: var(--olin-text-main); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.faint { stroke: var(--olin-surface-border-strong, var(--olin-surface-border)); stroke-width: 2; }
+.redLine { stroke: var(--olin-status-error); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.paperLine { stroke: var(--olin-surface-card); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.accentLine { stroke: var(--olin-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.softLine { stroke: color-mix(in srgb, var(--olin-accent) 45%, var(--olin-surface-card)); stroke-width: 6; stroke-linecap: round; }
+.sunLine { stroke: color-mix(in srgb, var(--olin-status-caution) 65%, var(--olin-surface-card)); stroke-width: 8; stroke-linecap: round; }
+.needle { stroke: var(--olin-text-main); stroke-width: 8; stroke-linecap: round; }
+/* The three parts of the gauge. */
+.low, .middle, .high { fill: none; stroke-width: 26; }
+.low { stroke: color-mix(in srgb, var(--olin-status-caution) 65%, var(--olin-surface-card)); }
+.middle { stroke: var(--olin-status-success); }
+.high { stroke: var(--olin-status-error); }
+.digits { fill: var(--olin-text-main); font-family: var(--olin-font-body); font-size: 15px; font-weight: 700; text-anchor: middle; }
+/* Good news that a newer report may have changed: no color says that it still is, and no part of the gauge is darker. */
+.old { filter: grayscale(1); }
+.old .low, .old .middle, .old .high { stroke: color-mix(in srgb, var(--olin-text-main) 25%, var(--olin-surface-card)); }

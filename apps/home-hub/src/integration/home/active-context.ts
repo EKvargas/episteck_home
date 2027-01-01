@@ -58,3 +58,9 @@ export function resolveRequestedPerson(query: URLSearchParams, bootstrap: Bootst
     ? { status: 'CURRENT', activeContext: personId === self.personId ? self : issue(personId) }
     : { status: 'STALE_CONTEXT', activeContext: self };
 }
+
+/** For a write: exactly the Person asked for, or null. Never the viewer in place of somebody else. */
+export function resolveExactPerson(personId: string, bootstrap: BootstrapContext): F3ActiveContext | null {
+  const { status, activeContext } = resolveRequestedPerson(new URLSearchParams({ person: personId }), bootstrap);
+  return status === 'CURRENT' && activeContext.personId === personId ? activeContext : null;
+}

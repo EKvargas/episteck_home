@@ -15,23 +15,34 @@ from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 
 from .authz import ANSWERED, SELF, SESSION_INVALID, Authorizer, Requirement
-from .domain.alerts import day_alerts, lab_alerts, lab_checked
-from .domain.day import dose_view, local_today, urine_total, water_total
-from .domain.plans import changed_on, in_force, plan_of
-from .domain.records import KINDS, MANAGED_KINDS, parse_record
+from .day_view import CURRENT, DayViews, names_of, payload_of, totals_of, version_of
+from .domain.alerts import day_alerts, lab_alerts, lab_checked, open_lab_calls
+from .domain.day import dose_view, local_today
+from .domain.plans import in_force
+from .domain.records import KINDS, MANAGED_KINDS, STANDARD, parse_record
 from .domain.validate import HealthInvalid, choice, iso_date, zone_info
 from .store.repo import DraftExpired, DraftNotFound, HealthRepository, VersionConflict
 
 READ = ("VIEW",)
 WRITE = ("VIEW", "CREATE", "UPDATE")
 MANAGE = ("VIEW", "MANAGE")
+EVERY_ACTION = ("VIEW", "CREATE", "UPDATE", "MANAGE")
 
-CURRENT = "current"  # the one key of a managed record
 LATEST = 3  # how many labs and notes the summary carries
+MAX_DAYS = 31  # how many days one request can ask for
+
+PREGNANCY_DAYS = 280
+MAX_WEEKS = 42
 
 # The date field of a record of something that already happened.
-_PAST_DATE = {"LAB": "taken_on", "NOTE": "on"}
+_PAST_DATE = {
+    "LAB": "taken_on", "NOTE": "on", "STORY": "as_of", "QUESTION": "answered_on",
+    "EMERGENCY": "set_on",
+}
 _FIRST_ZONE = timezone(timedelta(hours=14))  # where every date begins
+
+# The kinds that can warn.
+_ALERT_RULES = {"DAY": day_alerts, "LAB": lab_alerts}
 
 
 class SessionInvalid(Exception):
@@ -83,14 +94,6 @@ def _storable(value: object) -> bool:
     return True
 
 
-def _version(record: dict | None) -> int | None:
-    return record["version"] if record else None
-
-
-def _payload(record: dict | None) -> dict | None:
-    return record["payload"] if record else None
-
-
 def _checked(kind: str, payload: dict, targets: dict | None) -> dict:
     """A copy for a view: each lab result carries ``checked`` (see ``lab_checked``)."""
     if kind != "LAB" or "results" not in payload:
@@ -101,19 +104,29 @@ def _checked(kind: str, payload: dict, targets: dict | None) -> dict:
     ]}
 
 
-def _record(row: dict, targets: dict | None = None) -> dict:
-    """A stored version as callers see it. A lab's alerts follow today's limits."""
-    alerts = {"alerts": lab_alerts(row["payload"], targets)} if row["kind"] == "LAB" else {}
+def _record(row: dict, names: dict[str, str], targets: dict | None) -> dict:
+    """A stored version as callers see it. Its alerts follow today's limits."""
+    rule = _ALERT_RULES.get(row["kind"])
+    alerts = {"alerts": rule(row["payload"], targets)} if rule else {}
+    asked = {"asked_at": row["first_saved_at"]} if row["kind"] == "QUESTION" else {}
     return {
         "key": row["key"],
         "version": row["version"],
         "plan_version": row["plan_version"],
         "saved_by": row["actor"],
+        "saved_by_name": names.get(row["actor"]),
         "saved_at": row["created_at"],
         "source": row["source"],
+        **asked,
         **alerts,
         "payload": _checked(row["kind"], row["payload"], targets),
     }
+
+
+def _newest(rows: list[dict], names: dict[str, str], targets: dict | None) -> list[dict]:
+    """The last few of ``rows``, which are in date order, without the withdrawn ones."""
+    standing = [row for row in rows if not row["payload"].get("withdrawn")]
+    return [_record(row, names, targets) for row in reversed(standing[-LATEST:])]
 
 
 def _nothing(value: object) -> bool:
@@ -142,13 +155,12 @@ def _changes(before: object, after: object, field: str = "") -> list[dict]:
     return [{"field": field, "before": before, "after": after}]
 
 
-def _totals(day: dict, bottles: dict) -> dict:
-    """What the day's water and urine add up to; None for one that was not recorded."""
-    water, urine = day.get("water"), day.get("urine")
-    return {
-        "water": None if water is None else water_total(water, bottles.get("water_bottle_ml")),
-        "urine": None if urine is None else urine_total(urine, bottles.get("urine_bottle_ml")),
-    }
+def _has_limit(targets: dict | None) -> bool:
+    """A phone number, a list of foods or who set them is no limit."""
+    targets = targets or {}
+    return targets.get("water_ml") is not None or any(
+        targets.get(name) for name in ("bp_call_above", "bp_call_below", "lab_call")
+    )
 
 
 def _missing_limits(targets: dict | None) -> list[str]:
@@ -169,6 +181,27 @@ def _missing_limits(targets: dict | None) -> list[str]:
     return missing
 
 
+def _weeks(due_date: str | None, today: date | None) -> int | None:
+    """Completed weeks of pregnancy; None when the due date cannot say."""
+    if due_date is None or today is None:
+        return None
+    weeks = (PREGNANCY_DAYS - (date.fromisoformat(due_date) - today).days) // 7
+    return weeks if 0 <= weeks <= MAX_WEEKS else None
+
+
+def _no_profile() -> dict:
+    """What a person has until somebody chooses a profile; a new one for each answer."""
+    return {
+        "kind": STANDARD, "label": None, "doctor": None, "due_date": None, "sections": [],
+    }
+
+
+def _profile(settings: dict | None, today: date | None) -> dict:
+    """What to show and ask. Settings may predate profiles. It never changes an alert."""
+    profile = (payload_of(settings) or {}).get("profile") or _no_profile()
+    return {**profile, "weeks": _weeks(profile["due_date"], today)}
+
+
 class HealthService:
     def __init__(
         self,
@@ -177,6 +210,7 @@ class HealthService:
         clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
     ) -> None:
         self._repo = repo
+        self._days = DayViews(repo)
         self._authorizer = authorizer
         self._clock = clock
 
@@ -185,6 +219,15 @@ class HealthService:
         self, delegation: str | None, person_id: str, actions: tuple[str, ...]
     ) -> str:
         """One Home request. Returns the actor Home resolved, or raises."""
+        actor, granted = self._granted(delegation, person_id, actions)
+        if not granted.issuperset(actions):
+            raise AccessDenied()
+        return actor
+
+    def _granted(
+        self, delegation: str | None, person_id: str, actions: tuple[str, ...]
+    ) -> tuple[str, set[str]]:
+        """One Home request. The actor Home resolved, and which of ``actions`` it allows."""
         if not delegation:
             raise SessionInvalid()
         # Home resolves "SELF" to the actor; stored as written it would be shared by all.
@@ -200,11 +243,11 @@ class HealthService:
             raise SessionInvalid()
         if batch.outcome != ANSWERED:
             raise PolicyUnavailable()
-        if not all(batch.is_allowed(person_id, action) for action in actions):
-            raise AccessDenied()
         if not batch.actor_person_id:
             raise PolicyUnavailable()
-        return batch.actor_person_id
+        return batch.actor_person_id, {
+            action for action in actions if batch.is_allowed(person_id, action)
+        }
 
     def _authorize_write(self, delegation: str | None, person_id: str, kind: str) -> str:
         if not delegation:
@@ -242,16 +285,16 @@ class HealthService:
         elif kind == "DAY":
             plan = self._plan_to_save(person_id, key, saved, now)
             self._check_doses(person_id, key, saved, record, plan)
-            plan_version = _version(plan)
+            plan_version = version_of(plan)
         draft_id = self._repo.save_draft(
             person_id, kind, key, base_version, record, actor, source, now,
             plan_version=plan_version,
         )
         if kind == "DAY" and (
-            _version(self._plan_to_save(person_id, key, saved, now)) != plan_version
+            version_of(self._plan_to_save(person_id, key, saved, now)) != plan_version
         ):
             raise VersionConflict()  # the plan changed under us; the id is never handed out
-        targets = _payload(self._current(person_id, "TARGETS"))
+        targets = payload_of(self._current(person_id, "TARGETS"))
         shown = _checked(kind, record, targets)
         before = _checked(kind, saved["payload"], targets) if saved else {}
         proposal = {
@@ -265,7 +308,7 @@ class HealthService:
             proposal["marked_today"] = self._marked_today(person_id, record, now)
         elif kind == "DAY":
             bottles = self._current(person_id, "SETTINGS")["payload"]
-            proposal["totals"] = _totals(record, bottles)
+            proposal["totals"] = totals_of(record, bottles)
         return proposal
 
     def confirm(
@@ -303,9 +346,9 @@ class HealthService:
         return day
 
     def _check_date(self, person_id: str, kind: str, record: dict, now: datetime) -> None:
-        """Refuse a lab or a note dated after today. An appointment may be ahead."""
+        """Refuse what already happened with a date after today. An appointment may be ahead."""
         field = _PAST_DATE.get(kind)
-        if field is None:
+        if field is None or record[field] is None:
             return
         settings = self._current(person_id, "SETTINGS")
         # Without a time zone, only a date that has begun nowhere is surely wrong.
@@ -318,7 +361,7 @@ class HealthService:
 
     def _check_pill_ids(self, person_id: str, plan: dict) -> None:
         """A pill id means one name and dose for ever: saved days point at it."""
-        plans = self._plans(person_id)
+        plans = self._days.plans(person_id)
         used: dict[str, set] = {}
         for version in plans:
             for item in version["payload"]["items"]:
@@ -347,11 +390,11 @@ class HealthService:
         today = self._today_required(person_id, now).isoformat()
         saved = self._repo.latest(person_id, "DAY", today)
         kept = {item["id"] for item in plan["items"]}
-        doses = (_payload(saved) or {}).get("doses") or {}
+        doses = (payload_of(saved) or {}).get("doses") or {}
         dropped = [item_id for item_id in doses if item_id not in kept]
         if not dropped:
             return []
-        pills = self._pills_of(person_id, today)
+        pills = self._days.pills(person_id, today)
         return [
             {name: row[name] for name in ("item_id", "name", "dose", "state", "time")}
             for row in dose_view(
@@ -364,7 +407,7 @@ class HealthService:
     ) -> None:
         """Refuse a pill that is not in the day's plan, was in no plan in force at some
         time that day, and is not already marked that day."""
-        plans = in_force(self._plans(person_id), on, self._zone(person_id))
+        plans = in_force(self._days.plans(person_id), on, self._days.zone(person_id))
         if plan:
             plans.append(plan)
         known = {item["id"] for version in plans for item in version["payload"]["items"]}
@@ -375,69 +418,53 @@ class HealthService:
                 raise HealthInvalid(f"doses.{item_id}", "UNKNOWN_ITEM")
 
     # --- the plan of a day -------------------------------------------------------
-    def _plans(self, person_id: str) -> list[dict]:
-        return self._repo.history(person_id, "PLAN", CURRENT)
-
-    def _day_plan(
-        self, person_id: str, on: str, saved: dict | None, today: str
-    ) -> dict | None:
-        """The PLAN version a day is read and saved with.
-
-        Today follows the current plan. A past day keeps the one it was last saved with;
-        never saved, it takes the one that person had that day.
-        """
-        if on == today:
-            return self._current(person_id, "PLAN")
-        if saved is None:
-            return plan_of(self._plans(person_id), on, self._zone(person_id))
-        if saved["plan_version"] is None:
-            return None
-        return self._repo.version(person_id, "PLAN", CURRENT, saved["plan_version"])
-
     def _plan_to_save(
         self, person_id: str, on: str, saved: dict | None, now: datetime
     ) -> dict | None:
-        """As ``_day_plan``, but correcting a day saved without a plan gives it one."""
+        """As ``DayViews.plan``, but correcting a day saved without a plan gives it one."""
         today = self._today_required(person_id, now).isoformat()
-        plan = self._day_plan(person_id, on, saved, today)
+        plan = self._days.plan(person_id, on, saved, today)
         return plan or self._current(person_id, "PLAN")
-
-    def _pills_of(self, person_id: str, on: str) -> dict[str, dict]:
-        """Every pill a mark of that day can name, as the latest plan of that day had it.
-
-        The person's other plans come last. They matter only if the time zone was
-        corrected after the mark: a pill that was taken must never lose its name.
-        """
-        plans = self._plans(person_id)
-        of_the_day = {plan["version"] for plan in in_force(plans, on, self._zone(person_id))}
-        of_the_day.update(
-            version["plan_version"] for version in self._repo.history(person_id, "DAY", on)
-        )
-        pills: dict[str, dict] = {}
-        for plan in sorted(
-            plans, key=lambda p: (p["version"] in of_the_day, p["version"]), reverse=True
-        ):
-            for item in plan["payload"]["items"]:
-                pills.setdefault(item["id"], item)
-        return pills
 
     # --- reading -----------------------------------------------------------------
     def get_day(self, delegation: str | None, person_id: str, day: str | None) -> dict:
         self._authorize(delegation, person_id, READ)
         today = self._today_required(person_id, self._clock())
         on = today.isoformat() if day is None else self._day_until(iso_date(day, "day"), today)
-        return self._day_view(person_id, on, today.isoformat())
+        return self._days.view(person_id, on, today.isoformat())
+
+    def get_days(
+        self, delegation: str | None, person_id: str, start: str | None, end: str | None
+    ) -> list[dict]:
+        """The view of each saved day from ``start`` to ``end``, oldest first."""
+        self._authorize(delegation, person_id, READ)
+        first = date.fromisoformat(iso_date(start, "start"))
+        last = date.fromisoformat(iso_date(end, "end"))
+        if first > last:
+            raise HealthInvalid("start", "AFTER_END")
+        if (last - first).days >= MAX_DAYS:
+            raise HealthInvalid("end", "TOO_LONG")
+        today = self._today_required(person_id, self._clock()).isoformat()
+        return [
+            self._days.view(person_id, row["key"], today)
+            for row in self._repo.list_latest(person_id, "DAY", start, end)
+        ]
 
     def get_summary(self, delegation: str | None, person_id: str) -> dict:
-        self._authorize(delegation, person_id, READ)
+        """The person at a glance, and what the viewer may do, so that no screen offers a
+        form that would be refused at the end."""
+        _, granted = self._granted(delegation, person_id, EVERY_ACTION)
+        if not granted.issuperset(READ):
+            raise AccessDenied()
         settings = self._current(person_id, "SETTINGS")
         targets = self._current(person_id, "TARGETS")
-        today = next_appointment = None
+        names, limits = names_of(settings), payload_of(targets)
+        here = today = next_appointment = None
         if settings:
             zone = settings["payload"]["timezone"]
             here = self._clock().astimezone(zone_info(zone, "timezone"))
             on, clock_now = here.date().isoformat(), here.strftime("%H:%M")
-            today = self._day_view(person_id, on, on)
+            today = self._days.view(person_id, on, on)
             upcoming = [
                 row for row in self._repo.list_latest(person_id, "APPOINTMENT", on, None)
                 # Today's one is over once its time has passed; without a time it stays.
@@ -450,15 +477,24 @@ class HealthService:
             if upcoming:
                 next_appointment = _record(min(
                     upcoming, key=lambda r: (r["payload"]["on"], r["payload"]["time"] or "")
-                ))
+                ), names, limits)
+        profile = _profile(settings, here.date() if here else None)
+        # Limits matter to whoever follows them, or whose doctor has recorded any.
+        limits_matter = _has_limit(limits) or "LIMITS" in profile["sections"]
+        labs = self._repo.list_latest(person_id, "LAB", None, None)
+        notes = self._repo.list_latest(person_id, "NOTE", None, None)
         return {
+            "may_write": granted.issuperset(WRITE),
+            "may_manage": granted.issuperset(MANAGE),
+            "profile": profile,
             "today": today,
-            "latest_labs": self._newest(person_id, "LAB", _payload(targets)),
+            "latest_labs": _newest(labs, names, limits),
+            "open_lab_calls": open_lab_calls(labs, limits),
             "next_appointment": next_appointment,
-            "latest_notes": self._newest(person_id, "NOTE"),
-            "targets": _record(targets) if targets else None,
-            "settings": _record(settings) if settings else None,
-            "missing_limits": _missing_limits(_payload(targets)),
+            "latest_notes": _newest(notes, names, limits),
+            "targets": _record(targets, names, limits) if targets else None,
+            "settings": _record(settings, names, limits) if settings else None,
+            "missing_limits": _missing_limits(limits) if limits_matter else [],
         }
 
     def list_records(
@@ -476,97 +512,19 @@ class HealthService:
         for name, bound in (("start", start), ("end", end)):
             if bound is not None:
                 iso_date(bound, name)
-        targets = _payload(self._current(person_id, "TARGETS"))
+        targets = payload_of(self._current(person_id, "TARGETS"))
+        names = names_of(self._current(person_id, "SETTINGS"))
         rows = self._repo.list_latest(person_id, kind, start, end)
-        return [_record(row, targets) for row in rows]
+        return [_record(row, names, targets) for row in rows]
 
     def _current(self, person_id: str, kind: str) -> dict | None:
         return self._repo.latest(person_id, kind, CURRENT)
 
-    def _newest(
-        self, person_id: str, kind: str, targets: dict | None = None
-    ) -> list[dict]:
-        rows = [
-            row for row in self._repo.list_latest(person_id, kind, None, None)
-            if not row["payload"].get("withdrawn")
-        ]
-        return [_record(row, targets) for row in reversed(rows[-LATEST:])]
-
-    def _zone(self, person_id: str) -> str:
-        settings = self._current(person_id, "SETTINGS")
-        if settings is None:
-            raise HealthInvalid("settings.timezone", "MISSING")
-        return settings["payload"]["timezone"]
-
     def _today_required(self, person_id: str, now: datetime) -> date:
-        return local_today(now, self._zone(person_id))
-
-    def _dose_rows(
-        self, person_id: str, on: str, day: dict, plan: dict | None
-    ) -> list[dict]:
-        """The pills marked that day that are not in ``plan``, then the plan's.
-
-        Stopped ones lead, so that nobody reads a replacement as pending before seeing
-        that the pill it replaces was already marked.
-        """
-        items = {item["id"]: item for item in (plan or {}).get("items") or []}
-        rows = [
-            {**row, "missed_instruction": items[row["item_id"]].get("missed_instruction"),
-             "stopped": False}
-            for row in dose_view(day, plan)
-        ]
-        left = [item_id for item_id in day.get("doses") or {} if item_id not in items]
-        if left:
-            pills = self._pills_of(person_id, on)
-            # No instruction: what to do about a missed stopped pill is not ours to quote.
-            rows = [
-                {**row, "missed_instruction": None, "stopped": True}
-                for row in dose_view(day, {"items": [pills[item_id] for item_id in left]})
-            ] + rows
-        return rows
-
-    def _totals_settings(self, person_id: str, saved: dict) -> dict:
-        """The settings in force when this version of the day was saved."""
-        in_force = [
-            version["payload"]
-            for version in self._repo.history(person_id, "SETTINGS", CURRENT)
-            if version["created_at"] <= saved["created_at"]
-        ]
-        return in_force[-1] if in_force else {}
+        return local_today(now, self._days.zone(person_id))
 
     def _alerts(self, person_id: str, kind: str, record: dict) -> list[dict]:
-        rule = {"DAY": day_alerts, "LAB": lab_alerts}.get(kind)
+        rule = _ALERT_RULES.get(kind)
         if rule is None:
             return []
-        return rule(record, _payload(self._current(person_id, "TARGETS")))
-
-    def _day_view(self, person_id: str, on: str, today: str) -> dict:
-        saved = self._repo.latest(person_id, "DAY", on)
-        day = saved["payload"] if saved else {}
-        plan = self._day_plan(person_id, on, saved, today)
-        plan_version = _version(plan)
-        plan_changed = (
-            saved is not None
-            and self._repo.version(person_id, "DAY", on, 1)["plan_version"] != plan_version
-        ) or changed_on(self._plans(person_id), on, self._zone(person_id))
-        # Only a saved day has water or urine to total.
-        bottles = self._totals_settings(person_id, saved) if saved else {}
-        water, urine = (
-            {**day[name], "total": total} if total else None
-            for name, total in _totals(day, bottles).items()
-        )
-        return {
-            "date": on,
-            "version": saved["version"] if saved else 0,
-            "saved_by": saved["actor"] if saved else None,
-            "saved_at": saved["created_at"] if saved else None,
-            "doses": self._dose_rows(person_id, on, day, _payload(plan)),
-            "bp": day.get("bp"),
-            "water": water,
-            "urine": urine,
-            "meals": day.get("meals"),
-            "symptoms": day.get("symptoms"),
-            "alerts": self._alerts(person_id, "DAY", day),
-            "plan_version": plan_version if saved else None,
-            "plan_changed": plan_changed,
-        }
+        return rule(record, payload_of(self._current(person_id, "TARGETS")))

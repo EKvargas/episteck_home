@@ -47,6 +47,10 @@ def get_nutrition_profile(
     "onboarded": false means no profile has been confirmed yet (only the mode or older
     migrated data exists): offer onboarding. {"error": "no profile"} only when nothing
     exists for the person at all.
+
+    In mode DOCTOR the goals are the doctor's: no goal, target or limit is calculated,
+    and you must not offer or estimate one. The targets are empty and nothing is
+    missing. Do not offer onboarding in mode DOCTOR: it exists to calculate goals.
     """
     return _authorized(
         lambda: _profile.get_profile_view(_session(), subject_person_id)
@@ -125,6 +129,10 @@ def get_pregnancy_profile(
     saved for the person, even only a mode. "onboarded": false means no profile has been
     confirmed yet (only the mode or older migrated data exists): offer onboarding.
     {"error": "no profile"} only when nothing exists for the person at all.
+
+    In mode DOCTOR the goals are the doctor's: no goal, target or limit is calculated,
+    and you must not offer or estimate one. The targets are empty and nothing is
+    missing. Do not offer onboarding in mode DOCTOR: it exists to calculate goals.
     """
     return _authorized(
         lambda: _profile.get_profile_view(_session(), subject_person_id)
@@ -136,7 +144,13 @@ def get_pregnancy_profile(
 def plan_menu(
     subject_person_id: str, meals: list[dict]
 ) -> dict:
-    """Evaluate a proposed menu after Home authorizes Nutrition VIEW."""
+    """Evaluate a proposed menu after Home authorizes Nutrition VIEW.
+
+    gap_vs_reference compares the menu with the person's targets in force today.
+    In mode DOCTOR the goals are the doctor's: no goal, target or limit is calculated,
+    and you must not offer or estimate one. gap_vs_reference is empty then: say only
+    what the menu contains, never whether it is enough or too much.
+    """
     return _authorized(
         lambda: _svc.plan_menu(_session(), subject_person_id, meals)
     )
@@ -187,6 +201,11 @@ _PROPOSE_DOC = """Draft what the person says they ate or drank. Drafts never cou
     unconfirmed draft never counts, so the old one is simply left behind). Unknown sugar
     is null, never 0: free_sugars_known_g is the known sum and items_uncounted says how
     many items could not be counted. Show the returned attribution text.
+
+    In mode DOCTOR the goals are the doctor's: no goal, target or limit is calculated,
+    and you must not offer or estimate one. With a null limit say only the grams, and
+    quote no general reference in its place. With mode_now DOCTOR, the goals of an earlier
+    day are not the person's goals now; do not compare with them.
     """
 
 
@@ -207,6 +226,11 @@ def confirm_intake(subject_person_id: str, draft_id: str) -> dict:
     for the same draft is safe. Drafts expire after 24 hours (error DRAFT_EXPIRED);
     propose again in that case. The result may show entry.voided == true if the entry
     was voided since; then do not say "guardado" (saved), tell the person it was removed.
+
+    In mode DOCTOR the goals are the doctor's: no goal, target or limit is calculated,
+    and you must not offer or estimate one. With a null limit say only the grams, and
+    quote no general reference in its place. With mode_now DOCTOR, the goals of an earlier
+    day are not the person's goals now; do not compare with them.
     """
     return _diary_call(lambda: _diary.confirm_intake(_session(), subject_person_id, draft_id))
 
@@ -218,6 +242,11 @@ _CORRECT_DOC = """Replace the items of a confirmed entry when the person correct
     The earlier version is kept in the history; the day totals use the new one. Cannot
     correct an entry that was voided. The returned ``day`` is the day after the
     correction. Drafts never count; this change applies to the confirmed entry at once.
+
+    In mode DOCTOR the goals are the doctor's: no goal, target or limit is calculated,
+    and you must not offer or estimate one. With a null limit say only the grams, and
+    quote no general reference in its place. With mode_now DOCTOR, the goals of an earlier
+    day are not the person's goals now; do not compare with them.
     """
 
 
@@ -233,6 +262,11 @@ def void_intake(subject_person_id: str, entry_id: str) -> dict:
     """Remove a confirmed entry from the day because it was a mistake.
 
     The entry stays in the history as voided and stops counting in the totals.
+
+    In mode DOCTOR the goals are the doctor's: no goal, target or limit is calculated,
+    and you must not offer or estimate one. With a null limit say only the grams, and
+    quote no general reference in its place. With mode_now DOCTOR, the goals of an earlier
+    day are not the person's goals now; do not compare with them.
     """
     return _diary_call(lambda: _diary.void_intake(_session(), subject_person_id, entry_id))
 
@@ -261,6 +295,13 @@ def get_day_summary(subject_person_id: str, date: str | None = None) -> dict:
     (NONE, KNOWN or PARTIAL); target, that day's target (null without a profile,
     when an input is missing, or for carb_g, which has no target); and percent of
     the target (null when either is unknown). Never add up nutrients yourself.
+
+    mode is the mode in force that day. In mode DOCTOR the goals are the doctor's: no
+    goal, target or limit is calculated, and you must not offer or estimate one. The
+    limit and every target and percent are null then: say only the amounts, never whether
+    they are enough or too much, and quote no general reference in their place. mode_now
+    is there only for a person in mode DOCTOR today. With mode_now DOCTOR, the goals of an
+    earlier day are not the person's goals now; do not compare with them.
     """
     return _diary_call(lambda: _diary.get_day_summary(_session(), subject_person_id, date))
 
@@ -273,6 +314,11 @@ def close_day(subject_person_id: str, date: str | None = None) -> dict:
 
     Call it only when the person says the day is done. A day that has not started
     yet cannot be closed.
+
+    In mode DOCTOR the goals are the doctor's: no goal, target or limit is calculated,
+    and you must not offer or estimate one. With a null limit say only the grams, and
+    quote no general reference in its place. With mode_now DOCTOR, the goals of an earlier
+    day are not the person's goals now; do not compare with them.
     """
     return _diary_call(lambda: _diary.close_day(_session(), subject_person_id, date))
 
@@ -281,10 +327,16 @@ def close_day(subject_person_id: str, date: str | None = None) -> dict:
 def set_nutrition_mode(
     subject_person_id: str, mode: str, due_date: str | None = None
 ) -> dict:
-    """Set the person's mode to GENERAL or PREGNANCY.
+    """Set the person's mode: GENERAL, PREGNANCY or DOCTOR.
+
+    In mode DOCTOR the goals are the doctor's: no goal, target or limit is calculated,
+    and you must not offer or estimate one. The change applies from today; a first
+    version in DOCTOR also covers the earlier days. It clears the goal, the due date and
+    the weight before a pregnancy, and keeps the rest.
 
     due_date (YYYY-MM-DD) is allowed only with PREGNANCY and gives the trimester.
-    Call it only when the person tells you; never infer a pregnancy.
+    Call it only when the person tells you; never infer a pregnancy or that a doctor
+    sets the goals, and never propose leaving DOCTOR to get goals.
     """
     return _diary_call(
         lambda: _diary.set_mode(_session(), subject_person_id, mode, due_date)
@@ -304,7 +356,7 @@ _PROPOSE_PROFILE_DOC = """Draft a change to the person's profile (body data, act
         describes and always show the chosen value to the person.
       training_sessions_per_week: whole number 0 to 14.
       training_note: short free text about the training.
-      goal: MAINTAIN, LOSE_FAT, BUILD_MUSCLE or PERFORMANCE (not allowed in pregnancy).
+      goal: MAINTAIN, LOSE_FAT, BUILD_MUSCLE or PERFORMANCE (only in GENERAL mode).
       pre_pregnancy_weight_kg: number, only in pregnancy mode.
       preferences, dislikes, intolerances: free text.
     Sending null for a field clears it. Mode and due date are not changed here; they
@@ -313,6 +365,9 @@ _PROPOSE_PROFILE_DOC = """Draft a change to the person's profile (body data, act
     The result has draft_id, ``changed`` and the targets before and after. Show the
     person targets_after with their sources, then ask "¿Lo guardo? (sí / corrige)".
     Call confirm_profile only after a yes; on a correction call propose_profile again.
+    In mode DOCTOR the goals are the doctor's: no goal, target or limit is calculated,
+    and you must not offer or estimate one. targets_after is empty then: show the changed
+    fields instead, and never ask for body data to calculate a goal.
     A draft saves nothing. Unknown or invalid input is returned as INVALID_FIELD with
     the field name and a reason code (for example UNDER_19: a profile is only for
     adults from 19; MEASUREMENT_TOO_OLD: ask for a weight from the last 90 days;
@@ -334,6 +389,9 @@ def confirm_profile(subject_person_id: str, draft_id: str) -> dict:
     Repeating it for the same draft is safe. Drafts expire after 24 hours (error
     DRAFT_EXPIRED); propose again in that case. The result is {"profile": ..., "created":
     true or false}; created is false when this draft was already saved.
+
+    In mode DOCTOR the goals are the doctor's: no goal, target or limit is calculated,
+    and you must not offer or estimate one. The yes is to the changed fields then.
     """
     return _diary_call(lambda: _profile.confirm_profile(_session(), subject_person_id, draft_id))
 
@@ -352,6 +410,13 @@ def get_period_summary(
     free_sugars_g. has_profile means the
     person is onboarded (a profile has been confirmed); when it is false, energy and
     protein have no targets yet and the person can be offered onboarding.
+
+    In mode DOCTOR the goals are the doctor's: no goal, target or limit is calculated,
+    and you must not offer or estimate one. mode_now is there only for a person in mode
+    DOCTOR today, also when the period ends before the change. Do not offer onboarding in
+    mode DOCTOR, whatever has_profile says. Every average_percent is null then: say only
+    the amounts. A day before the change keeps the targets and percents it had; they are
+    not the person's goals now, so never quote them as such.
     """
     return _diary_call(lambda: _diary.get_period_summary(_session(), subject_person_id, start, end))
 

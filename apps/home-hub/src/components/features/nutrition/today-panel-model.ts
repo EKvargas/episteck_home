@@ -1,3 +1,4 @@
+import { notCalculated } from '../../../integration/nutrition/doctor-goals.ts';
 import { HEADLINE_NUTRIENTS, type DiaryDay, type DiaryItem, type HeadlineNutrient } from '../../../integration/nutrition/diary-contract.ts';
 import {
   amount, berlinClock, measurement, nutrientLabel, nutrientName, spanishList, unitLabel, unitOf,
@@ -16,7 +17,10 @@ export type TodayPanelModel =
   | { kind: 'LOADING' | PanelErrorKind }
   | {
       kind: 'TODAY';
+      /** Set when the doctor sets the goals: what Olin does not calculate. The rows then are amounts alone. */
+      doctor: string | null;
       verdict: string;
+      /** Empty only when the doctor sets the goals and nothing was recorded: neither goal nor amount. */
       rows: HeadlineRow[];
       quietLine: string | null;
       profileHint: 'SELF' | 'VIEWER' | null;
@@ -104,8 +108,9 @@ function quiet(day: DiaryDay, code: 'fat_g' | 'carb_g'): string {
   return `${nutrientLabel(code)} ${known === null ? 'sin dato' : `${amount(known, 'g')} g`}`;
 }
 
-function toToday(day: DiaryDay, self: boolean): TodayPanelModel {
+function toToday(day: DiaryDay, self: boolean, subjectName: string | null): TodayPanelModel {
   const phase = dayPhase(day.dayStatus, true); // Hoy is always today
+  const byDoctor = day.mode === 'DOCTOR';
   const sugars: DayInput = {
     known: day.freeSugarsKnownG,
     status: day.sugarStatus,
@@ -128,10 +133,12 @@ function toToday(day: DiaryDay, self: boolean): TodayPanelModel {
   const pregnant = day.mode === 'PREGNANCY';
   return {
     kind: 'TODAY',
+    doctor: byDoctor ? notCalculated(subjectName) : null,
     verdict: verdict({ phase, headline, uncounted, self }),
-    rows,
+    rows: byDoctor && phase === 'NO_ENTRIES' ? [] : rows,
     quietLine: phase === 'NO_ENTRIES' ? null : `${quiet(day, 'fat_g')} · ${quiet(day, 'carb_g')}`,
-    profileHint: day.nutrients.energy_kcal.target !== null ? null : self ? 'SELF' : 'VIEWER',
+    // In DOCTOR a profile would calculate nothing, so nobody is asked for one.
+    profileHint: byDoctor || day.nutrients.energy_kcal.target !== null ? null : self ? 'SELF' : 'VIEWER',
     prenatalNote: !pregnant
       ? null
       : `${self ? 'Tu' : 'El'} prenatal aún no se cuenta: folato, yodo, vitamina D y DHA pueden estar cubiertos.`,
@@ -154,7 +161,9 @@ export function todayOutcome(model: TodayPanelModel): string {
  * Map one adapter envelope to exactly one deliberate panel. `self` is true when the viewer is the
  * subject: only then is copy addressed to the reader. Pure; no React, no server imports.
  */
-export function toTodayPanelModel(envelope: DataEnvelope<DiaryDay>, self: boolean): TodayPanelModel {
+export function toTodayPanelModel(
+  envelope: DataEnvelope<DiaryDay>, self: boolean, subjectName: string | null = null,
+): TodayPanelModel {
   switch (envelope.delivery) {
     case 'LOADING':
       return { kind: 'LOADING' };
@@ -165,7 +174,7 @@ export function toTodayPanelModel(envelope: DataEnvelope<DiaryDay>, self: boolea
       if (envelope.environment !== 'LIVE' || envelope.authorization !== 'GRANTED' || !envelope.data) {
         return { kind: 'NOT_CONFIGURED' };
       }
-      return toToday(envelope.data, self);
+      return toToday(envelope.data, self, subjectName);
     default:
       return { kind: 'UNAVAILABLE' };
   }

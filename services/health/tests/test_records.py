@@ -7,6 +7,7 @@ import pytest
 
 from app.domain.day import HealthInvalid, parse_day
 from app.domain.records import (
+    CARE_SECTIONS,
     KINDS,
     MANAGED_KINDS,
     PLAN_MOMENTS,
@@ -27,8 +28,10 @@ RESULT = {"test": "SODIUM", "value_text": "140"}
 
 
 def test_the_kinds():
-    assert KINDS == ("DAY", "LAB", "APPOINTMENT", "NOTE", "PLAN", "TARGETS", "SETTINGS")
-    assert MANAGED_KINDS == frozenset({"PLAN", "TARGETS", "SETTINGS"})
+    assert KINDS == (
+        "DAY", "LAB", "APPOINTMENT", "NOTE", "PLAN", "TARGETS", "SETTINGS", "STORY", "QUESTION",
+        "EMERGENCY")
+    assert MANAGED_KINDS == frozenset({"PLAN", "TARGETS", "SETTINGS", "STORY", "EMERGENCY"})
 
 
 def test_a_day_is_parsed_as_a_day():
@@ -105,7 +108,7 @@ def test_full_targets_come_back_normalized():
         "bp_call_below": {"systolic": 90, "diastolic": 50},
         "lab_call": [{"test": "POTASSIUM", "unit": "mmol/L", "above": "5,5"}],
         "foods": {"avoid": [" food A "]},
-        "doctor_phone": "000 111", "emergency_phone": "000",
+        "doctor_phone": "000 111 222", "emergency_phone": "000",
     }
     assert parse_record("TARGETS", raw) == {
         **raw,
@@ -114,9 +117,90 @@ def test_full_targets_come_back_normalized():
     }
 
 
+PHONES = ("doctor_phone", "emergency_phone")
+
+
+def _refused_phone(name, written):
+    with pytest.raises(HealthInvalid) as e:
+        parse_record("TARGETS", {**TARGETS, name: written})
+    return e.value.field, str(e.value)
+
+
+@pytest.mark.parametrize("name", PHONES)
+@pytest.mark.parametrize("written", [
+    "0000-1234567", "(0000) 123 4567", "0000 123.45.67", "0001 765 43 21", "0001 - 765 43 21",
+    "0002 12 34 56 78", "000 111 222", "5551234", "000 1234567-12", "000 111 222 333",
+    "+58 000 1234567", "+58 (000) 123 4567", "+58 100 1234567", "+58 (100) 123 4567",
+    "+581001234567", "+33 1 00 11 22 33", "+99 100 111 222 33",
+    # The one 0 after a country that people write and nobody dials. It is not counted.
+    "+49 (0)176 1234567", "+49(0)1761234567", "+99 (0)100 111 222 33",
+    "0099 100 1234567", "0099 (0)100 1234567", "0099 100 111 222 33",
+    "00 49 176 1234567", "0049 (0)176 1234567", "00 49 (0)176 1234567", "00 58 (0)100 1234567",
+    # The field holds one number, so these digits are part of it.
+    "555 1234 12",
+])
+def test_one_phone_number_is_kept_as_it_was_written(name, written):
+    targets = parse_record("TARGETS", {**TARGETS, name: f"  {written}\n"})
+    assert targets[name] == written
+
+
+@pytest.mark.parametrize("name", PHONES)
+@pytest.mark.parametrize("empty", [None, "", "  "])
+def test_a_phone_nobody_wrote_down_is_null(name, empty):
+    assert parse_record("TARGETS", {**TARGETS, name: empty})[name] is None
+
+
+@pytest.mark.parametrize("written", ["000", "911", "112", "11223", "112233"])
+def test_only_an_emergency_number_can_be_short(written):
+    assert parse_record(
+        "TARGETS", {**TARGETS, "emergency_phone": written})["emergency_phone"] == written
+    assert _refused_phone("doctor_phone", written) == ("doctor_phone", "INVALID_PHONE")
+
+
+@pytest.mark.parametrize("name", PHONES)
+@pytest.mark.parametrize("written", [
+    # Two numbers.
+    "0000 1234567 / 0001 7654321", "0000 1234567, 0001 7654321", "0000 1234567; 0001 7654321",
+    "0000 1234567\n0001 7654321", "0000 1234567 o 0001 7654321", "0000 1234567 y 0001 7654321",
+    "0000 1234567 - 0001 7654321", "0000 1234567 0001 7654321", "555-1234/555-5678",
+    "555 1234 555 5678", "0000 1234567 +99 100 1234567", "0000 1234567 (casa) 0001 7654321",
+    # An extension.
+    "555 1234 ext. 12", "555 1234 x12", "555 1234 int. 3", "555 1234 #3",
+    # Hours and anything else beside the number.
+    "0000 123 4567 (24 h)", "0001 765 43 21 (8 a 5)", "555 1234 (24 h)", "000 111 222 (24 h)",
+    "0001 765 4321 8 a 5", "000 111 222 24 h", "000 111 222 08:00", "24 h: 0000 1234567",
+    "Casa: 0000 1234567", "Horario 0800 - 1700: 0000 1234567", "15-03-2025: 0001 1234567",
+    "CI 12.345.678 tel 0001 1234567", "por la tarde", "javascript:x",
+    # Too long: 12 digits, 13 after a +, 15 with 00 and a country.
+    "0000 123 4567 12", "0100 123 4567 12", "+99 100 111 222 333", "0099 100 111 222 333",
+    # A 0 that is not dialed after a country, or a country that does not exist.
+    "+58 0100 1234567", "+58 (0100) 123 4567", "+58 0 100 1234567", "+58-0100-1234567",
+    "+49 (0)0176 1234567", "0099 0100 1234567", "+0100 123 4567",
+    "00 49 (0)0176 1234567", "00 58 0100 1234567", "00-58-0100-1234567", "00 58 (0100) 123 4567",
+    "(00) 58 0100 1234567",
+    # A + anywhere but in front, no digits, other digits, other signs.
+    "(+99) 100 1234567", "00+11", "99+100 1234567", "++99 100 1234567", "+", "()", "- - -",
+    "\u0661\u0662\u0663\u0664\u0665\u0666\u0667", "0000\t1234567", "0000\u20131234567",
+    # Emergency numbers stand alone.
+    "911 171", "911 - 171", "911-171", "911 (171)", "911 / 171", "112 (24 h)", "112 24 h",
+    "+112", "12",
+])
+def test_a_phone_that_is_not_one_number_is_refused(name, written):
+    assert _refused_phone(name, written) == (name, "INVALID_PHONE")
+
+
+@pytest.mark.parametrize("name", PHONES)
+@pytest.mark.parametrize("value, reason", [
+    (5551234, "INVALID_TYPE"), (["5551234"], "INVALID_TYPE"), ("0" * 121, "TOO_LONG"),
+])
+def test_a_phone_is_a_short_text(name, value, reason):
+    assert _refused_phone(name, value) == (name, reason)
+
+
 def test_settings_with_an_unmeasured_bottle():
     raw = {"timezone": "America/Bogota", "water_bottle_ml": 2000}
-    assert parse_record("SETTINGS", raw) == {**raw, "urine_bottle_ml": None}
+    assert parse_record("SETTINGS", raw) == {
+        **raw, "urine_bottle_ml": None, "profile": None, "people": [], "moment_times": None}
 
 
 def test_unknown_timezone_is_refused():
@@ -295,11 +379,11 @@ def test_call_limits_that_do_not_cross_are_accepted():
 
 def test_the_plan_moments_in_order_of_the_day():
     assert PLAN_MOMENTS == (
-        "BREAKFAST", "MIDDAY", "LUNCH", "EVENING_18", "DINNER", "NIGHT")
+        "BREAKFAST", "MIDDAY", "LUNCH", "EVENING_18", "DINNER", "NIGHT", "NOT_DAILY")
 
 
-@pytest.mark.parametrize("moment", ["MIDDAY", "DINNER"])
-def test_a_plan_item_can_be_at_midday_or_dinner(moment):
+@pytest.mark.parametrize("moment", ["MIDDAY", "DINNER", "NOT_DAILY"])
+def test_a_plan_item_can_be_at_midday_or_dinner_or_not_daily(moment):
     plan = parse_record("PLAN", {"items": [{**ITEM_A, "moment": moment}]})
     assert plan["items"][0]["moment"] == moment
 
@@ -309,3 +393,110 @@ def test_calcium_is_a_test_and_can_have_a_call_limit():
     assert parse_record("LAB", _result(**result))["results"][0]["test"] == "CALCIUM"
     calls = parse_record("TARGETS", _call(test="CALCIUM", unit="mg/dL", above="10,5"))
     assert calls["lab_call"][0]["test"] == "CALCIUM"
+
+
+# --- settings: profile, people and moment times ------------------------------------
+CARE = {"kind": "CARE", "label": "An example condition"}
+
+
+def settings(**over):
+    return parse_record("SETTINGS", {"timezone": "America/Bogota", **over})
+
+
+def refused_settings(**over):
+    with pytest.raises(HealthInvalid) as e:
+        settings(**over)
+    return e.value.field, str(e.value)
+
+
+def test_the_care_sections():
+    assert CARE_SECTIONS == ("WATER", "URINE", "MEALS", "LIMITS", "EXPLANATION")
+
+
+@pytest.mark.parametrize("raw, kept", [
+    ({"kind": "STANDARD"}, {}),
+    ({"kind": "STANDARD", "doctor": " Dr X ", "sections": []}, {"doctor": "Dr X"}),
+    ({"kind": "PREGNANCY"}, {}),
+    ({"kind": "PREGNANCY", "due_date": "2027-05-07", "sections": ["EXPLANATION"]},
+     {"due_date": "2027-05-07", "sections": ["EXPLANATION"]}),
+    ({**CARE, "label": "x" * 60, "doctor": "y" * 40, "sections": list(CARE_SECTIONS)},
+     {"label": "x" * 60, "doctor": "y" * 40, "sections": list(CARE_SECTIONS)}),
+])
+def test_a_profile_comes_back_normalized(raw, kept):
+    assert settings(profile=raw)["profile"] == {
+        "kind": raw["kind"], "label": None, "doctor": None, "due_date": None, "sections": [],
+        **kept}
+
+
+@pytest.mark.parametrize("profile, field", [
+    ({**CARE, "due_date": "2027-05-07"}, "due_date"),
+    ({"kind": "STANDARD", "due_date": "2027-05-07"}, "due_date"),
+    ({"kind": "PREGNANCY", "label": "x"}, "label"),
+    ({"kind": "STANDARD", "label": "x"}, "label"),
+    ({"kind": "STANDARD", "sections": ["WATER"]}, "sections"),
+])
+def test_profile_fields_belong_to_their_kind(profile, field):
+    assert refused_settings(profile=profile) == (f"profile.{field}", "NOT_FOR_KIND")
+
+
+@pytest.mark.parametrize("over, field, reason", [
+    ({"sections": ["WATER", "SLEEP"]}, "profile.sections.1", "INVALID_CHOICE"),
+    ({"sections": ["WATER", "WATER"]}, "profile.sections.1", "DUPLICATE"),
+    ({"sections": ["WATER"] * 6}, "profile.sections", "TOO_MANY"),
+    ({"label": None}, "profile.label", "REQUIRED"),
+    ({"label": "  "}, "profile.label", "REQUIRED"),
+])
+def test_care_refuses_unknown_or_repeated_sections(over, field, reason):
+    assert refused_settings(profile={**CARE, **over}) == (field, reason)
+
+
+@pytest.mark.parametrize("profile, field, reason", [
+    ([], "profile", "INVALID_TYPE"),
+    ({}, "profile.kind", "REQUIRED"),
+    ({"kind": "OTHER"}, "profile.kind", "INVALID_CHOICE"),
+    ({**CARE, "weeks": 3}, "profile.weeks", "UNKNOWN_FIELD"),
+    ({**CARE, "label": "x" * 61}, "profile.label", "TOO_LONG"),
+    ({**CARE, "doctor": "x" * 41}, "profile.doctor", "TOO_LONG"),
+    ({"kind": "PREGNANCY", "due_date": "2027-02-30"}, "profile.due_date", "INVALID_DATE"),
+])
+def test_a_profile_is_refused_by_field(profile, field, reason):
+    assert refused_settings(profile=profile) == (field, reason)
+
+
+LUZ = {"person_id": "PSN-00002", "name": "Luz"}
+
+
+def test_people_come_back_normalized():
+    people = [{"person_id": " PSN-00001 ", "name": "x" * 40}, {**LUZ, "name": " Luz "}]
+    assert settings(people=people)["people"] == [
+        {"person_id": "PSN-00001", "name": "x" * 40}, LUZ]
+    ten = [{**LUZ, "person_id": str(n)} for n in range(10)]
+    assert len(settings(people=ten)["people"]) == 10
+
+
+@pytest.mark.parametrize("people, field, reason", [
+    ({}, "people", "INVALID_TYPE"),
+    ([LUZ] * 11, "people", "TOO_MANY"),
+    ([LUZ, LUZ], "people.1.person_id", "DUPLICATE"),
+    ([{"name": "Luz"}], "people.0.person_id", "REQUIRED"),
+    ([{"person_id": "PSN-00002"}], "people.0.name", "REQUIRED"),
+    ([{**LUZ, "name": "x" * 41}], "people.0.name", "TOO_LONG"),
+    ([{**LUZ, "phone": "0"}], "people.0.phone", "UNKNOWN_FIELD"),
+])
+def test_people_are_refused_by_field(people, field, reason):
+    assert refused_settings(people=people) == (field, reason)
+
+
+def test_moment_times_keep_the_order_of_the_day_and_only_what_was_said():
+    times = settings(moment_times={"NIGHT": "22:00", "LUNCH": None, "BREAKFAST": "08:00"})
+    assert list(times["moment_times"].items()) == [("BREAKFAST", "08:00"), ("NIGHT", "22:00")]
+    for nothing in (None, {}, {"LUNCH": None}):
+        assert settings(moment_times=nothing)["moment_times"] is None
+
+
+def test_moment_times_reject_not_daily():
+    assert refused_settings(moment_times={"NOT_DAILY": "08:00"}) == (
+        "moment_times.NOT_DAILY", "UNKNOWN_FIELD")
+    assert refused_settings(moment_times={"LUNCH": "1pm"}) == (
+        "moment_times.LUNCH", "INVALID_TIME")
+    assert refused_settings(moment_times=[]) == ("moment_times", "INVALID_TYPE")

@@ -26,6 +26,7 @@ test('production configuration import fails before server startup without valid 
     HOME_HUB_DATA_MODE: 'LIVE',
     HOME_HUB_BFF_BASE_URL: 'http://127.0.0.1:9933',
     HOME_HUB_NUTRITION_BASE_URL: 'http://127.0.0.1:9930',
+    HOME_HUB_HEALTH_BASE_URL: 'http://127.0.0.1:9938',
     HOME_HUB_PUBLIC_ORIGIN: 'https://home.example.test',
   };
   for (const [env, error] of [
@@ -33,6 +34,8 @@ test('production configuration import fails before server startup without valid 
     [{ ...valid, HOME_HUB_BFF_BASE_URL: 'https://remote.example.test' }, /HOME_HUB_BFF_BASE_URL/],
     [{ ...valid, HOME_HUB_NUTRITION_BASE_URL: undefined }, /HOME_HUB_NUTRITION_BASE_URL/],
     [{ ...valid, HOME_HUB_NUTRITION_BASE_URL: 'https://remote.example.test' }, /HOME_HUB_NUTRITION_BASE_URL/],
+    [{ ...valid, HOME_HUB_HEALTH_BASE_URL: undefined }, /HOME_HUB_HEALTH_BASE_URL/],
+    [{ ...valid, HOME_HUB_HEALTH_BASE_URL: 'https://remote.example.test' }, /HOME_HUB_HEALTH_BASE_URL/],
     [{ ...valid, HOME_HUB_PUBLIC_ORIGIN: undefined }, /HOME_HUB_PUBLIC_ORIGIN/],
     [{ ...valid, HOME_HUB_PUBLIC_ORIGIN: 'http://remote.example.test' }, /HOME_HUB_PUBLIC_ORIGIN/],
   ] as const) {
@@ -47,6 +50,7 @@ test('production LIVE requires a valid local BFF origin and public origin', () =
     NODE_ENV: 'production',
     HOME_HUB_DATA_MODE: 'LIVE',
     HOME_HUB_NUTRITION_BASE_URL: 'http://127.0.0.1:9930',
+    HOME_HUB_HEALTH_BASE_URL: 'http://127.0.0.1:9938',
     HOME_HUB_PUBLIC_ORIGIN: 'https://home.example.test',
   };
 
@@ -70,7 +74,7 @@ test('production LIVE requires a valid local BFF origin and public origin', () =
 test('development MOCK remains available without production-only config', () => {
   assert.deepEqual(
     getHomeHubServerConfiguration({ NODE_ENV: 'development', HOME_HUB_DATA_MODE: 'MOCK' }),
-    { mode: 'MOCK', bffBaseUrl: undefined, nutritionBaseUrl: undefined, publicOrigin: 'http://127.0.0.1:3000' },
+    { mode: 'MOCK', bffBaseUrl: undefined, nutritionBaseUrl: undefined, healthBaseUrl: undefined, publicOrigin: 'http://127.0.0.1:3000' },
   );
 });
 
@@ -91,6 +95,7 @@ test('LIVE configuration exposes the validated Nutrition origin', () => {
   const config = getHomeHubServerConfiguration({
     ...liveDev,
     HOME_HUB_NUTRITION_BASE_URL: 'http://127.0.0.1:9930',
+    HOME_HUB_HEALTH_BASE_URL: 'http://127.0.0.1:9938',
   } as NodeJS.ProcessEnv);
   assert.equal(config.nutritionBaseUrl, 'http://127.0.0.1:9930');
 });
@@ -111,4 +116,32 @@ test('production Nutrition origin must be loopback', () => {
 test('MOCK configuration has no Nutrition origin', () => {
   const config = getHomeHubServerConfiguration({ NODE_ENV: 'development', HOME_HUB_DATA_MODE: 'MOCK' } as NodeJS.ProcessEnv);
   assert.equal(config.nutritionBaseUrl, undefined);
+});
+
+const liveWithNutrition = { ...liveDev, HOME_HUB_NUTRITION_BASE_URL: 'http://127.0.0.1:9930' } as NodeJS.ProcessEnv;
+
+test('LIVE configuration requires the Health origin and exposes it', () => {
+  assert.throws(
+    () => getHomeHubServerConfiguration(liveWithNutrition),
+    /HOME_HUB_HEALTH_BASE_URL is required/,
+  );
+  const config = getHomeHubServerConfiguration({ ...liveWithNutrition, HOME_HUB_HEALTH_BASE_URL: 'http://127.0.0.1:9938' });
+  assert.equal(config.healthBaseUrl, 'http://127.0.0.1:9938');
+});
+
+test('production Health origin must be loopback', () => {
+  assert.throws(
+    () => getHomeHubServerConfiguration({
+      ...liveWithNutrition,
+      NODE_ENV: 'production',
+      HOME_HUB_PUBLIC_ORIGIN: 'https://bff.home.episteck.com',
+      HOME_HUB_HEALTH_BASE_URL: 'https://health.example.com',
+    }),
+    /HOME_HUB_HEALTH_BASE_URL must be a trusted HTTP origin/,
+  );
+});
+
+test('MOCK configuration has no Health origin', () => {
+  const config = getHomeHubServerConfiguration({ NODE_ENV: 'development', HOME_HUB_DATA_MODE: 'MOCK' } as NodeJS.ProcessEnv);
+  assert.equal(config.healthBaseUrl, undefined);
 });

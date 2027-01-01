@@ -5,7 +5,7 @@ import {
   DAY_NUTRIENTS, parseDayWire, type DayNutrient, type DiaryDay, type DiaryItem, type NutrientBlock,
 } from '../../../integration/nutrition/diary-contract.ts';
 import { toTodayPanelModel, todayOutcome, type TodayPanelModel } from './today-panel-model.ts';
-import { EMPTY_DAY, NO_PROFILE_DAY, PARTIAL_DAY, PREGNANCY_DAY } from '../../../../test-support/nutrition-fixtures.mjs';
+import { DOCTOR_DAY, DOCTOR_DAY_EMPTY, EMPTY_DAY, NO_PROFILE_DAY, PARTIAL_DAY, PREGNANCY_DAY } from '../../../../test-support/nutrition-fixtures.mjs';
 
 const ready = (data: DiaryDay, environment: 'LIVE' | 'MOCK' = 'LIVE'): DataEnvelope<DiaryDay> =>
   ({ delivery: 'READY', authorization: 'GRANTED', freshness: 'FRESH', environment, data });
@@ -263,4 +263,29 @@ test('envelope states map to deliberate kinds, and the outcome is the kind', () 
   assert.equal(loading.kind, 'LOADING');
   assert.equal(todayOutcome(loading), 'LOADING');
   assert.equal(todayOutcome(toTodayPanelModel(ready(day), true)), 'TODAY');
+});
+
+// ------------------------------------------------------------ the doctor sets the goals
+
+test('in DOCTOR the day has amounts, no goal, no percentage and no invitation to a profile', () => {
+  const m = today(toTodayPanelModel(ready(parseDayWire(DOCTOR_DAY)), true, 'Luz'));
+  assert.equal(m.doctor, 'Olin no calcula metas de calorías ni de proteína para Luz.');
+  assert.deepEqual(m.rows.map((r) => [r.name, r.amount, r.bar, r.state.word]), [
+    ['Energía', '436 kcal', null, null], ['Proteína', '12 g', null, null],
+    ['Fibra', '3 g', null, null], ['Azúcares libres', '17 g', null, null],
+  ]);
+  assert.equal(m.profileHint, null);
+  assert.equal(m.sources.reference, null);
+  assert.equal(m.verdict, 'Día abierto. Faltan datos de 1 alimento.');
+  assert.equal(m.meals.length, 2);
+});
+
+test('in DOCTOR a day without anything noted has no rows: there is no amount and no goal to show', () => {
+  const m = today(toTodayPanelModel(ready(parseDayWire(DOCTOR_DAY_EMPTY)), false, null));
+  assert.deepEqual([m.rows, m.meals, m.profileHint, m.quietLine], [[], [], null, null]);
+  assert.equal(m.doctor, 'Olin no calcula metas de calorías ni de proteína.');
+});
+
+test('a day with goals says nothing about a doctor', () => {
+  assert.equal(today(toTodayPanelModel(ready(day), true, 'Luz')).doctor, null);
 });

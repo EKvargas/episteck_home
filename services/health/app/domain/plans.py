@@ -35,6 +35,26 @@ def in_force(plans: list[dict], on: str, tz: str) -> list[dict]:
     ]
 
 
+def _medicine(name: str) -> str:
+    """A name as compared: case and spacing do not make another medicine."""
+    return " ".join(name.split()).casefold()
+
+
+def ids_of_medicine(plans: list[dict], item_id: str, name: str) -> list[str]:
+    """``item_id`` and every id that ever stood for the medicine called ``name``.
+
+    An id means one name and dose, so a changed dose starts a new one. The dose and the
+    moment are not compared: it is the same medicine in the person's body.
+    """
+    same = {
+        item["id"]
+        for plan in plans
+        for item in plan["payload"]["items"]
+        if _medicine(item["name"]) == _medicine(name)
+    }
+    return sorted(same | {item_id})
+
+
 def changed_on(plans: list[dict], on: str, tz: str) -> bool:
     """Whether a plan replaced an earlier one on that date."""
     day = date.fromisoformat(on)

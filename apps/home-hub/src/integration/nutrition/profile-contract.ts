@@ -1,4 +1,6 @@
-export type Mode = 'GENERAL' | 'PREGNANCY';
+/** Who the goals come from. In DOCTOR Nutrition calculates none: they are the doctor's. */
+export const MODES = ['GENERAL', 'PREGNANCY', 'DOCTOR'] as const;
+export type Mode = (typeof MODES)[number];
 export type TargetKind = 'ABOUT' | 'MIN' | 'MAX';
 
 export interface ProfileTarget {
@@ -195,7 +197,7 @@ export function parseProfileWire(body: unknown): ProfileRead {
       validFrom: date(b.valid_from, 'valid_from'),
       origin: patterned(b.origin, ORIGIN, 'origin'),
       onboarded: b.onboarded,
-      mode: oneOf(b.mode, ['GENERAL', 'PREGNANCY'] as const, 'mode'),
+      mode: oneOf(b.mode, MODES, 'mode'),
       dueDate: nullable(b.due_date, (v) => date(v, 'due_date')),
       trimester,
       inputs: mapInputs(b.inputs),

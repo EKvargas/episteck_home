@@ -127,6 +127,10 @@ def test_pregnancy_rules(inputs, field):
     (ProfileInputs(mode="PREGNANCY", sex=Sex.MALE), "sex", "NOT_ALLOWED_IN_MODE"),
     (ProfileInputs(due_date=date(2027, 5, 15)), "due_date", "NOT_ALLOWED_IN_MODE"),
     (ProfileInputs(pre_pregnancy_weight_kg=D("58")), "pre_pregnancy_weight_kg", "NOT_ALLOWED_IN_MODE"),
+    (ProfileInputs(mode="DOCTOR", goal=Goal.MAINTAIN), "goal", "NOT_ALLOWED_IN_MODE"),
+    (ProfileInputs(mode="DOCTOR", due_date=date(2027, 5, 15)), "due_date", "NOT_ALLOWED_IN_MODE"),
+    (ProfileInputs(mode="DOCTOR", pre_pregnancy_weight_kg=D("58")), "pre_pregnancy_weight_kg",
+     "NOT_ALLOWED_IN_MODE"),
 ])
 def test_validation_errors_carry_a_reason(inputs, field, reason):
     with pytest.raises(ProfileInvalid) as e:
@@ -162,6 +166,14 @@ def test_reason_defaults_to_invalid_and_apply_names_unknown_fields():
 def test_pregnancy_valid():
     validate_inputs(ProfileInputs(mode="PREGNANCY", sex=Sex.FEMALE, due_date=date(2027, 5, 15),
                                   pre_pregnancy_weight_kg=D("58")), TODAY)
+
+
+@pytest.mark.parametrize("sex", [None, *Sex])
+def test_doctor_mode_accepts_the_other_inputs(sex):
+    validate_inputs(ProfileInputs(
+        mode="DOCTOR", birth_date=date(1950, 1, 1), sex=sex, height_cm=D("170"), weight_kg=D("70"),
+        weight_measured_on=TODAY, activity_pal=D("1.4"), training_sessions_per_week=1,
+        training_note="caminar", preferences="a", dislikes="b", intolerances="c"), TODAY)
 
 
 def test_doc_round_trip():

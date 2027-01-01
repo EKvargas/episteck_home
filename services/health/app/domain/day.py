@@ -29,6 +29,7 @@ SYSTOLIC = (50, 300)
 DIASTOLIC = (20, 200)
 PULSE = (20, 250)
 VOLUME_ML = (0, 10000)
+WEIGHT_G = (20000, 300000)
 MAX_TEXT = 1000
 MAX_BP_ROWS = 2
 MAX_VOIDS = 30
@@ -148,6 +149,11 @@ def _symptoms(raw: object) -> dict:
     }
 
 
+def _weight(raw: object) -> int | None:
+    """Whole grams, so that no digit read from the scale is rounded away."""
+    return _integer(raw, "weight_g", WEIGHT_G)
+
+
 _SECTIONS = {
     "doses": _doses,
     "bp": _bp,
@@ -155,6 +161,7 @@ _SECTIONS = {
     "urine": _urine,
     "meals": _meals,
     "symptoms": _symptoms,
+    "weight_g": _weight,
 }
 
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.domain.alerts import day_alerts, lab_alerts, lab_checked
+from app.domain.alerts import day_alerts, lab_alerts, lab_checked, open_lab_calls
 
 
 def LAB_WITH_POTASSIUM(text):
@@ -214,3 +214,113 @@ def test_a_calcium_limit_is_compared_only_in_its_own_unit(unit, codes, checked):
     assert lab_alerts({"results": [result]}, targets) == [
         {"code": code, "field": "CALCIUM"} for code in codes]
     assert lab_checked(result, targets) is checked
+
+
+# --- which lab results are still to call about ------------------------------------------
+def _potassium(value, unit="mmol/L"):
+    return _result("POTASSIUM", unit, value)
+
+
+def _report(taken_on, *results, key="r", withdrawn=False):
+    return {"key": key, "payload": {
+        "taken_on": taken_on, "results": list(results), "withdrawn": withdrawn}}
+
+
+BOTH_LIMITS = {"lab_call": [*_calls()["lab_call"],
+                            {"test": "SODIUM", "unit": "mmol/L", "above": "150", "below": None}]}
+HIGH = _report("2027-01-02", _potassium("5,9"), key="old")
+STILL_OPEN = [("2027-01-02", "POTASSIUM", "5,9")]
+
+
+def still_open(*reports, targets=BOTH_LIMITS):
+    """``reports`` in date order, as the repository lists them."""
+    return [(call["taken_on"], call["test"], call["value_text"])
+            for call in open_lab_calls(list(reports), targets)]
+
+
+def test_an_open_call_names_its_report_and_the_result_as_printed():
+    result = {**_potassium("5,9"), "label": "Potasio en suero", "ref_high": "5.1"}
+    assert open_lab_calls([_report("2027-01-02", result, key="old")], _calls()) == [{
+        "key": "old", "taken_on": "2027-01-02", "test": "POTASSIUM",
+        "label": "Potasio en suero", "value_text": "5,9", "unit": "mmol/L"}]
+
+
+def test_newer_reports_without_the_test_leave_the_call_open():
+    newer = [_report(f"2027-01-0{day}", _result("SODIUM", "mmol/L", "140")) for day in (3, 4, 5, 6)]
+    assert still_open(HIGH, *newer) == STILL_OPEN
+
+
+@pytest.mark.parametrize("later, expected", [
+    pytest.param(_potassium("4,9"), [], id="compared"),
+    pytest.param(_potassium("4,9", "meq/L"), [], id="compared, an equal unit"),
+    pytest.param(_potassium("4,9", "mg/dL"), STILL_OPEN, id="another unit"),
+    pytest.param(_potassium("4,9", None), STILL_OPEN, id="no unit"),
+    pytest.param(_potassium("<0,5"), STILL_OPEN, id="no readable number"),
+    pytest.param(_potassium("6,1"), [("2027-01-03", "POTASSIUM", "6,1")], id="also beyond"),
+])
+def test_only_a_later_result_that_was_compared_settles_a_call(later, expected):
+    assert still_open(HIGH, _report("2027-01-03", later)) == expected
+
+
+def test_two_reports_of_one_date_do_not_settle_each_other():
+    calm = _report("2027-01-02", _potassium("4,9"))
+    assert still_open(HIGH, calm) == still_open(calm, HIGH) == STILL_OPEN
+    again = _report("2027-01-02", _potassium("6,1"))
+    assert still_open(HIGH, again) == [("2027-01-02", "POTASSIUM", "6,1"), *STILL_OPEN]
+
+
+def test_an_earlier_report_settles_nothing():
+    assert still_open(_report("2027-01-01", _potassium("4,9")), HIGH) == STILL_OPEN
+
+
+def test_each_call_of_a_report_is_settled_on_its_own():
+    both = _report("2027-01-02", _result("SODIUM", "mmol/L", "155"), _potassium("5,9"))
+    assert still_open(both) == [("2027-01-02", "SODIUM", "155"), *STILL_OPEN]
+    assert still_open(both, _report("2027-01-03", _result("SODIUM", "mmol/L", "140"))) == STILL_OPEN
+
+
+def test_the_newest_report_comes_first_and_its_results_keep_their_order():
+    newer = _report("2027-01-03", _result("SODIUM", "mmol/L", "155"),
+                    _result("CALCIUM", "mg/dL", "12"))
+    limits = {"lab_call": [*BOTH_LIMITS["lab_call"], *_limit("CALCIUM", "mg/dL")["lab_call"]]}
+    assert still_open(HIGH, newer, targets=limits) == [
+        ("2027-01-03", "SODIUM", "155"), ("2027-01-03", "CALCIUM", "12"), *STILL_OPEN]
+
+
+def test_a_withdrawn_report_neither_calls_nor_settles():
+    assert still_open(_report("2027-01-02", _potassium("5,9"), withdrawn=True)) == []
+    assert still_open(HIGH, _report("2027-01-03", _potassium("4,9"), withdrawn=True)) == STILL_OPEN
+
+
+def test_the_limits_of_today_decide_about_old_reports():
+    later = _report("2027-01-03", _potassium("5,3"))
+    assert still_open(HIGH, targets=_calls(above="6")) == []
+    assert still_open(HIGH, later, targets=_calls(above="5.2")) == [
+        ("2027-01-03", "POTASSIUM", "5,3")]
+    # A second limit, in a unit the later result does not have: it was not fully compared.
+    two_units = {"lab_call": [*_calls()["lab_call"], *_calls(unit="mg/dL", above="20")["lab_call"]]}
+    assert still_open(HIGH, later, targets=two_units) == STILL_OPEN
+
+
+@pytest.mark.parametrize("targets", [None, {}, {"lab_call": []}])
+def test_without_a_limit_nothing_is_to_call_about(targets):
+    out_of_range = {**_potassium("5,9"), "ref_high": "5.1"}
+    assert still_open(_report("2027-01-02", out_of_range), targets=targets) == []
+
+
+def test_a_result_out_of_the_printed_range_only_is_never_a_call():
+    report = _report("2027-01-02", {**_potassium("3,0"), "ref_low": "3.5"})
+    assert lab_alerts(report["payload"], _calls()) == [
+        {"code": "ASK_SPECIALIST", "field": "POTASSIUM"}]
+    assert still_open(report) == []
+
+
+@pytest.mark.parametrize("in_order", [True, False])
+def test_of_two_results_of_one_test_the_one_beyond_the_limit_is_shown(in_order):
+    beyond, other = _potassium("5,9"), _potassium("23", "mg/dL")
+    results = [beyond, other] if in_order else [other, beyond]
+    assert still_open(_report("2027-01-02", *results)) == STILL_OPEN
+
+
+def test_one_result_printed_twice_is_one_call():
+    assert still_open(_report("2027-01-02", _potassium("5,9"), _potassium("5,9"))) == STILL_OPEN

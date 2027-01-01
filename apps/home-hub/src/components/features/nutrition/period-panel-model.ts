@@ -1,3 +1,4 @@
+import { doctorNote } from '../../../integration/nutrition/doctor-goals.ts';
 import { amount, dayOfMonth, nutrientLabel, unitLabel, unitOf, weekdayInitial } from '../../../integration/nutrition/nutrition-format.ts';
 import { nutritionHref } from '../../../integration/nutrition/nutrition-href.ts';
 import {
@@ -25,6 +26,8 @@ export type PeriodPanelModel =
       legend: LegendItem[];
       micro: WeeklyGroup<WeeklyRow>[];
       profileHint: boolean;
+      /** Who sets the goals, when Olin does not. */
+      doctorNote: string | null;
     };
 
 const GRID_DAYS = 7;
@@ -61,14 +64,14 @@ function averageFor(summary: PeriodSummary, code: HeadlineCode): string {
 
 const LEGEND_ORDER: DotMark[] = ['ok', 'under', 'over', 'progress', 'unclosed', 'unknown', 'empty', 'plain'];
 
-/** The marks the grids actually show, in status-language order, each with the words its dot stands for. */
-export function legendFor(grids: Grid[]): LegendItem[] {
+/** The marks the grids actually show, in status-language order, each with the words its dot stands for; `plain` has none of its own. */
+export function legendFor(grids: Grid[], plain: string): LegendItem[] {
   const seen = new Map<DotMark, { tone: Tone; words: Set<string> }>();
   for (const grid of grids) {
     for (const row of grid.rows) {
       for (const cell of row.cells) {
-        // A dot's word: the state word, with "en curso · faltan X" cut to "en curso"; a plain cell has none.
-        const word = cell.tone === 'plain' ? 'sin objetivo' : cell.text.split(' · ')[0];
+        // A dot's word: the state word, with "en curso · faltan X" cut to "en curso".
+        const word = cell.tone === 'plain' ? plain : cell.text.split(' · ')[0];
         const entry = seen.get(cell.mark) ?? { tone: cell.tone, words: new Set<string>() };
         seen.set(cell.mark, { ...entry, words: entry.words.add(word) });
       }
@@ -82,6 +85,7 @@ export function legendFor(grids: Grid[]): LegendItem[] {
 }
 
 function toPeriod(summary: PeriodSummary, range: RangeDays, person: string | null): PeriodPanelModel {
+  const isDoctor = summary.modeNow === 'DOCTOR';
   const grids: Grid[] = [];
   for (let from = 0; from < summary.days.length; from += GRID_DAYS) {
     const days = summary.days.slice(from, from + GRID_DAYS);
@@ -102,9 +106,11 @@ function toPeriod(summary: PeriodSummary, range: RangeDays, person: string | nul
     range,
     title: `Últimos ${range} días`,
     grids,
-    legend: legendFor(grids),
+    legend: legendFor(grids, isDoctor ? 'solo la cantidad' : 'sin objetivo'),
     micro: microGroups(summary, range, person),
-    profileHint: !summary.hasProfile,
+    // In DOCTOR a complete profile would calculate nothing.
+    profileHint: !summary.hasProfile && !isDoctor,
+    doctorNote: doctorNote(summary),
   };
 }
 

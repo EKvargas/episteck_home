@@ -1,4 +1,5 @@
 import { DAY_NUTRIENTS, type DayNutrient } from '../../../integration/nutrition/diary-contract.ts';
+import { doctorNote } from '../../../integration/nutrition/doctor-goals.ts';
 import {
   amount, nutrientLabel, targetValue, unitLabel, unitOf, weekdayDay,
 } from '../../../integration/nutrition/nutrition-format.ts';
@@ -28,7 +29,7 @@ export interface DetailDay {
   tone: Tone;
   /** The state word beside a bar (closed days only). */
   word: string | null;
-  /** The reason a day has no bar; null when it has one, or when there is no target to judge by. */
+  /** The reason a day has no bar; null when it has one, or when the doctor set the goals that day. */
   note: string | null;
 }
 
@@ -56,8 +57,9 @@ function inputFor(day: PeriodDay, code: DetailCode): DayInput {
   };
 }
 
-/** The most recent target: a day's nutrient target, or for free sugars the last limit. */
-function latestFor(days: PeriodDay[], code: DetailCode): Target {
+/** The goal of now: the most recent target of a day, or for free sugars the last limit; none when the doctor sets it. */
+function targetNow({ days, modeNow }: PeriodSummary, code: DetailCode): Target {
+  if (modeNow === 'DOCTOR') return null;
   if (code !== 'free_sugars_g') return latestTarget(days, code);
   for (let i = days.length - 1; i >= 0; i--) {
     const limit = days[i].freeSugars.limitG;
@@ -84,13 +86,17 @@ function dayFor(day: PeriodDay, code: DetailCode, isToday: boolean, unit: string
   if (phase === 'OPEN_TODAY') return { ...base, value, bar: null, word: null, note: 'abierto' };
   if (phase === 'OPEN_PAST') return { ...base, value, bar: null, word: null, note: 'sin cerrar' };
   // A closed day with no target is never an empty row: the value (or sin dato) and the reason there is no bar.
-  if (input.target === null) return { ...base, value: value ?? 'sin dato', bar: null, word: null, note: 'sin objetivo' };
+  // When the doctor set the goals that day, the amount stands alone: nothing is missing.
+  if (input.target === null) {
+    return { ...base, value: value ?? 'sin dato', bar: null, word: null, note: day.mode === 'DOCTOR' ? null : 'sin objetivo' };
+  }
   if (input.known === null) return { ...base, value: null, bar: null, word: null, note: 'faltan datos' };
   return { ...base, value, bar: barFor(input.target, input.known, phase), word: state.word, note: null };
 }
 
 function toDetail(summary: PeriodSummary, code: DetailCode, self: boolean, person: string | null): NutrientDetailModel {
-  const target = latestFor(summary.days, code);
+  const target = targetNow(summary, code);
+  const byDoctor = doctorNote(summary);
   const unit = target?.unit ?? unitOf(code);
   const average = summary.averages[code as AveragedNutrient];
   return {
@@ -100,9 +106,10 @@ function toDetail(summary: PeriodSummary, code: DetailCode, self: boolean, perso
     target: target === null ? null : targetValue(target.kind, target.displayValue, target.unit),
     state: weeklyState(average, target),
     days: summary.days.map((d) => dayFor(d, code, d.date === summary.end, unit)),
-    targetLine: targetLineFor(target),
+    targetLine: byDoctor ?? targetLineFor(target),
     profileLink: {
-      text: self ? 'Ver de dónde sale en tu perfil' : 'Ver de dónde sale en su perfil',
+      // With no goal to explain, the link is only the way to the profile.
+      text: `${byDoctor === null ? 'Ver de dónde sale en' : 'Ver'} ${self ? 'tu' : 'su'} perfil`,
       href: nutritionHref('/nutrition/perfil', person),
     },
   };

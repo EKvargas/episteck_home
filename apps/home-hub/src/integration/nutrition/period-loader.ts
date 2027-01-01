@@ -40,7 +40,7 @@ function emptyPeriod(start: string): PeriodSummary {
     averageKnown: null, averagePercent: null, daysUsed: 0, leftOut: { open: 0, noEntries: 0, partial: 0 },
   };
   const averages = Object.fromEntries([...DAY_NUTRIENTS, 'free_sugars_g'].map((c) => [c, none])) as Record<AveragedNutrient, PeriodAverage>;
-  return { start, end: start, hasProfile: false, days: [], averages };
+  return { start, end: start, hasProfile: false, days: [], modeNow: null, averages };
 }
 
 /**

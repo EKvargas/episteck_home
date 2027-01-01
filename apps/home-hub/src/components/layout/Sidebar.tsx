@@ -28,12 +28,14 @@ export function Sidebar({ isCollapsed }: { isCollapsed?: boolean }) {
       {links.map((link) => {
         const isNutrition = link.path === '/nutrition';
         const path = isNutrition && context?.environment === 'LIVE' ? '/nutrition/hoy' : link.path;
-        const isActive = route === link.path || (isNutrition && route.startsWith('/nutrition/'));
+        // Areas with live pages below them: active on each of those, and never read before a tap.
+        const isArea = isNutrition || link.path === '/health';
+        const isActive = route === link.path || (isArea && route.startsWith(`${link.path}/`));
         return (
           <li key={link.path}>
             <Link 
               href={context ? `${path}?person=${encodeURIComponent(context.activeContext.personId)}` : path}
-              prefetch={isNutrition || path === '/' ? false : undefined}
+              prefetch={isArea || path === '/' ? false : undefined}
               aria-label={isCollapsed ? link.label : undefined}
               aria-current={route === path ? 'page' : isActive ? 'location' : undefined}
               className={`${styles.navItem} ${isActive ? styles.navItemActive : ''}`}

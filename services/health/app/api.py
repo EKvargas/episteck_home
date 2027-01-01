@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exception_handlers import http_exception_handler
@@ -20,7 +20,13 @@ from .service import HealthService, invalid, refusal
 logger = logging.getLogger("health.api")
 
 SOURCE = "APP_FORM"
-_REASONS = {"extra_forbidden": "UNKNOWN_FIELD", "missing": "REQUIRED"}
+_REASONS = {
+    "extra_forbidden": "UNKNOWN_FIELD", "missing": "REQUIRED", "literal_error": "INVALID_CHOICE",
+}
+
+# What the app writes; every other kind comes through MCP. A second net behind the Hub's own
+# list, not a permission: Home still decides who may write these.
+AppKind = Literal["DAY", "QUESTION", "SETTINGS"]
 
 
 class _Body(BaseModel):
@@ -28,14 +34,14 @@ class _Body(BaseModel):
 
 
 class Proposal(_Body):
-    kind: str
+    kind: AppKind
     key: str | None = None
     base_version: StrictInt
     payload: dict
 
 
 class Confirmation(_Body):
-    kind: str
+    kind: AppKind
 
 
 def human_session(x_episteck_delegation: str | None = Header(default=None)) -> str | None:
@@ -82,6 +88,11 @@ def create_app(service: HealthService) -> FastAPI:
     @app.get("/people/{person_id}/summary")
     def summary(person_id: str, delegation: str | None = Depends(human_session)):
         return _run(lambda: service.get_summary(delegation, person_id))
+
+    @app.get("/people/{person_id}/days")
+    def days(person_id: str, start: str | None = None, end: str | None = None,
+             delegation: str | None = Depends(human_session)):
+        return _run(lambda: {"days": service.get_days(delegation, person_id, start, end)})
 
     @app.get("/people/{person_id}/days/{day}")
     def day_view(person_id: str, day: str, delegation: str | None = Depends(human_session)):

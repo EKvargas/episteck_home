@@ -25,10 +25,13 @@ const fixture = {
 };
 
 const lastCookieHeaders = new Map();
-const mints = new Map();
+/** Mints per run, one map per service, so a test can tell a Health read from a Nutrition one. */
+const mints = { 'svc-nutrition': new Map(), 'svc-health': new Map() };
 const bootstraps = new Map();
 const runOf = (cookie) => /run([a-z0-9]+)/.exec(cookie)?.[1] ?? 'none';
-const scenarioOf = (cookie) => /nutr-([a-z0-9-]+?)-run/.exec(cookie)?.[1] ?? 'absent';
+/** The cookie names the scenario of the service it is for: `...-nutr-<scenario>-run<id>` or `...-health-<scenario>-run<id>`. */
+const SCENARIOS = { 'svc-nutrition': /nutr-([a-z0-9-]+?)-run/, 'svc-health': /health-([a-z0-9-]+?)-run/ };
+const scenarioOf = (cookie, audience) => SCENARIOS[audience].exec(cookie)?.[1] ?? 'absent';
 const bump = (map, run) => map.set(run, (map.get(run) ?? 0) + 1);
 
 createServer((request, response) => {
@@ -49,29 +52,30 @@ createServer((request, response) => {
     response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ cookie: lastCookieHeaders.get(run) ?? null }));
     return;
   }
-  if (request.url === '/delegation?audience=svc-nutrition' && request.method === 'POST') {
+  const audience = /^\/delegation\?audience=(svc-nutrition|svc-health)$/.exec(request.url ?? '')?.[1];
+  if (audience && request.method === 'POST') {
     const cookie = request.headers.cookie ?? '';
     if (!cookie.includes('episteck_home_session=authenticated')) {
       response.writeHead(401, { 'content-type': 'application/json' }).end('{"detail":"no active session"}');
       return;
     }
     const run = runOf(cookie);
-    bump(mints, run);
+    bump(mints[audience], run);
     const failure = /mint-(401|503)/.exec(cookie)?.[1];
     if (failure) {
       response.writeHead(Number(failure), { 'content-type': 'application/json' }).end('{"detail":"mint failed"}');
       return;
     }
     response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({
-      delegation: `DELEGATION_SENTINEL.${scenarioOf(cookie)}.${run}`,
-      audience: 'svc-nutrition',
+      delegation: `DELEGATION_SENTINEL.${scenarioOf(cookie, audience)}.${run}`,
+      audience,
       expires_at: Math.floor(Date.now() / 1000) + 60,
     }));
     return;
   }
-  if (request.url?.startsWith('/__test/mints/') || request.url?.startsWith('/__test/bootstraps/')) {
-    const run = request.url.split('/').pop();
-    const counts = request.url.startsWith('/__test/mints/') ? mints : bootstraps;
+  if (/^\/__test\/(mints|health-mints|bootstraps)\//.test(request.url ?? '')) {
+    const [, , counter, run] = request.url.split('/');
+    const counts = { mints: mints['svc-nutrition'], 'health-mints': mints['svc-health'], bootstraps }[counter];
     response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ count: counts.get(run) ?? 0 }));
     return;
   }
@@ -95,7 +99,16 @@ createServer((request, response) => {
   } else {
     const payload = cookie.includes('authenticated-self-only')
       ? { ...fixture, personContexts: fixture.personContexts.slice(0, 1), careRelationships: [] }
-      : fixture;
+      // Somebody else signed in on the same phone: the care person, alone.
+      : cookie.includes('authenticated-other-viewer')
+        ? {
+          ...fixture, viewer: { ...fixture.viewer, personId: 'PSN-00007', displayName: 'Synthetic Care Context' },
+          personContexts: fixture.personContexts.slice(1), careRelationships: [],
+        }
+        // The care person with a name of 31 letters.
+        : cookie.includes('authenticated-long-name')
+          ? { ...fixture, personContexts: [fixture.personContexts[0], { ...fixture.personContexts[1], displayName: 'Synthetic Care Context Longname' }] }
+          : fixture;
     response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(payload));
   }
 }).listen(3323, '127.0.0.1');

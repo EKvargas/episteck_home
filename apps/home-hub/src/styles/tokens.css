@@ -136,7 +136,7 @@
   --olin-status-unknown: #b8b4af;
   --olin-status-progress: #5b8dcf;
   --olin-status-attention: #f58e2a;
-  --olin-status-error: #ef4444;
+  --olin-status-error: #f87171;
   --olin-kiosk-time-color: #f58e2a;
 }
 
@@ -212,7 +212,7 @@
   --olin-status-unknown: #66605b;
   --olin-status-progress: #1f406b;
   --olin-status-attention: #f58e2a;
-  --olin-status-error: #ff5c38;
+  --olin-status-error: #cf3a1a;
   --olin-kiosk-time-color: #16202e;
 }
 

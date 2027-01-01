@@ -1,0 +1,139 @@
+/* Entender. Each view is one phone screen: the six cards, or one card with its parts in tabs. Sizes are in rem. */
+.screen { padding-bottom: 0.375rem; }
+.screen:focus { outline: none; }
+.screen .parts,
+.parts > [role='tabpanel'] { flex: 1; display: flex; flex-direction: column; gap: 0.375rem; }
+.parts > [role='tablist'] > [role='tab'] { flex: 1 1 auto; padding: 0 0.375rem; }
+
+/* What the explanation does not know yet, in the color of what is missing. */
+.note {
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+  background: var(--olin-surface-card);
+  border: 2px solid var(--olin-status-caution);
+  border-radius: min(var(--olin-card-radius), 1rem);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The same for a question whose yes or whose list nobody could read, above the whole page. */
+.keeper { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.75rem; padding: 0.375rem 0.75rem; border: 2px solid var(--olin-status-caution); font-weight: 600; }
+.keeper > p { flex: 1 1 10rem; margin: 0; }
+
+/* ---- the cards at a glance */
+.tiles { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(max(8rem, 50% - 0.25rem), 1fr)); grid-auto-rows: 1fr; gap: 0.375rem 0.5rem; }
+.tiles li { min-width: 0; display: flex; }
+/* Right under the cards, down to the bar of the app: over neither. */
+.tiles + .print { margin-block: var(--gap); }
+.tile {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1875rem;
+  padding: 0.125rem 0.5rem;
+  background: var(--olin-surface-card);
+  border: 1.5px solid var(--olin-surface-border);
+  border-radius: min(var(--olin-card-radius), 1.25rem);
+  box-shadow: var(--olin-shadow-elevation);
+  color: var(--olin-text-main);
+  font-family: var(--olin-font-body);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tile[data-tone='GOOD'], .card[data-tone='GOOD'] { border: 2px solid var(--olin-status-success); }
+.tile[data-tone='URGENT'], .card[data-tone='URGENT'] { border: 2.5px solid var(--olin-status-error); }
+.tilePicture { flex: none; width: 4rem; max-width: 100%; }
+.tileTitle, .title { font-family: var(--olin-font-headline); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.tileTitle { max-width: 100%; font-size: 1rem; }
+[data-tone='GOOD'] > .tileTitle { color: var(--olin-status-success); }
+[data-tone='URGENT'] > .tileTitle { color: var(--olin-status-error); }
+
+/* ---- one card */
+.open { flex: 1; display: flex; flex-direction: column; gap: 0.375rem; }
+.open > .back { flex: none; align-self: flex-start; padding: 0; background: none; border: 0; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.card { flex: 1; display: flex; flex-direction: column; gap: 0.375rem; padding-block: 0.375rem 0.5rem; }
+.title { margin: 0; font-size: 1.25rem; text-align: center; }
+.title:focus { outline: none; }
+.pages { display: flex; flex-direction: column; gap: 0.375rem; }
+/* The pages of a long card are small numbers under it, where a thumb is. */
+.card .pages { flex: 1; flex-direction: column-reverse; justify-content: space-between; }
+.pages > [role='tablist'] { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.375rem; }
+/* Seven still fit in one row: a second one would take the room of two lines of text. */
+.pages > [role='tablist']:has(> :nth-child(7)) { column-gap: 0.125rem; }
+.pages > :where([role='tablist']) > [role='tab'] {
+  background: var(--olin-surface-card);
+  border: 1.5px solid var(--olin-surface-border-strong, var(--olin-surface-border));
+  border-radius: var(--olin-pill-radius);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.pages > :where([role='tablist']) > [role='tab'][aria-selected='true'] {
+  background: linear-gradient(var(--olin-badge-bg), var(--olin-badge-bg)) var(--olin-surface-card);
+  border-color: var(--olin-accent);
+  color: var(--olin-badge-text);
+}
+/* After the card and never over it: a number of its pages under an arrow would be tapped by mistake. */
+.open > .foot { position: relative; bottom: auto; }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.foot > button { flex: 0 0 auto; min-width: 3.5rem; font-size: 1.375rem; }
+.foot > button:disabled { opacity: 0.45; cursor: default; }
+.foot > p { margin: 0; font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* "En corto" */
+.short { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; text-align: center; }
+.picture { width: 9rem; max-width: 100%; }
+/* The calls under it have to be in view on a small phone. */
+.picture.small { width: 5rem; }
+.line { margin: 0; font-size: 1.25rem; line-height: 1.35; overflow-wrap: anywhere; }
+.short > :not(.picture, .line, .asOf, span) { align-self: stretch; }
+.asOf { margin: 0; font-size: 0.84375rem; color: var(--olin-text-muted); }
+
+/* "Saber más" */
+.page { display: flex; flex-direction: column; gap: 0.5rem; }
+.text { margin: 0; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
+/* With large text the words go under the drawing, so that none of them is broken. */
+.item { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem; }
+.itemPicture { flex: none; width: 3.25rem; }
+.item[data-food] .itemPicture { height: 1.75rem; }
+.item[data-food='ALLOWED'] .itemPicture { color: var(--olin-status-success); }
+.item[data-food='LIMITED'] .itemPicture { color: var(--olin-status-caution); }
+.item[data-food='AVOID'] .itemPicture { color: var(--olin-status-error); }
+.item p { flex: 1 1 8rem; min-width: 0; margin: 0; line-height: 1.3; overflow-wrap: anywhere; }
+.item strong { display: block; }
+.page h3 { margin: 0 0 0.25rem; font-size: 0.9375rem; line-height: 1.3; font-weight: 600; }
+.page h3 span { font-weight: 400; color: var(--olin-text-muted); }
+
+/* What is known, what is only thought and what is missing: a line, a sign and the words over them each say it. */
+.points ul { display: flex; flex-direction: column; gap: 0.375rem; }
+.points li {
+  display: flex;
+  gap: 0.625rem;
+  padding: 0.3125rem 0.75rem;
+  border: 2px solid var(--olin-status-success);
+  border-radius: min(var(--olin-card-radius), 0.875rem);
+  line-height: 1.3;
+}
+.points li > span { min-width: 0; overflow-wrap: anywhere; }
+.points .sign { flex: none; width: 0.875rem; color: var(--olin-status-success); font-weight: 700; text-align: center; }
+.points[data-group='think'] li { border: 2px dashed var(--olin-status-caution); }
+.points[data-group='think'] .sign { color: var(--olin-status-caution); }
+.points[data-group='ask'] li { border: 2px dotted var(--olin-status-progress); }
+.points[data-group='ask'] .sign { color: var(--olin-status-progress); }
+
+.chart { min-width: 0; }
+/* On one page with its title and its marks, and also under a warning. */
+.page .chart svg { max-width: 18rem; }
+.page .chart[data-small] svg { max-width: 16rem; }
+.chart > ul { margin-top: 0.25rem; font-size: 0.84375rem; line-height: 1.3; }
+.results ul { font-size: 0.84375rem; line-height: 1.3; }
+.results li { overflow-wrap: anywhere; }
+
+.tile:focus-visible, .open > .back:focus-visible { outline: 2px solid var(--olin-accent); outline-offset: 2px; }

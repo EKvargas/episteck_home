@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { CaretRight, Info } from '@phosphor-icons/react/ssr';
+import { DOCTOR_GOALS } from '../../../integration/nutrition/doctor-goals';
 import { nutritionHref } from '../../../integration/nutrition/nutrition-href';
 import { ChatPrompt } from './ChatPrompt';
 import { RetryButton } from './RetryButton';
@@ -30,18 +31,20 @@ function Frame({ card, role, busy, children }: {
 
 /**
  * Hoy's day. `weekly` sits under the day's answer when the day reads, and after the day's message
- * in every other state, so a failed day never hides it. `compact` is the home card: the verdict, the
- * four rows and a refresh. `person` is the `?person=` value links carry, or null.
+ * in every other state, so a failed day never hides it. When the doctor sets the goals it gives way to `records`, what
+ * Salud knows of the day. `compact` is the home card: the verdict, the four rows and a refresh. `person` is the
+ * `?person=` value links carry, or null.
  */
-export function TodayPanel({ model, signInHref, compact = false, weekly, person = null }: {
+export function TodayPanel({ model, signInHref, compact = false, weekly, records, person = null }: {
   model: TodayPanelModel;
   signInHref: string;
   compact?: boolean;
   weekly?: ReactNode;
+  records?: ReactNode;
   person?: string | null;
 }) {
   if (model.kind === 'TODAY') {
-    return compact ? <CompactDay model={model} /> : <Day model={model} weekly={weekly} person={person} />;
+    return compact ? <CompactDay model={model} /> : <Day model={model} weekly={weekly} records={records} person={person} />;
   }
   return (
     <>
@@ -117,20 +120,46 @@ function Rows({ rows }: { rows: HeadlineRow[] }) {
   );
 }
 
+/** Said first when Olin has no goal: whose goals they are, and what is not calculated. */
+function DoctorGoals({ text }: { text: string }) {
+  return (
+    <div className={`${styles.card} ${styles.doctor}`} data-testid="doctor-goals">
+      <p className={styles.verdict}>{DOCTOR_GOALS}</p>
+      <p className={styles.doctorNote}>{text}</p>
+    </div>
+  );
+}
+
+/** What was recorded when there is no goal to compare it with: a name and its amount, nothing beside it. */
+function Amounts({ rows }: { rows: HeadlineRow[] }) {
+  return (
+    <ul className={styles.rows}>
+      {rows.map((row) => (
+        <li key={row.code} className={styles.plainRow} data-testid="headline-row" data-code={row.code} data-tone={row.state.tone}>
+          <span className={styles.name}>{row.name}</span>{' '}
+          <span className={styles.amount}>{row.amount}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Answer({ model }: { model: DayModel }) {
   return (
     <>
       <p className={styles.verdict} data-testid="verdict">{model.verdict}</p>
-      <Rows rows={model.rows} />
+      {model.doctor === null ? <Rows rows={model.rows} /> : <Amounts rows={model.rows} />}
     </>
   );
 }
 
 function CompactDay({ model }: { model: DayModel }) {
+  const refresh = <RetryButton label="Actualizar" pendingLabel="Actualizando…" className={styles.action} />;
+  if (model.doctor === null) return <Frame card><Answer model={model} />{refresh}</Frame>;
   return (
-    <Frame card>
-      <Answer model={model} />
-      <RetryButton label="Actualizar" pendingLabel="Actualizando…" className={styles.action} />
+    <Frame card={false}>
+      <DoctorGoals text={model.doctor} />
+      {model.rows.length > 0 && <div className={styles.card}><Answer model={model} />{refresh}</div>}
     </Frame>
   );
 }
@@ -177,10 +206,13 @@ function Meals({ meals }: { meals: MealLine[] }) {
   );
 }
 
-function Day({ model, weekly, person }: { model: DayModel; weekly: ReactNode; person: string | null }) {
+function Day({ model, weekly, records, person }: { model: DayModel; weekly: ReactNode; records: ReactNode; person: string | null }) {
   const { reference, attribution } = model.sources;
+  // Nothing recorded here and no goal: whose goals they are, and the records of Salud, are all there is to say.
+  if (model.doctor !== null && model.rows.length === 0) return <Frame card={false}><DoctorGoals text={model.doctor} />{records}</Frame>;
   return (
     <Frame card={false}>
+      {model.doctor !== null && <><DoctorGoals text={model.doctor} />{records}</>}
       <div className={styles.card}>
         <Answer model={model} />
         {model.quietLine !== null && <p className={styles.quiet}>{model.quietLine}</p>}
@@ -193,7 +225,8 @@ function Day({ model, weekly, person }: { model: DayModel; weekly: ReactNode; pe
         )}
         {model.profileHint === 'VIEWER' && <p className={styles.hint}>Todavía no hay perfil completo.</p>}
       </div>
-      {weekly}
+      {/* A week of vitamins against no goal says nothing here; the amounts are in Días. */}
+      {model.doctor === null && weekly}
       {model.prenatalNote !== null && (
         <p className={styles.note}>
           <Info className={styles.noteIcon} weight="bold" aria-hidden="true" />

@@ -47,7 +47,8 @@
   align-items: center;
   gap: 4px;
   font-family: var(--olin-font-body);
-  font-size: 0.75rem;
+  /* Larger text grows until the five names fill the bar, so that none is cut off. */
+  font-size: min(0.75rem, 3.75vw);
   color: var(--olin-text-muted);
 }
 

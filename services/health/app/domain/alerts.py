@@ -25,7 +25,7 @@ def _alert(code: str, field: str) -> dict:
 
 
 def _once(alerts: list[dict]) -> list[dict]:
-    """The same alerts, each one once, in the order first raised."""
+    """The same alerts or calls, each one once, in the order first raised."""
     return [alert for i, alert in enumerate(alerts) if alert not in alerts[:i]]
 
 
@@ -105,3 +105,38 @@ def lab_alerts(lab: dict, targets: dict | None) -> list[dict]:
         elif _beyond(value, high, low):
             alerts.append(_alert(ASK_SPECIALIST, result["test"]))
     return _once(alerts)
+
+
+def open_lab_calls(labs: list[dict], targets: dict | None) -> list[dict]:
+    """The CALL_DOCTOR results nothing has settled yet, the newest report first.
+
+    ``labs`` are the latest version of every report, in date order. Only a later report
+    settles a call: it must have the same test in a result that was compared (see
+    ``lab_checked``). Two reports of one date do not say which came later, so neither
+    settles the other. A later result beyond the limit is an open call of its own.
+    """
+    standing = [lab for lab in labs if not lab["payload"].get("withdrawn")]
+    last_compared = {  # by test; the later date replaces the earlier one
+        result["test"]: lab["payload"]["taken_on"]
+        for lab in standing
+        for result in lab["payload"]["results"]
+        if lab_checked(result, targets)
+    }
+    calls = []
+    for lab in reversed(standing):
+        taken_on = lab["payload"]["taken_on"]
+        for result in lab["payload"]["results"]:
+            if last_compared.get(result["test"], taken_on) > taken_on:
+                continue
+            # One result at a time: a report can hold the same test twice, in two units.
+            alerts = lab_alerts({"results": [result]}, targets)
+            if _alert(CALL_DOCTOR, result["test"]) in alerts:
+                calls.append({
+                    "key": lab["key"],
+                    "taken_on": taken_on,
+                    "test": result["test"],
+                    "label": result.get("label"),
+                    "value_text": result["value_text"],
+                    "unit": result.get("unit"),
+                })
+    return _once(calls)

@@ -137,6 +137,41 @@ def test_a_draft_lasts_until_just_before_thirty_minutes(repo):
     assert repo.confirm(draft, "A", last)["version"] == 1
 
 
+EXPIRED = NOW + timedelta(minutes=30)
+
+
+@pytest.mark.parametrize("since, error", [
+    (timedelta(days=6), DraftExpired),
+    (timedelta(days=7), DraftExpired),
+    (timedelta(days=7, minutes=1), DraftNotFound),
+])
+def test_a_draft_nobody_confirmed_goes_seven_days_after_it_expired(repo, since, error):
+    rejected = draft_day(repo, base=0)
+    now = EXPIRED + since
+    # Saving a draft of anybody clears the old ones of everybody.
+    kept = draft_day(repo, base=0, actor="B", person=OTHER, now=now)
+    with pytest.raises(error):
+        repo.confirm(rejected, "A", now)
+    assert count(repo, "draft") == (1 if error is DraftNotFound else 2)
+    assert repo.confirm(kept, "B", now)["version"] == 1
+
+
+def test_a_confirmed_draft_stays_and_answers_its_version(repo):
+    confirmed = draft_day(repo, base=0)
+    first = repo.confirm(confirmed, "A", NOW)
+    later = EXPIRED + timedelta(days=400)
+    draft_day(repo, base=1, now=later)
+    assert repo.confirm(confirmed, "A", later) == first
+
+
+def test_a_refused_draft_deletes_nothing(repo):
+    """One transaction: what fails to be saved clears nothing either."""
+    draft_day(repo, base=0)
+    with pytest.raises(VersionConflict):
+        draft_day(repo, base=5, now=EXPIRED + timedelta(days=8))
+    assert count(repo, "draft") == 1
+
+
 def test_times_in_another_zone_are_stored_as_utc(repo):
     bogota = timezone(timedelta(hours=-5))
     draft = draft_day(repo, base=0, now=NOW.astimezone(bogota))
@@ -204,7 +239,8 @@ def test_the_plan_version_is_the_one_the_draft_was_saved_with(repo, plan_version
     assert repo.confirm(draft, "A", NOW)["plan_version"] == plan_version
 
 
-@pytest.mark.parametrize("kind", ["PLAN", "TARGETS", "SETTINGS", "LAB", "APPOINTMENT", "NOTE"])
+@pytest.mark.parametrize("kind", [
+    "PLAN", "TARGETS", "SETTINGS", "LAB", "APPOINTMENT", "NOTE", "STORY", "QUESTION", "EMERGENCY"])
 def test_only_a_day_has_a_plan_version(repo, kind):
     save_plan(repo, version=1)
     base = 1 if kind == "PLAN" else 0
@@ -274,6 +310,31 @@ def test_dated_records_are_listed_by_the_date_of_their_latest_version(repo, kind
     assert keys("2027-02-01", None) == ["w"]
 
 
+def test_questions_are_listed_by_when_they_were_first_asked(repo):
+    # Keys sort against the times, except for the two that were asked at the same one.
+    for key, hours in (("z", 0), ("a", 1), ("m", 2), ("b", 2)):
+        put(repo, "QUESTION", key, {}, now=NOW + timedelta(hours=hours))
+    put(repo, "QUESTION", "a", {}, base=1, now=NOW + timedelta(hours=3))
+    put(repo, "QUESTION", "z", {}, base=1, now=NOW + timedelta(hours=4))
+    rows = repo.list_latest(P, "QUESTION", None, None)
+    assert [(r["key"], r["version"]) for r in rows] == [("z", 2), ("a", 2), ("b", 1), ("m", 1)]
+
+
+def test_a_deleted_draft_is_wiped_from_the_database_file(tmp_path):
+    path = tmp_path / "health.db"
+    repo = HealthRepository(str(path))
+    assert repo.conn.execute("PRAGMA secure_delete").fetchone()[0] == 1
+
+    def in_the_file():
+        repo.conn.execute("PRAGMA wal_checkpoint(FULL)")
+        return b"typed and rejected" in path.read_bytes()
+
+    save(repo, "NOTE", "a", {"text": "typed and rejected"})
+    assert in_the_file()
+    save(repo, "NOTE", "b", {}, now=NOW + timedelta(days=8))
+    assert not in_the_file()
+
+
 def test_data_is_still_there_after_reopening(tmp_path):
     path = str(tmp_path / "health.db")
     first = HealthRepository(path)
@@ -306,7 +367,8 @@ def test_nobody_but_the_proposer_learns_anything_from_confirm(repo, actor, state
     assert count(repo, "record_version") == (1 if state == "confirmed" else 0)
 
 
-@pytest.mark.parametrize("kind", ["PLAN", "TARGETS", "SETTINGS"])
+@pytest.mark.parametrize("kind", [
+    "PLAN", "TARGETS", "SETTINGS", "STORY", "QUESTION", "EMERGENCY"])
 def test_undated_records_ignore_the_date_range(repo, kind):
     put(repo, kind, "current", {"items": []})
     for start, end in (("2999-01-01", None), (None, "1999-01-01"), ("2999-01-01", "1999-01-01")):
@@ -349,3 +411,46 @@ def test_a_second_connection_waits_and_then_loses(tmp_path):
     loser.join(15)
     assert not finished_early
     assert outcomes == {"winner": 1, "loser": VersionConflict}
+
+
+# --- when a pill was last taken ----------------------------------------------------
+TAKEN = {"state": "TAKEN", "time": None}
+SKIPPED = {"state": "SKIPPED", "time": None}
+
+
+def put_doses(repo, key, doses, base=0, person=P):
+    put(repo, "DAY", key, {"doses": doses}, base=base, person=person)
+
+
+def test_the_last_day_a_pill_was_taken(repo):
+    for key in ("2027-01-01", "2027-01-08"):
+        put_doses(repo, key, {"x": TAKEN, "y": TAKEN})
+    put_doses(repo, "2027-01-09", {"x": SKIPPED})
+    put(repo, "DAY", "2027-01-10", {"meals": {"LUNCH": "rice"}})
+    put_doses(repo, "2027-01-11", {"x": TAKEN}, person=OTHER)
+    assert repo.last_taken(P, ["x"], "2027-01-15") == "2027-01-08"
+    assert repo.last_taken(P, ["x"], "2027-01-08") == "2027-01-08"
+    assert repo.last_taken(P, ["x"], "2027-01-07") == "2027-01-01"
+    assert repo.last_taken(P, ["x"], "2026-12-31") is None
+    assert repo.last_taken(P, ["z"], "2027-01-15") is None
+
+
+def test_the_last_day_any_of_several_pills_was_taken(repo):
+    put_doses(repo, "2027-01-02", {"new": TAKEN})
+    put_doses(repo, "2027-01-08", {"old": TAKEN, "new": SKIPPED})
+    put_doses(repo, "2027-01-09", {"other": TAKEN})
+    assert repo.last_taken(P, ["new", "old"], "2027-01-15") == "2027-01-08"
+    assert repo.last_taken(P, ["new", "old"], "2027-01-07") == "2027-01-02"
+    assert repo.last_taken(P, [], "2027-01-15") is None
+
+
+def test_a_corrected_mark_no_longer_counts_as_taken(repo):
+    put_doses(repo, "2027-01-08", {"x": TAKEN})
+    put_doses(repo, "2027-01-08", {"x": SKIPPED}, base=1)
+    assert repo.last_taken(P, ["x"], "2027-01-15") is None
+
+
+@pytest.mark.parametrize("item_id", ['a"b', "a.b", "$[0]", "a\\b", "ñ", "a'b"])
+def test_any_pill_id_can_be_looked_up(repo, item_id):
+    put_doses(repo, "2027-01-08", {item_id: TAKEN})
+    assert repo.last_taken(P, ["x", item_id], "2027-01-15") == "2027-01-08"

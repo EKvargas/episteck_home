@@ -45,3 +45,8 @@ def test_trimester():
 
 def test_trimester_past_due_stays_3():
     assert trimester(date(2027, 5, 20), date(2027, 7, 1)) == 3
+
+
+def test_no_limit_when_the_doctor_sets_the_goals():
+    assert effective_limit(date(2026, 11, 23), "DOCTOR") is None
+    assert not any("DOCTOR" in rule.modes for rule in RULES)

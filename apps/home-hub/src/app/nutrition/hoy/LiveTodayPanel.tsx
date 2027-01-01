@@ -5,7 +5,7 @@ import { todayOutcome, toTodayPanelModel, type TodayPanelModel } from '@/compone
 import { readDiaryToday } from '@/integration/nutrition/diary.server';
 import { berlinClock } from '@/integration/nutrition/nutrition-format';
 import { chipFromDay, UNKNOWN_CHIP, type ProfileChip } from '@/integration/nutrition/profile-chip';
-import { resolveLiveSubject } from '@/integration/nutrition/live-subject.server';
+import { resolveLiveSubject } from '@/integration/home/live-subject.server';
 import { SERVER_CONFIGURATION } from '@/integration/state/Environment.server';
 import { NutritionHeader } from '../NutritionHeader';
 
@@ -27,16 +27,18 @@ async function resolvePanel(searchParams: SearchParams): Promise<Resolved> {
     return { model: { kind: 'LOADING' }, chip: UNKNOWN_CHIP, person: null };
   }
   const envelope = await readDiaryToday(subject.context);
-  const model = toTodayPanelModel(envelope, subject.self);
+  const model = toTodayPanelModel(envelope, subject.self, subject.subjectName);
   // The chip comes from this same payload: no second mint or read.
   const chip = model.kind === 'TODAY' && envelope.data ? chipFromDay(envelope.data) : UNKNOWN_CHIP;
   return { model, chip, person: subject.linkPerson };
 }
 
-export async function LiveTodayPanel({ searchParams, compact, weekly }: {
+export async function LiveTodayPanel({ searchParams, compact, weekly, records }: {
   searchParams: SearchParams;
   compact?: boolean;
   weekly?: ReactNode;
+  /** What Salud adds when the doctor sets the goals. Like `weekly`, it reads only where it is shown. */
+  records?: ReactNode;
 }) {
   const signInHref = new URL('/login', SERVER_CONFIGURATION.publicOrigin).toString();
   let resolved: Resolved;
@@ -53,6 +55,7 @@ export async function LiveTodayPanel({ searchParams, compact, weekly }: {
       signInHref={signInHref}
       compact={compact}
       weekly={weekly}
+      records={records}
       person={resolved.person}
     />
   );

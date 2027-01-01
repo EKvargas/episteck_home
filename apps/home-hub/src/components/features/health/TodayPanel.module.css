@@ -1,0 +1,175 @@
+/* Hoy: one phone screen. All sizes are in rem, so larger text only makes the page longer. */
+.day {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  color: var(--olin-text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The panels share these two and change them. With no weight they always give way, in whatever order the files load. */
+:where(.day ul) { margin: 0; padding: 0; list-style: none; }
+:where(.card) {
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem 0.875rem;
+  background: var(--olin-surface-card);
+  border: 1px solid var(--olin-surface-border);
+  border-radius: min(var(--olin-card-radius), 1.25rem);
+  box-shadow: var(--olin-shadow-elevation);
+  color: var(--olin-text-main);
+}
+.verdict { margin: 0; font-size: 1.1875rem; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; }
+
+.first { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
+.also { min-width: 0; margin: 0; font-size: 0.875rem; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+
+.pregnancy { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
+.pregnancy strong { font-size: 1.25rem; }
+
+/* What just happened, over what the day looks like now. */
+.saved {
+  display: flex;
+  justify-content: center;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0.125rem 0.75rem;
+  background: var(--olin-status-success);
+  border-radius: min(var(--olin-card-radius), 1rem);
+  color: var(--olin-bg-canvas);
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 700;
+}
+
+/* ---- a status: word, mark and color */
+.status { display: inline-flex; align-items: flex-start; gap: 0.25rem; font-weight: 600; text-align: start; }
+.status[data-tone='taken'] { color: var(--olin-status-success); }
+.status[data-tone='missing'] { color: var(--olin-status-caution); }
+.status[data-tone='now'] { color: var(--olin-status-progress); }
+.status[data-tone='plain'] { color: var(--olin-status-unknown); }
+.status[data-tone='urgent'] { color: var(--olin-status-error); font-weight: 700; }
+/* In the middle of the first line, also when a long status has two. */
+.mark { flex: none; width: 0.6875rem; height: 0.6875rem; margin-top: calc((1lh - 0.6875rem) / 2); }
+
+/* ---- the moments of the day: tiles that open their pills */
+.moments { display: flex; flex-direction: column; gap: 0.375rem; }
+.panelFirst { flex-direction: column-reverse; }
+.moments [role='tablist'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(6.25rem, 33.333% - 0.5rem), 1fr));
+  gap: 0.375rem 0.5rem;
+}
+.moments [role='tab'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  background: var(--olin-surface-card);
+  border: 1.5px solid var(--olin-surface-border);
+  border-radius: min(var(--olin-card-radius), 1rem);
+  font-size: 0.90625rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+.moments [role='tab'] .status { font-size: 0.84375rem; }
+/* The badge pair, which reads on its own fill in every theme; the word and the mark still say the status. */
+.moments [role='tab'][aria-selected='true'] {
+  background: linear-gradient(var(--olin-badge-bg), var(--olin-badge-bg)) var(--olin-surface-card);
+  border-color: var(--olin-accent);
+  box-shadow: inset 0 0 0 1px var(--olin-accent);
+}
+.moments [role='tab'][aria-selected='true'] .status { color: var(--olin-badge-text); }
+.moments [role='tabpanel'] { border-radius: min(var(--olin-card-radius), 1.25rem); }
+
+.card[data-now] { border: 2px solid var(--olin-status-progress); }
+.pillsTitle { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; margin: 0; font-weight: 600; line-height: 1.3; }
+.pills li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; font-weight: 600; line-height: 1.35; }
+.pills li > span { min-width: 0; overflow-wrap: anywhere; }
+.dose { font-weight: 400; }
+.pills li > .pillNote { flex-basis: 100%; color: var(--olin-status-caution); font-size: 0.9375rem; }
+
+/* ---- tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(9rem, 50% - 0.5rem), 1fr)); gap: 0.375rem 0.5rem; }
+.compact { grid-template-columns: repeat(auto-fit, minmax(max(6.25rem, 33.333% - 0.5rem), 1fr)); }
+.tile {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 0.75rem;
+  background: var(--olin-surface-card);
+  border: 1px solid var(--olin-surface-border);
+  border-radius: min(var(--olin-card-radius), 1rem);
+  box-shadow: var(--olin-shadow-elevation);
+  line-height: 1.25;
+}
+.compact .tile { padding: 0.375rem 0.5rem; }
+.tile[data-wide] { grid-column: 1 / -1; flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 0 1rem; }
+.tileTitle { font-size: 0.9375rem; font-weight: 600; }
+.value { font-size: 1.25rem; overflow-wrap: anywhere; }
+.tile[data-wide] .value { font-size: 1rem; font-weight: 600; }
+.note { font-size: 0.84375rem; color: var(--olin-text-muted); overflow-wrap: anywhere; }
+.bars { display: block; width: 5.25rem; max-width: 100%; height: auto; margin-top: 0.125rem; }
+.bars line { stroke: var(--olin-accent); stroke-width: 5; stroke-linecap: round; }
+.bars circle { fill: var(--olin-text-muted); }
+
+/* ---- what needs a look */
+.notes { padding-block: 0.375rem; border: 2px solid var(--olin-status-caution); border-radius: min(var(--olin-card-radius), 1rem); }
+.notes li { display: flex; gap: 0.375rem; font-size: 0.9375rem; line-height: 1.3; }
+.notes li + li { margin-top: 0.25rem; }
+.notes .mark { margin-top: 0.25rem; color: var(--olin-status-caution); }
+.notes span { min-width: 0; overflow-wrap: anywhere; }
+.facts { display: flex; flex-wrap: wrap; gap: 0 0.875rem; font-size: 0.8125rem; line-height: 1.35; }
+
+/* ---- the one action. It stays in view above the bottom bar of the app, however long the day is. With very large text it
+   would cover the page, and a call on it: on a screen of less than 17rem it is only where the page ends. An urgent call in
+   the foot itself stays in view at any size (see Fill.module.css for the smallest). */
+.foot { --stuck-at: 60px; position: sticky; bottom: min(var(--stuck-at), (100vw - 17rem) * 1000); z-index: 1; margin-top: auto; padding: 0.25rem 0 0.375rem; }
+/* What passes under the button is blurred, so that no half line of text reads beside it. */
+.foot::before {
+  content: '';
+  position: absolute;
+  inset: 0 -1rem;
+  z-index: -1;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(transparent, #000 0.75rem);
+  mask-image: linear-gradient(transparent, #000 0.75rem);
+}
+.main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.25rem 1rem;
+  border-radius: min(var(--olin-card-radius), 1rem);
+  background: var(--olin-badge-text);
+  color: var(--olin-bg-canvas);
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+.foot[data-urgent] { bottom: var(--stuck-at); }
+@media (min-width: 768px) { .foot { --stuck-at: 0px; } }
+
+/* ---- states without a day */
+.message { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; padding: 1rem; }
+.message p { margin: 0; }
+.action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.875rem;
+  background: var(--olin-surface-card);
+  border: 1px solid var(--olin-surface-border-strong, var(--olin-surface-border));
+  border-radius: min(var(--olin-card-radius), 0.5rem);
+  color: var(--olin-text-main);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.action:disabled { opacity: 0.6; cursor: progress; }
+.main:focus-visible,
+.action:focus-visible { outline: 2px solid var(--olin-accent); outline-offset: 2px; }

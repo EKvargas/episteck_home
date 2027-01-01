@@ -28,6 +28,14 @@ from .home_control.client import ALLOW, DENY, SESSION_INVALID, UNAVAILABLE, Acce
 from .providers.food_provider import FoodProvider
 
 
+_MENU_DISCLAIMER = (
+    "Plan compared against the person's targets in force today "
+    "(DGE/EFSA reference values; energy and protein calculated from the profile). "
+    "Not a medical recommendation."
+)
+_DOCTOR_DISCLAIMER = "Las metas las pone tu médico. Este menú no se compara con ninguna meta."
+
+
 class AccessDenied(PermissionError):
     """Home made a well-formed denial."""
 
@@ -80,11 +88,12 @@ class NutritionService:
         mealie=None,
         *,
         authorizer: AccessAuthorizer,
-        targets_today: Callable[[str], dict[str, Decimal]],
+        targets_today: Callable[[str], dict[str, Decimal] | None],
     ):
         """``targets_today(person)`` returns the person's targets in force today
-        (nutrient -> Decimal), or ``{}`` when there are none. It must not authorize:
-        the calling operation has already made its one Home request."""
+        (nutrient -> Decimal), ``{}`` when there are none, or ``None`` when the person's
+        doctor sets the goals. It must not authorize: the calling operation has already
+        made its one Home request."""
         self.provider = provider
         self.mealie = mealie
         self.authorizer = authorizer
@@ -159,6 +168,8 @@ class NutritionService:
     ) -> dict:
         self._require_access(delegation, subject_person_id, "VIEW")
         targets = self._targets_today(subject_person_id)
+        disclaimer = _DOCTOR_DISCLAIMER if targets is None else _MENU_DISCLAIMER
+        targets = targets or {}
         day_meals = [self._to_confirmed(meal["foods"]) for meal in candidate_meals]
         total = calculate_daily_intake(day_meals)
         # Missing is unknown, never zero: a gap is known only when EVERY planned item's
@@ -183,9 +194,7 @@ class NutritionService:
                 for nutrient in targets
             },
             "unknown_in_menu": sorted(nutrient for nutrient in targets if nutrient not in gap),
-            "disclaimer": "Plan compared against the person's targets in force today "
-            "(DGE/EFSA reference values; energy and protein calculated from the profile). "
-            "Not a medical recommendation.",
+            "disclaimer": disclaimer,
             "status": "PROPOSED",
         }
 

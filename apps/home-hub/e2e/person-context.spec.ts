@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
-async function authenticate(page: import('@playwright/test').Page, value = 'authenticated') {
+async function authenticate(page: Page, value = 'authenticated') {
   await page.context().addCookies([{
     name: 'episteck_home_session', value,
     url: 'http://127.0.0.1:3322', httpOnly: true, sameSite: 'Lax',
@@ -75,6 +75,194 @@ test('an open tab clears an obsolete subject when focus revalidates its session'
   await expect(page).toHaveURL(/\/app\/?\?person=PSN-00001$/);
   await expect(page.getByRole('status').filter({ hasText: 'Context changed' })).toBeVisible();
   await expect(page.getByRole('tab', { name: /Synthetic Care Context/ })).toHaveCount(0);
+});
+
+/** What a phone does when its owner comes back from a call: it tells the page twice. */
+const comeBack = (page: Page) => page.evaluate(() => {
+  document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+  window.dispatchEvent(new Event('focus'));
+});
+
+/** Holds the check of the session until the returned function lets it go. */
+async function holdContextCheck(page: Page) {
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => { letGo = resolve; });
+  await page.route('**/app/api/context', async (route) => {
+    await held;
+    await route.continue().catch(() => {}); // the first of two checks was given up
+  });
+  return letGo;
+}
+
+/** Records every state of the page in which `text` can be read. */
+async function watchFor(page: Page, text: string) {
+  await page.evaluate((wanted) => {
+    const seen = window as typeof window & { __read: number };
+    seen.__read = 0;
+    const look = () => { if (document.body.innerText.includes(wanted)) { seen.__read += 1; console.log(`could read: ${wanted}`); } };
+    new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  }, text);
+  return () => page.evaluate(() => (window as typeof window & { __read: number }).__read);
+}
+
+test('what somebody was writing survives going away and coming back, and cannot be read meanwhile', async ({ page }) => {
+  await authenticate(page);
+  await page.goto('/app/ask');
+  const box = page.getByRole('textbox');
+  await box.fill('a sentence that is half');
+  const letGo = await holdContextCheck(page);
+  await comeBack(page);
+  await expect(page.getByRole('status').filter({ hasText: 'Loading context' })).toBeVisible();
+  await expect(box).toHaveCount(0); // not for a screen reader either
+  expect(await page.evaluate(() => document.body.innerText.trim())).toBe('Loading context…');
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BODY');
+
+  letGo();
+  await expect(box).toHaveValue('a sentence that is half');
+  await comeBack(page);
+  await expect(box).toHaveValue('a sentence that is half');
+});
+
+test('coming back as somebody else reads the page again and never shows the one of before', async ({ page }) => {
+  await authenticate(page, 'authenticated-nutr-today-two-subjects-runcomingback');
+  await page.goto('/app/nutrition/hoy');
+  const diary = page.getByTestId('today-panel');
+  await expect(diary).toContainText('17 de 50 g');
+  await authenticate(page, 'authenticated-other-viewer-nutr-today-two-subjects-runcomingback');
+  const timesRead = await watchFor(page, '17 de 50 g');
+  const letGo = await holdContextCheck(page);
+  await comeBack(page);
+  await expect(page.getByRole('status').filter({ hasText: 'Loading context' })).toBeVisible();
+  const before = await timesRead();
+  letGo();
+  await expect(diary).toContainText('No tienes acceso a este diario.');
+  expect(await timesRead()).toBe(before);
+});
+
+test('coming back after the session ended goes to the login and never shows the page again', async ({ page }) => {
+  await authenticate(page);
+  await page.goto('/app/ask');
+  await page.getByRole('textbox').fill('a sentence that is half');
+  await page.context().clearCookies();
+  const read: string[] = [];
+  page.on('console', (message) => { if (message.text().startsWith('could read')) read.push(message.text()); });
+  await page.route('**/login', (route) => route.fulfill({ body: 'the login' }));
+  const letGo = await holdContextCheck(page);
+  await comeBack(page);
+  await expect(page.getByRole('status').filter({ hasText: 'Loading context' })).toBeVisible();
+  await watchFor(page, 'Olin');
+  letGo();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('body')).toHaveText('the login');
+  expect(read).toEqual([]);
+});
+
+test('coming back when nobody can say who is there shows that, and not the page', async ({ page }) => {
+  await authenticate(page);
+  await page.goto('/app/ask');
+  await expect(page.getByRole('textbox')).toBeVisible();
+  await page.route('**/app/api/context', (route) => route.fulfill({ status: 503, json: { error: 'SERVICE_UNAVAILABLE' } }));
+  await comeBack(page);
+  await expect(page.getByRole('status').filter({ hasText: 'Loading context' })).toHaveCount(0);
+  await expect(page.getByPlaceholder('Ask Olin anything')).toBeHidden();
+});
+
+const retry = (page: Page) => page.getByRole('button', { name: 'Reintentar' });
+
+for (const what of ['no network', '503'] as const) {
+  test(`coming back with ${what} keeps the page behind an error, and trying again brings it back`, async ({ page, context }) => {
+    await authenticate(page);
+    await page.goto('/app/ask');
+    const box = page.getByRole('textbox');
+    await box.fill('a sentence that is half');
+    const failing = (route: Route) => route.fulfill({ status: 503, json: { error: 'SERVICE_UNAVAILABLE' } });
+    if (what === '503') await page.route('**/app/api/context', failing);
+    else await context.setOffline(true);
+    await comeBack(page);
+    await expect(retry(page)).toBeVisible();
+    // Nothing of the page behind it: not to the eye, not to a screen reader, not to the keyboard.
+    await expect(box).toHaveCount(0);
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    expect(await page.evaluate(() => document.body.innerText.trim().split(/\n+/))).toEqual([
+      'Olin no responde. Revisa la conexión y toca Reintentar.', 'Lo que estabas haciendo sigue aquí.', 'Reintentar',
+    ]);
+    for (let step = 0; step < 4; step += 1) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.activeElement?.closest('[inert]') === null)).toBe(true);
+    }
+
+    // Tried again too early, it says so again and still has everything.
+    await retry(page).click();
+    await expect(retry(page)).toBeVisible();
+    await page.unroute('**/app/api/context', failing);
+    await context.setOffline(false);
+    await retry(page).click();
+    await expect(box).toHaveValue('a sentence that is half');
+    await expect(retry(page)).toHaveCount(0);
+  });
+}
+
+test('a check of the session without an answer ends after ten seconds', async ({ page }) => {
+  await page.clock.install();
+  await authenticate(page);
+  await page.goto('/app/ask');
+  await page.getByRole('textbox').fill('a sentence that is half');
+  const letGo = await holdContextCheck(page);
+  await comeBack(page);
+  await expect(page.getByRole('status').filter({ hasText: 'Loading context' })).toBeVisible();
+  await page.clock.fastForward(9_000);
+  await expect(retry(page)).toHaveCount(0);
+  await page.clock.fastForward(1_500);
+  await expect(retry(page)).toBeVisible();
+  letGo();
+  await retry(page).click();
+  await expect(page.getByRole('textbox')).toHaveValue('a sentence that is half');
+});
+
+test('without a network and then as somebody else, the page of before is never shown', async ({ page, context }) => {
+  await authenticate(page, 'authenticated-nutr-today-two-subjects-runofflinethenother');
+  await page.goto('/app/nutrition/hoy');
+  const diary = page.getByTestId('today-panel');
+  await expect(diary).toContainText('17 de 50 g');
+  await context.setOffline(true);
+  await comeBack(page);
+  await expect(retry(page)).toBeVisible();
+  const timesRead = await watchFor(page, '17 de 50 g');
+  await authenticate(page, 'authenticated-other-viewer-nutr-today-two-subjects-runofflinethenother');
+  await context.setOffline(false);
+  await retry(page).click();
+  await expect(diary).toContainText('No tienes acceso a este diario.');
+  expect(await timesRead()).toBe(0);
+});
+
+test('without a network and then as somebody else, nothing that was being written is left', async ({ page, context }) => {
+  await authenticate(page);
+  await page.goto('/app/ask?person=PSN-00007');
+  await page.getByRole('textbox').fill('a sentence that is half');
+  await context.setOffline(true);
+  await comeBack(page);
+  await expect(retry(page)).toBeVisible();
+  // Both may see the same person, so only who is signed in tells them apart.
+  await authenticate(page, 'authenticated-other-viewer');
+  await context.setOffline(false);
+  await retry(page).click();
+  await expect(page.getByRole('textbox')).toHaveValue('');
+});
+
+test('without a network and then without a session it goes to the login', async ({ page, context }) => {
+  await authenticate(page);
+  await page.goto('/app/ask');
+  await page.getByRole('textbox').fill('a sentence that is half');
+  await context.setOffline(true);
+  await comeBack(page);
+  await expect(retry(page)).toBeVisible();
+  await page.context().clearCookies();
+  await page.route('**/login', (route) => route.fulfill({ body: 'the login' }));
+  await context.setOffline(false);
+  await retry(page).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('body')).toHaveText('the login');
 });
 
 test('structured context requests reject actor fields', async ({ page }) => {

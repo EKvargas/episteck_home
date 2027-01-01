@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { Plus_Jakarta_Sans, Fraunces, DM_Sans, Fira_Code, Outfit } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/providers/AppProvider";
+import { PageReadProvider } from "@/components/providers/PageReadProvider";
 import { AppShell } from "@/components/layout/AppShell";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { ThemeInitScript } from "@/theme/ThemeInitScript";
@@ -72,15 +73,17 @@ export default async function RootLayout({
       </head>
       <body>
         <ThemeProvider>
-          {bootstrap ? (
-            <Suspense fallback={<AppShell><div role="status">Loading context…</div></AppShell>}>
-              <AppProvider>
-                <AppShell demoContent liveRoutes={SERVER_CONFIGURATION.mode === 'LIVE' ? ['/', '/nutrition', '/nutrition/hoy', '/nutrition/dias', '/nutrition/perfil', '/nutrition/ayuda', '/nutrition/nutriente/'] : []}>{children}</AppShell>
-              </AppProvider>
-            </Suspense>
-          ) : (
-            <AppShell><ServiceUnavailableBoundary /></AppShell>
-          )}
+          <PageReadProvider>
+            {bootstrap ? (
+              <Suspense fallback={<AppShell><div role="status">Loading context…</div></AppShell>}>
+                <AppProvider freshOnReturn={['/health', '/health/dias', '/health/examenes', '/health/citas']}>
+                  <AppShell demoContent liveRoutes={SERVER_CONFIGURATION.mode === 'LIVE' ? ['/', '/nutrition', '/nutrition/hoy', '/nutrition/dias', '/nutrition/perfil', '/nutrition/ayuda', '/nutrition/nutriente/', '/health', '/health/'] : []}>{children}</AppShell>
+                </AppProvider>
+              </Suspense>
+            ) : (
+              <AppShell><ServiceUnavailableBoundary /></AppShell>
+            )}
+          </PageReadProvider>
         </ThemeProvider>
       </body>
     </html>

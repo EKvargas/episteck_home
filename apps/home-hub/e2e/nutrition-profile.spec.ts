@@ -38,8 +38,8 @@ test('PRESENT shows the full profile, nothing unknown, one mint, one call, no se
   await panel(page).getByText('Historial', { exact: true }).click();
   await expect(panel(page).getByText('24 nov: perfil creado por chat')).toBeVisible();
   // Like Hoy's prompt, the button names the copy action.
-  await expect(page.getByRole('button', { name: 'Copiar «Quiero cambiar mi perfil»' })).toHaveCount(1);
-  await expect(panel(page)).toContainText('Los cambios del perfil se hacen en el chat.');
+  await expect(page.getByRole('button', { name: 'Copiar «Quiero cambiar mis datos»' })).toHaveCount(1);
+  await expect(panel(page)).toContainText('Tus datos, como el peso, la actividad o lo que te gusta comer, se cambian en el chat.');
   expect(await page.content()).not.toContain('UNKNOWN_FIELD_SENTINEL');
   // The legacy flat targets map is ignored: only target_set is shown.
   expect(await panel(page).innerText()).not.toContain('9.999');
@@ -77,7 +77,7 @@ test('one document render: layout and panel share one bootstrap, one mint, one N
 test('hovering Home and Nutrition on a demo route never prefetches private diary or profile data', async ({ page, request }) => {
   const run = newRun();
   await signIn(page, 'present', run);
-  await page.goto('/app/health');
+  await page.goto('/app/calendar');
   await expect(page.getByRole('tab', { name: /Synthetic Viewer/ })).toBeVisible();
   await page.getByRole('link', { name: 'Nutrición', exact: true }).first().hover();
   await page.getByRole('link', { name: 'Inicio', exact: true }).first().hover();
@@ -88,7 +88,7 @@ test('hovering Home and Nutrition on a demo route never prefetches private diary
 
 test('the demo banner still shows on other routes in LIVE', async ({ page }) => {
   await signIn(page, 'absent', newRun());
-  await page.goto('/app/health');
+  await page.goto('/app/calendar');
   await expect(page.getByRole('note', { name: 'Demo mock data' })).toBeVisible();
 });
 
@@ -133,8 +133,9 @@ test('unavailable offers Reintentar; a retry mints a fresh delegation and leaks 
   await page.goto('/app/nutrition/perfil');
   await expect(panel(page)).toContainText('Nutrición no responde ahora');
   await page.getByRole('button', { name: 'Reintentar' }).click();
+  // The call goes out after its delegation, so both are waited for.
   await expect.poll(async () => (await observed(request, run)).mints).toBe(2);
-  expect((await observed(request, run)).calls).toHaveLength(2);
+  await expect.poll(async () => (await observed(request, run)).calls.length).toBe(2);
   await expect(page.getByRole('button', { name: 'Reintentar' })).toBeEnabled();
   expectNoSecrets(await hubBodies({ rscContaining: 'Nutrición no responde ahora' }), cookieValue);
 });
@@ -240,11 +241,11 @@ test('ABSENT offers the copy-ready "Quiero crear mi perfil"', async ({ page, con
 test("another subject's Perfil shows no chat prompts", async ({ page }) => {
   await signIn(page, 'present', newRun());
   await page.goto('/app/nutrition/perfil');
-  await expect(page.getByRole('button', { name: 'Copiar «Quiero cambiar mi perfil»' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Copiar «Quiero cambiar mis datos»' })).toHaveCount(1);
   await page.goto('/app/nutrition/perfil?person=PSN-00007');
   await expect(panel(page).getByRole('heading', { name: 'Datos' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Copiar «Quiero cambiar mi perfil»' })).toHaveCount(0);
-  await expect(panel(page)).not.toContainText('Los cambios del perfil');
+  await expect(page.getByRole('button', { name: 'Copiar «Quiero cambiar mis datos»' })).toHaveCount(0);
+  await expect(panel(page)).not.toContainText('se cambian en el chat');
   await expect(page.getByRole('button', { name: 'Copiar «Quiero crear mi perfil»' })).toHaveCount(0);
 });
 

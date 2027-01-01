@@ -265,3 +265,15 @@ def test_a_long_unknown_key_is_cut_short_in_the_field(raw, prefix):
     with pytest.raises(HealthInvalid) as e:
         parse_day(raw)
     assert (e.value.field, str(e.value)) == (prefix + "k" * 64, "UNKNOWN_FIELD")
+
+
+def test_weight_is_whole_grams():
+    assert parse_day({"weight_g": 70500})["weight_g"] == 70500
+    assert parse_day({"weight_g": None}) == {}
+    for wrong, reason in (
+        (70.5, "INVALID_TYPE"), ("70500", "INVALID_TYPE"), (True, "INVALID_TYPE"),
+        (19999, "OUT_OF_RANGE"), (300001, "OUT_OF_RANGE"),
+    ):
+        with pytest.raises(HealthInvalid) as e:
+            parse_day({"weight_g": wrong})
+        assert (e.value.field, str(e.value)) == ("weight_g", reason)

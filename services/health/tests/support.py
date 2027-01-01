@@ -1,15 +1,19 @@
 """Synthetic fixtures: a scripted Home, a spying repository and neutral sample records."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+
+import pytest
 
 from app.authz import SESSION_INVALID, UNAVAILABLE, BatchDecision, validate_batch
+from app.domain.validate import HealthInvalid
 
 P = "PSN-90001"
 OTHER = "PSN-90002"
 ACTOR = "PSN-90009"
 OK, DENY, SIBLING = "token-ok", "token-deny", "token-sibling"
 NOW = datetime(2027, 1, 15, 12, 0, tzinfo=timezone.utc)
+TODAY = "2027-01-15"
 
 SETTINGS = {"timezone": "America/Bogota", "water_bottle_ml": 2000, "urine_bottle_ml": 500}
 
@@ -29,6 +33,12 @@ TARGETS = {
 }
 
 
+CARD = {"picture": "KIDNEYS", "title": "Un título", "line": "Una línea", "tone": "PLAIN"}
+STORY = {"as_of": "2027-01-10", "cards": [CARD]}
+QUESTION = {"text": "¿Una pregunta de ejemplo?"}
+EMERGENCY = {"set_by": "Dr X", "set_on": "2027-01-10"}
+
+
 def lab(value_text: str, taken_on: str = "2027-01-10") -> dict:
     return {
         "taken_on": taken_on,
@@ -44,6 +54,36 @@ def seed(repo, kind: str, payload: dict, key: str = "current", person: str = P,
         person, kind, key, latest["version"] if latest else 0, payload, ACTOR, "APP_FORM", now
     )
     return repo.confirm(draft, ACTOR, now)
+
+
+def at(day, hour, minute=0):
+    """A moment of January 2027 on the person's clock, which is five hours behind UTC."""
+    return datetime(2027, 1, day, hour, minute, tzinfo=timezone.utc) + timedelta(hours=5)
+
+
+def save(service, kind, key, payload, base=0, person=P):
+    draft = service.propose(OK, person, kind, key, base, payload, "APP_FORM")["draft_id"]
+    return service.confirm(OK, person, kind, draft)
+
+
+def refused(call) -> tuple[str, str]:
+    with pytest.raises(HealthInvalid) as error:
+        call()
+    return error.value.field, error.value.reason
+
+
+def actions(authorizer):
+    _, requirements = authorizer.calls[-1]
+    assert {(r.subject, r.domain) for r in requirements} == {(P, "HEALTH")}
+    return [r.action for r in requirements]
+
+
+def changes(service, kind, key, payload, base=0):
+    return service.propose(OK, P, kind, key, base, payload, "APP_FORM")["changes"]
+
+
+def change(field, before, after):
+    return {"field": field, "before": before, "after": after}
 
 
 class FakeAuthorizer:

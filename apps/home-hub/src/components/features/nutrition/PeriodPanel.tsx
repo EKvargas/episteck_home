@@ -147,6 +147,7 @@ export function PeriodPanel({ model, signInHref }: { model: PeriodPanelModel; si
               ))}
             </ul>
             <p className={styles.note}>La media usa solo días cerrados y completos.</p>
+            {model.doctorNote !== null && <p className={styles.note} data-testid="doctor-note">{model.doctorNote}</p>}
             {model.profileHint && (
               <div className={styles.hint}>
                 <p className={styles.note}>Sin perfil completo no hay objetivos de energía ni proteína con que comparar.</p>

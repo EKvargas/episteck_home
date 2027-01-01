@@ -19,6 +19,8 @@ from . import db
 
 SOURCES = ("AGENT_PHOTO", "AGENT_CHAT", "APP_FORM")
 DRAFT_LIFETIME = timedelta(minutes=30)
+# How long an expired draft that nobody confirmed is kept: long enough to say that it expired.
+REJECTED_KEPT = timedelta(days=7)
 
 # The payload field that dates a record. A DAY is dated by its key; the rest are undated.
 _DATE_FIELDS = {"LAB": "taken_on", "APPOINTMENT": "on", "NOTE": "on"}
@@ -90,12 +92,19 @@ class HealthRepository:
         ``base_version`` must be the record's latest version (0 = no record yet).
         ``plan_version`` is the plan a day was checked and shown with. It is fixed here:
         what the person sees is what gets stored, whatever happens to the plan later.
+
+        Old drafts that nobody confirmed are deleted here, of every person: they hold values
+        that somebody typed and then rejected. Confirmed ones stay, for a repeated confirm.
         """
         choice(kind, "kind", KINDS)
         choice(source, "source", SOURCES)
         draft_id = uuid.uuid4().hex
         payload_json = json.dumps(payload, ensure_ascii=False, allow_nan=False)
         with db.write_tx(self.conn) as conn:
+            conn.execute(
+                "DELETE FROM draft WHERE confirmed_version IS NULL AND expires_at < ?",
+                (_ts(now - REJECTED_KEPT),),
+            )
             self._check_base(person_id, kind, key, base_version)
             conn.execute(
                 "INSERT INTO draft(id, person_id, kind, key, base_version, payload_json,"
@@ -183,19 +192,40 @@ class HealthRepository:
         ).fetchall()
         return [_parsed(row) for row in rows]
 
+    def last_taken(self, person_id: str, item_ids: list[str], until: str) -> str | None:
+        """The last day up to and including ``until`` whose latest version has any of the
+        pills taken. It reads backwards from ``until`` and stops at the first one."""
+        marks = ", ".join("?" * len(item_ids))
+        row = self.conn.execute(
+            "SELECT key FROM record_version AS r"
+            " WHERE person_id = ? AND kind = 'DAY' AND key <= ?"
+            " AND version = (SELECT MAX(version) FROM record_version"
+            "  WHERE person_id = r.person_id AND kind = r.kind AND key = r.key)"
+            " AND EXISTS (SELECT 1 FROM json_each(r.payload_json, '$.doses') AS dose"
+            f"  WHERE dose.key IN ({marks})"
+            "  AND json_extract(dose.value, '$.state') = 'TAKEN')"
+            " ORDER BY key DESC LIMIT 1",
+            (person_id, until, *item_ids),
+        ).fetchone()
+        return row["key"] if row else None
+
     def list_latest(
         self, person_id: str, kind: str, start: str | None, end: str | None
     ) -> list[dict]:
-        """The latest version of each record, in date order.
+        """The latest version of each record, in date order, and when its first was saved.
 
         ``start`` and ``end`` are inclusive ISO dates and None is open. They apply to the
-        date of the latest version; PLAN, TARGETS and SETTINGS have none to apply to.
+        date of the latest version. A kind without one ignores them: a QUESTION comes in the
+        order of ``first_saved_at``, which an answer does not change, and the rest by key.
         """
         rows = self.conn.execute(
-            "SELECT * FROM record_version AS r WHERE person_id = ? AND kind = ?"
-            " AND version = (SELECT MAX(version) FROM record_version"
+            "SELECT r.*, first.created_at AS first_saved_at FROM record_version AS r"
+            " JOIN record_version AS first ON first.person_id = r.person_id"
+            "  AND first.kind = r.kind AND first.key = r.key AND first.version = 1"
+            " WHERE r.person_id = ? AND r.kind = ?"
+            " AND r.version = (SELECT MAX(version) FROM record_version"
             "  WHERE person_id = r.person_id AND kind = r.kind AND key = r.key)"
-            " ORDER BY key",
+            " ORDER BY r.key",
             (person_id, kind),
         ).fetchall()
         records = [_parsed(row) for row in rows]
@@ -203,6 +233,8 @@ class HealthRepository:
             dated = [(record["key"], record) for record in records]
         elif kind in _DATE_FIELDS:
             dated = [(record["payload"][_DATE_FIELDS[kind]], record) for record in records]
+        elif kind == "QUESTION":
+            return sorted(records, key=lambda record: record["first_saved_at"])
         else:
             return records
         dated.sort(key=lambda pair: pair[0])

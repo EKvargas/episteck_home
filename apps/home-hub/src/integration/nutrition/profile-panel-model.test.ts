@@ -75,7 +75,7 @@ test('a pregnancy profile: pregnancy rows, no goal, sex or mode row, the trimest
     source: 'Gasto en reposo (Mifflin-St Jeor) por actividad, más 250 kcal por el trimestre 2 · Mifflin-St Jeor (1990); DGE/D-A-CH' });
   assert.equal(m.targets[1].label, 'Proteína');
   assert.equal(m.note, 'Al entrar en el 3.er trimestre, la energía sube sola (+500 kcal, DGE).');
-  assert.deepEqual(m.history, ['24 nov: perfil creado por chat', '24 nov: modo cambiado por chat']);
+  assert.deepEqual(m.history, ['24 nov: perfil creado por chat', '24 nov: modo cambiado']);
   assert.equal(m.targetsSince, 'vigentes desde 24 nov');
 });
 
@@ -199,8 +199,8 @@ test('pregnancy notes: trimester 1, 3 and unknown', () => {
   const note = (trimester: 1 | 2 | 3 | null) =>
     profile(toProfilePanelModel(ready(read(base({ mode: 'PREGNANCY', trimester }))), 'E'));
   assert.equal(note(1).note, 'Al entrar en el 2.º trimestre, la energía sube sola (+250 kcal, DGE).');
-  assert.match(note(3).note, /^Si cambias tu peso/);
-  assert.match(note(null).note, /^Si cambias tu peso/);
+  assert.match(note(3).note ?? '', /^Si cambias tu peso/);
+  assert.match(note(null).note ?? '', /^Si cambias tu peso/);
 });
 
 test('authorized ABSENT is its own state', () => {
@@ -251,3 +251,20 @@ test('outcomeLabel is a fixed vocabulary that never carries identifiers or codes
   assert.equal(outcomeLabel({ delivery: 'ERROR', authorization: 'INDETERMINATE', freshness: 'UNKNOWN', environment: 'LIVE' }), 'UNEXPECTED');
 });
 
+test('a doctor sets the goals: nothing calculated, nothing missing, no invitation to complete a profile', () => {
+  const m = profile(toProfilePanelModel(ready(read(base({ mode: 'DOCTOR', onboarded: false, origin: 'MODE' }))), 'Luz'));
+  assert.equal(m.doctor, 'Olin no calcula metas de calorías ni de proteína para Luz.');
+  assert.deepEqual([m.targets, m.missing, m.basics], [[], [], []], 'no row says "falta"');
+  assert.equal(m.onboarded, true, 'nothing is left to complete');
+  assert.equal(m.note, null);
+});
+
+test('in DOCTOR the known facts stay, and there is no goal to ask for', () => {
+  const m = profile(toProfilePanelModel(ready(read(base({ mode: 'DOCTOR', inputs: { ...NO_INPUTS, age: 70, heightCm: '170' } }))), null));
+  assert.deepEqual(m.basics, [{ label: 'Edad', value: '70 años' }, { label: 'Altura', value: '170 cm' }]);
+  assert.equal(m.doctor, 'Olin no calcula metas de calorías ni de proteína.');
+});
+
+test('a profile with calculated goals says nothing about a doctor', () => {
+  assert.equal(profile(toProfilePanelModel(ready(erick()), null)).doctor, null);
+});

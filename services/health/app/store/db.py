@@ -4,6 +4,10 @@ Durability profile (same as Finance): WAL, synchronous=FULL, foreign keys on, a 
 timeout, and ``BEGIN IMMEDIATE`` for every write so two processes (API, MCP) sharing the
 file serialise cleanly.
 
+``secure_delete`` overwrites with zeros what a DELETE frees, so a rejected draft does not stay
+readable in the database file. Older backups, and the write-ahead log until SQLite writes over
+it, still hold what they held.
+
 A confirmed version is immutable at the database level: a trigger rejects UPDATE and
 DELETE, so immutability does not depend on callers behaving. A draft is only a proposal.
 """
@@ -42,6 +46,7 @@ def connect(path: str) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA synchronous=FULL")
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA secure_delete=ON")
     conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
     return conn
 

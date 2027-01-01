@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { BootstrapContext } from '../home/Viewer.ts';
-import { isIssuedContext } from '../home/active-context.ts';
+import type { BootstrapContext } from './Viewer.ts';
+import { isIssuedContext } from './active-context.ts';
 import { pickSubject } from './live-subject.ts';
 
 const bootstrap: BootstrapContext = {

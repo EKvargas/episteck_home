@@ -64,6 +64,27 @@
   color: #ffffff !important;
 }
 
+.profileLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ep-space-3);
+  min-height: 44px;
+  margin-bottom: var(--ep-space-6);
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--olin-surface-border);
+  border-radius: var(--olin-card-radius);
+  background: var(--olin-surface-card);
+  color: var(--olin-text-main);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.profileLink:focus-visible {
+  outline: 2px solid var(--olin-accent);
+  outline-offset: 2px;
+}
+
 .grid {
   display: grid;
   grid-template-columns: 1fr;
