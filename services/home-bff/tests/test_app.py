@@ -488,6 +488,31 @@ def test_delegation_is_audience_bound(ctx):
     assert not result.valid
 
 
+def test_browser_session_can_mint_for_health(ctx):
+    """The Hub reads svc-health for the signed-in person."""
+    http, _, _ = ctx
+    complete_login(http)
+    response = http.post(f"/delegation?audience={sessions.AUDIENCE_HEALTH}")
+    assert response.status_code == 200
+    assert response.json()["audience"] == "svc-health"
+    result = verify(
+        response.json()["delegation"],
+        secret=DELEGATION_SECRET,
+        expected_issuer="episteck-home-bff",
+        expected_audience="svc-health",
+        now=int(time.time()),
+    )
+    assert result.valid, result.reason
+    assert result.context.session_id == "HDS-0001"
+
+
+def test_health_delegation_requires_a_session(ctx):
+    http, _, _ = ctx
+    response = http.post(f"/delegation?audience={sessions.AUDIENCE_HEALTH}")
+    assert response.status_code == 401
+    assert "delegation" not in response.json()
+
+
 def test_delegation_replay_is_denied_by_the_verifier(ctx):
     http, _, _ = ctx
     complete_login(http)

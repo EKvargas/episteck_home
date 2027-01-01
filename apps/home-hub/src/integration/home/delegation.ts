@@ -3,7 +3,7 @@ import type { SafeUIErrorCode } from '../state/SafeUIErrorCode.ts';
 import { discardBody, FETCH_TIMEOUT_MS, isAbortError } from '../state/fetch-timeout.ts';
 
 /** The domain services the Hub may call for a signed-in person. */
-export type DelegationAudience = 'svc-nutrition' | 'svc-finance';
+export type DelegationAudience = 'svc-nutrition' | 'svc-finance' | 'svc-health';
 
 export const DELEGATION_HEADER = 'X-Episteck-Delegation';
 export const PERSON_ID = /^[A-Za-z0-9-]{1,64}$/;
@@ -71,4 +71,52 @@ export async function mintDelegation(o: {
     return { error: 'INVALID_RESPONSE' };
   }
   return { token: delegation };
+}
+
+/**
+ * One call to a service for the signed-in person: one mint, then one request with that delegation, never
+ * retried. With `json` it is a POST of that text, or a PUT with `method`, else a GET. The caller reads the answer, whatever its status.
+ */
+export async function callService(o: {
+  audience: DelegationAudience;
+  fetcher: typeof fetch;
+  bffBaseUrl: string;
+  cookieValue: string;
+  baseUrl: string;
+  /** With the ids in it already encoded. */
+  path: string;
+  json?: string;
+  method?: 'PUT';
+  timeoutMs?: number;
+}): Promise<{ response: Response } | { error: SafeUIErrorCode }> {
+  const minted = await mintDelegation(o);
+  if ('error' in minted) return minted;
+  const headers = { Accept: 'application/json', [DELEGATION_HEADER]: minted.token };
+  try {
+    return {
+      response: await o.fetcher(new URL(o.path, o.baseUrl).toString(), {
+        ...(o.json === undefined
+          ? { method: 'GET', headers }
+          : { method: o.method ?? 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: o.json }),
+        cache: 'no-store',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(o.timeoutMs ?? FETCH_TIMEOUT_MS),
+      }),
+    };
+  } catch {
+    return { error: 'SERVICE_UNAVAILABLE' };
+  }
+}
+
+/** The body of a 200, or what any other status means to a reader. The body of a refusal is discarded unread. */
+export async function readAnswer(response: Response): Promise<{ body: unknown } | { error: SafeUIErrorCode }> {
+  if (response.status !== 200) {
+    discardBody(response);
+    if (response.status === 401) return { error: 'SESSION_INVALID' };
+    if (response.status === 403) return { error: 'ACCESS_DENIED' };
+    return { error: response.status >= 500 ? 'SERVICE_UNAVAILABLE' : 'INVALID_RESPONSE' };
+  }
+  const read = await readJson(response);
+  if (!read.ok) return { error: read.timedOut ? 'SERVICE_UNAVAILABLE' : 'INVALID_RESPONSE' };
+  return { body: read.body };
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BootstrapContext } from './Viewer.ts';
-import { assertIssuedContext, isIssuedContext, resolveRequestedPerson } from './active-context.ts';
+import { assertIssuedContext, isIssuedContext, resolveExactPerson, resolveRequestedPerson } from './active-context.ts';
 
 const bootstrap: BootstrapContext = {
   viewer: { personId: 'PSN-00001', displayName: 'Viewer' },
@@ -74,4 +74,16 @@ test('a hand-built literal, a spread copy, and a JSON round-trip are rejected', 
 
 test('the same inputs issue distinct objects (no shared mutable context)', () => {
   assert.notEqual(resolve('').activeContext, resolve('').activeContext);
+});
+
+test('a write gets exactly the person it asks for, or nobody: never the viewer instead', () => {
+  for (const personId of ['PSN-00001', 'PSN-00002']) {
+    const context = resolveExactPerson(personId, bootstrap);
+    assert.deepEqual(context, { kind: 'PERSON', personId });
+    assert.equal(isIssuedContext(context), true);
+  }
+  for (const personId of ['PSN-00999', 'CIR-00001', 'psn-00001', 'PSN-1', '', ' PSN-00001', 'PSN-00001\n', 'PSN-00002&person=PSN-00001']) {
+    assert.equal(resolveExactPerson(personId, bootstrap), null, personId);
+  }
+  assert.equal(resolveExactPerson('PSN-00002', { ...bootstrap, careRelationships: [] }), null);
 });

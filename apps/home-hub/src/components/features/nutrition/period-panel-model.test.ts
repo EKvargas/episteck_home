@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parsePeriodWire, type PeriodSummary } from '../../../integration/nutrition/period-contract.ts';
 import type { DataEnvelope } from '../../../integration/state/DataEnvelope.ts';
-import { PERIOD_FOURTEEN, PERIOD_NO_PROFILE, PERIOD_WEEK_PREGNANCY } from '../../../../test-support/nutrition-fixtures.mjs';
+import { PERIOD_DOCTOR, PERIOD_FOURTEEN, PERIOD_NO_PROFILE, PERIOD_WEEK_PREGNANCY } from '../../../../test-support/nutrition-fixtures.mjs';
 import { periodOutcome, toPeriodPanelModel, type PeriodPanelModel } from './period-panel-model.ts';
 
 const ready = (data: PeriodSummary, environment: 'LIVE' | 'MOCK' = 'LIVE'): DataEnvelope<PeriodSummary> =>
@@ -106,4 +106,21 @@ test('errors and MOCK map to deliberate panels', () => {
   assert.equal(toPeriodPanelModel(err('SERVICE_UNAVAILABLE'), 7, null).kind, 'UNAVAILABLE');
   assert.equal(toPeriodPanelModel(ready(parsePeriodWire(PERIOD_WEEK_PREGNANCY), 'MOCK'), 7, null).kind, 'NOT_CONFIGURED');
   assert.equal(periodOutcome({ kind: 'DENIED' }), 'DENIED');
+});
+
+test('a doctor sets the goals: the panel says who, and does not ask for a profile', () => {
+  const m = period(toPeriodPanelModel(ready(parsePeriodWire(PERIOD_DOCTOR)), 7, null));
+  assert.equal(m.profileHint, false, 'this period has no complete profile');
+  assert.equal(m.doctorNote, 'Las metas las pone el médico. Los días anteriores se comparan con los objetivos que tenían entonces.');
+  const energy = m.grids[0].rows[0].cells;
+  assert.deepEqual([energy[0].text, energy[6].tone, energy[6].text], ['bien', 'plain', '1.640 kcal'], 'a day keeps its own goal');
+  assert.equal(m.legend.find((l) => l.mark === 'plain')?.words, 'solo la cantidad');
+  assert.doesNotMatch(JSON.stringify(m), /sin objetivo/i);
+});
+
+test('without an older day the note speaks of no other goals, and a person with goals gets no note', () => {
+  const doctor = parsePeriodWire(PERIOD_DOCTOR);
+  const m = period(toPeriodPanelModel(ready({ ...doctor, days: doctor.days.slice(5) }), 7, null));
+  assert.equal(m.doctorNote, 'Las metas las pone el médico.');
+  assert.equal(period(toPeriodPanelModel(ready(parsePeriodWire(PERIOD_NO_PROFILE)), 3, null)).doctorNote, null);
 });

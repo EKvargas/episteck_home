@@ -881,3 +881,21 @@ def test_bound_delegated_user_without_recorded_audience_is_refused(home_api):
     del fake.local.episteck_delegation_audience
     with pytest.raises(FakePermissionError):
         api.check_access("PSN-SUBJECT", "NUTRITION", "VIEW")
+
+
+@pytest.mark.parametrize("name", sorted(NON_POLICY_CALLS))
+def test_health_audience_actor_is_refused_outside_policy_entry_points(home_api, name):
+    api, fake = home_api
+    fake.local.episteck_delegation_audience = "svc-health"
+    with pytest.raises(FakePermissionError):
+        NON_POLICY_CALLS[name](api)
+
+
+def test_health_audience_actor_is_accepted_by_authorize_batch(home_api):
+    api, fake = home_api
+    fake.local.episteck_delegation_audience = "svc-health"
+    result = api.authorize_batch(
+        [{"subject": "PSN-SUBJECT", "domain": "HEALTH", "action": "VIEW"}]
+    )
+    assert result["actor_person_id"]
+    assert [d["allow"] for d in result["decisions"]] == [False]

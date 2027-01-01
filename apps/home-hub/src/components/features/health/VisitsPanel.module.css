@@ -1,0 +1,28 @@
+.part { display: flex; flex-direction: column; gap: 0.375rem; }
+.title { margin: 0; font-size: 0.875rem; line-height: 1.35; font-weight: 600; color: var(--olin-text-muted); }
+.list li { padding-block: 0.25rem; line-height: 1.3; }
+.list li + li { border-top: 1px solid var(--olin-surface-border); }
+.visit { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.75rem; line-height: 1.3; }
+.when { font-weight: 600; }
+.visit[data-next] .when { font-size: 1.25rem; }
+.where { margin: 0; font-size: 0.9375rem; overflow-wrap: anywhere; }
+.questions { flex-basis: 100%; min-width: 0; }
+.visit[data-next] .questions { margin-block: 0.25rem 0.125rem; }
+.small { font-size: 0.84375rem; color: var(--olin-text-muted); }
+.visit[data-next] .small { display: block; }
+/* As it was written, with its own lines. */
+.text { margin: 0; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
+.toggle {
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--olin-text-main);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+  cursor: pointer;
+}
+.toggle:focus-visible { outline: 2px solid var(--olin-accent); outline-offset: 2px; }
+.more { align-self: center; }

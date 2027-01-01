@@ -1,5 +1,7 @@
 # Runbook: the Hub's Finance page on Nuremberg
 
+> **This describes the release of `5c6ada1`.** The firewall and Quadlet files have since got the lines of Salud (ports 9939 and 9938), so the exact diffs, ports and probes below no longer fit the files as they are now.
+
 **Status:** prepared, not run. **Node:** `episteck-node1` (Nuremberg). **Date written:** 2026-12-31.
 **Prerequisite:** Finance's read `GET /dashboard` is live ([finance-household.md](finance-household.md), step 7). `SHA` is a `main` commit that contains the page.
 **Design:** `docs/superpowers/specs/2026-12-30-finance-hub-design.md`. Decision: [ADR-0019](../architecture/adr/0019-finance-dashboard-read-path.md).

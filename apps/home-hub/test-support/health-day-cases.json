@@ -1,0 +1,4116 @@
+{
+ "payloads": [
+  {
+   "name": "a full day",
+   "payload": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "b": {
+      "state": "SKIPPED"
+     },
+     "x": {
+      "state": "TAKEN"
+     }
+    },
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     },
+     {
+      "moment": "NIGHT",
+      "systolic": 119,
+      "diastolic": 78
+     }
+    ],
+    "water": {
+     "opening_ml": 2000,
+     "closing_ml": 800,
+     "refills_left_ml": [
+      500
+     ],
+     "other_ml": 200,
+     "other_text": " Jugo "
+    },
+    "urine": {
+     "voids": [
+      {
+       "fill": "FULL",
+       "time": "07:00"
+      },
+      {
+       "fill": "HALF"
+      }
+     ],
+     "elsewhere": 1
+    },
+    "meals": {
+     "BREAKFAST": "Pan",
+     "LUNCH": "Arroz",
+     "DINNER": "",
+     "OTHER": "Fruta"
+    },
+    "symptoms": {
+     "flags": [
+      "SWELLING",
+      "DIZZINESS",
+      "SWELLING"
+     ],
+     "text": "Por la tarde"
+    },
+    "weight_g": 70500
+   },
+   "kept": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "b": {
+      "state": "SKIPPED",
+      "time": null
+     },
+     "x": {
+      "state": "TAKEN",
+      "time": null
+     }
+    },
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     },
+     {
+      "moment": "NIGHT",
+      "systolic": 119,
+      "diastolic": 78,
+      "pulse": null,
+      "time": null
+     }
+    ],
+    "water": {
+     "opening_ml": 2000,
+     "closing_ml": 800,
+     "refills_left_ml": [
+      500
+     ],
+     "other_ml": 200,
+     "other_text": "Jugo"
+    },
+    "urine": {
+     "voids": [
+      {
+       "fill": "FULL",
+       "time": "07:00"
+      },
+      {
+       "fill": "HALF",
+       "time": null
+      }
+     ],
+     "elsewhere": 1
+    },
+    "meals": {
+     "BREAKFAST": "Pan",
+     "LUNCH": "Arroz",
+     "DINNER": "",
+     "OTHER": "Fruta"
+    },
+    "symptoms": {
+     "flags": [
+      "SWELLING",
+      "DIZZINESS"
+     ],
+     "text": "Por la tarde"
+    },
+    "weight_g": 70500
+   }
+  },
+  {
+   "name": "an empty day",
+   "payload": {},
+   "kept": {}
+  },
+  {
+   "name": "every section null",
+   "payload": {
+    "doses": null,
+    "bp": null,
+    "water": null,
+    "urine": null,
+    "meals": null,
+    "symptoms": null,
+    "weight_g": null
+   },
+   "kept": {}
+  },
+  {
+   "name": "the highest numbers",
+   "payload": {
+    "bp": [
+     {
+      "moment": "NIGHT",
+      "systolic": 300,
+      "diastolic": 200,
+      "pulse": 250,
+      "time": "23:59"
+     }
+    ],
+    "water": {
+     "opening_ml": 10000,
+     "closing_ml": 10000,
+     "refills_left_ml": [
+      10000,
+      10000,
+      10000,
+      10000,
+      10000,
+      10000,
+      10000,
+      10000,
+      10000,
+      10000
+     ],
+     "other_ml": 10000
+    },
+    "urine": {
+     "voids": [
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      }
+     ],
+     "elsewhere": 30
+    },
+    "symptoms": {
+     "flags": [
+      "NAUSEA",
+      "NAUSEA",
+      "NAUSEA",
+      "NAUSEA",
+      "NAUSEA",
+      "NAUSEA",
+      "NAUSEA",
+      "NAUSEA",
+      "NAUSEA",
+      "NAUSEA"
+     ]
+    },
+    "weight_g": 300000
+   },
+   "kept": {
+    "bp": [
+     {
+      "moment": "NIGHT",
+      "systolic": 300,
+      "diastolic": 200,
+      "pulse": 250,
+      "time": "23:59"
+     }
+    ],
+    "water": {
+     "opening_ml": 10000,
+     "closing_ml": 10000,
+     "refills_left_ml": [
+      10000,
+      10000,
+      10000,
+      10000,
+      10000,
+      10000,
+      10000,
+      10000,
+      10000,
+      10000
+     ],
+     "other_ml": 10000,
+     "other_text": ""
+    },
+    "urine": {
+     "voids": [
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "FULL",
+       "time": null
+      }
+     ],
+     "elsewhere": 30
+    },
+    "symptoms": {
+     "flags": [
+      "NAUSEA"
+     ],
+     "text": ""
+    },
+    "weight_g": 300000
+   }
+  },
+  {
+   "name": "the lowest numbers",
+   "payload": {
+    "bp": [
+     {
+      "moment": "NIGHT",
+      "systolic": 50,
+      "diastolic": 20,
+      "pulse": 20,
+      "time": "00:00"
+     }
+    ],
+    "water": {
+     "opening_ml": 0,
+     "closing_ml": 0,
+     "refills_left_ml": [],
+     "other_ml": 0
+    },
+    "urine": {
+     "voids": [],
+     "elsewhere": 0
+    },
+    "weight_g": 20000
+   },
+   "kept": {
+    "bp": [
+     {
+      "moment": "NIGHT",
+      "systolic": 50,
+      "diastolic": 20,
+      "pulse": 20,
+      "time": "00:00"
+     }
+    ],
+    "water": {
+     "opening_ml": 0,
+     "closing_ml": 0,
+     "refills_left_ml": [],
+     "other_ml": 0,
+     "other_text": ""
+    },
+    "urine": {
+     "voids": [],
+     "elsewhere": 0
+    },
+    "weight_g": 20000
+   }
+  },
+  {
+   "name": "no payload",
+   "payload": null,
+   "refused": {
+    "field": "payload",
+    "reason": "INVALID"
+   }
+  },
+  {
+   "name": "a list as payload",
+   "payload": [],
+   "refused": {
+    "field": "payload",
+    "reason": "INVALID"
+   }
+  },
+  {
+   "name": "an unknown section",
+   "payload": {
+    "sleep": 8
+   },
+   "refused": {
+    "field": "sleep",
+    "reason": "UNKNOWN_FIELD"
+   }
+  },
+  {
+   "name": "a very long name of a section",
+   "payload": {
+    "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss": 8
+   },
+   "refused": {
+    "field": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+    "reason": "UNKNOWN_FIELD"
+   }
+  },
+  {
+   "name": "doses as a list",
+   "payload": {
+    "doses": []
+   },
+   "refused": {
+    "field": "doses",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "41 doses",
+   "payload": {
+    "doses": {
+     "p0": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p1": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p2": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p3": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p4": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p5": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p6": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p7": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p8": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p9": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p10": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p11": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p12": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p13": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p14": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p15": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p16": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p17": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p18": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p19": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p20": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p21": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p22": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p23": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p24": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p25": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p26": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p27": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p28": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p29": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p30": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p31": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p32": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p33": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p34": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p35": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p36": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p37": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p38": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p39": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p40": {
+      "state": "TAKEN",
+      "time": "08:05"
+     }
+    }
+   },
+   "refused": {
+    "field": "doses",
+    "reason": "TOO_MANY"
+   }
+  },
+  {
+   "name": "40 doses of nobody",
+   "payload": {
+    "doses": {
+     "p0": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p1": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p2": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p3": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p4": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p5": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p6": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p7": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p8": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p9": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p10": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p11": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p12": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p13": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p14": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p15": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p16": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p17": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p18": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p19": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p20": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p21": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p22": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p23": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p24": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p25": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p26": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p27": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p28": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p29": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p30": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p31": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p32": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p33": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p34": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p35": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p36": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p37": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p38": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "p39": {
+      "state": "TAKEN",
+      "time": "08:05"
+     }
+    }
+   },
+   "refused": {
+    "field": "doses.p0",
+    "reason": "UNKNOWN_ITEM"
+   }
+  },
+  {
+   "name": "a dose without an id",
+   "payload": {
+    "doses": {
+     "": {
+      "state": "TAKEN",
+      "time": "08:05"
+     }
+    }
+   },
+   "refused": {
+    "field": "doses",
+    "reason": "INVALID_ID"
+   }
+  },
+  {
+   "name": "a dose with a very long id",
+   "payload": {
+    "doses": {
+     "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp": {
+      "state": "TAKEN",
+      "time": "08:05"
+     }
+    }
+   },
+   "refused": {
+    "field": "doses",
+    "reason": "INVALID_ID"
+   }
+  },
+  {
+   "name": "a dose of nobody with the longest id",
+   "payload": {
+    "doses": {
+     "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp": {
+      "state": "TAKEN",
+      "time": "08:05"
+     }
+    }
+   },
+   "refused": {
+    "field": "doses.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "reason": "UNKNOWN_ITEM"
+   }
+  },
+  {
+   "name": "a dose that is null",
+   "payload": {
+    "doses": {
+     "a": null
+    }
+   },
+   "refused": {
+    "field": "doses.a",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "a dose with its name",
+   "payload": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": "08:05",
+      "name": "Pastilla a"
+     }
+    }
+   },
+   "refused": {
+    "field": "doses.a.name",
+    "reason": "UNKNOWN_FIELD"
+   }
+  },
+  {
+   "name": "a dose without a state",
+   "payload": {
+    "doses": {
+     "a": {
+      "time": "08:05"
+     }
+    }
+   },
+   "refused": {
+    "field": "doses.a.state",
+    "reason": "REQUIRED"
+   }
+  },
+  {
+   "name": "a dose sent back as unmarked",
+   "payload": {
+    "doses": {
+     "a": {
+      "state": "UNMARKED",
+      "time": "08:05"
+     }
+    }
+   },
+   "refused": {
+    "field": "doses.a.state",
+    "reason": "INVALID_CHOICE"
+   }
+  },
+  {
+   "name": "a dose at 8:05",
+   "payload": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": "8:05"
+     }
+    }
+   },
+   "refused": {
+    "field": "doses.a.time",
+    "reason": "INVALID_TIME"
+   }
+  },
+  {
+   "name": "a dose at 24:00",
+   "payload": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": "24:00"
+     }
+    }
+   },
+   "refused": {
+    "field": "doses.a.time",
+    "reason": "INVALID_TIME"
+   }
+  },
+  {
+   "name": "a dose at no time",
+   "payload": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": null
+     }
+    }
+   },
+   "kept": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a pill of nobody",
+   "payload": {
+    "doses": {
+     "q": {
+      "state": "TAKEN",
+      "time": "08:05"
+     }
+    }
+   },
+   "refused": {
+    "field": "doses.q",
+    "reason": "UNKNOWN_ITEM"
+   }
+  },
+  {
+   "name": "pressure as an object",
+   "payload": {
+    "bp": {
+     "moment": "MORNING",
+     "systolic": 121,
+     "diastolic": 79,
+     "pulse": 70,
+     "time": "08:10"
+    }
+   },
+   "refused": {
+    "field": "bp",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "no pressure",
+   "payload": {
+    "bp": []
+   },
+   "kept": {
+    "bp": []
+   }
+  },
+  {
+   "name": "three pressures",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     },
+     {
+      "moment": "NIGHT",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "21:30"
+     },
+     {
+      "moment": "NIGHT",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "21:30"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp",
+    "reason": "TOO_MANY"
+   }
+  },
+  {
+   "name": "a pressure that is null",
+   "payload": {
+    "bp": [
+     null
+    ]
+   },
+   "refused": {
+    "field": "bp.0",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "a pressure with an unknown field",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10",
+      "arm": "LEFT"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.arm",
+    "reason": "UNKNOWN_FIELD"
+   }
+  },
+  {
+   "name": "a pressure without a moment",
+   "payload": {
+    "bp": [
+     {
+      "moment": null,
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.moment",
+    "reason": "REQUIRED"
+   }
+  },
+  {
+   "name": "a pressure at noon",
+   "payload": {
+    "bp": [
+     {
+      "moment": "NOON",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.moment",
+    "reason": "INVALID_CHOICE"
+   }
+  },
+  {
+   "name": "two pressures of one night",
+   "payload": {
+    "bp": [
+     {
+      "moment": "NIGHT",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "21:30"
+     },
+     {
+      "moment": "NIGHT",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "21:30"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.1.moment",
+    "reason": "DUPLICATE"
+   }
+  },
+  {
+   "name": "a systolic as text",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": "121",
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.systolic",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "a systolic that is not whole",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121.5,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.systolic",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "a systolic too high",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 301,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.systolic",
+    "reason": "OUT_OF_RANGE"
+   }
+  },
+  {
+   "name": "a systolic too low",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 49,
+      "diastolic": 30,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.systolic",
+    "reason": "OUT_OF_RANGE"
+   }
+  },
+  {
+   "name": "a diastolic as text",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": "79",
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.diastolic",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "a diastolic too high",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 300,
+      "diastolic": 201,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.diastolic",
+    "reason": "OUT_OF_RANGE"
+   }
+  },
+  {
+   "name": "a diastolic too low",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 19,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.diastolic",
+    "reason": "OUT_OF_RANGE"
+   }
+  },
+  {
+   "name": "a diastolic as high as the systolic",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 121,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.diastolic",
+    "reason": "NOT_BELOW_SYSTOLIC"
+   }
+  },
+  {
+   "name": "a pulse as text",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": "70",
+      "time": "08:10"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.pulse",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "a pulse too high",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 251,
+      "time": "08:10"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.pulse",
+    "reason": "OUT_OF_RANGE"
+   }
+  },
+  {
+   "name": "a pulse too low",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 19,
+      "time": "08:10"
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.pulse",
+    "reason": "OUT_OF_RANGE"
+   }
+  },
+  {
+   "name": "a pressure at 9 p. m.",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "9 p. m."
+     }
+    ]
+   },
+   "refused": {
+    "field": "bp.0.time",
+    "reason": "INVALID_TIME"
+   }
+  },
+  {
+   "name": "a pressure with a systolic alone",
+   "payload": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121
+     }
+    ]
+   },
+   "kept": {
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": null,
+      "pulse": null,
+      "time": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "water as a number",
+   "payload": {
+    "water": 1200
+   },
+   "refused": {
+    "field": "water",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "water sent back with its total",
+   "payload": {
+    "water": {
+     "opening_ml": 2000,
+     "closing_ml": 800,
+     "total": {
+      "ml": 1200,
+      "status": "COMPLETE"
+     }
+    }
+   },
+   "refused": {
+    "field": "water.total",
+    "reason": "UNKNOWN_FIELD"
+   }
+  },
+  {
+   "name": "nothing written about water",
+   "payload": {
+    "water": {}
+   },
+   "kept": {
+    "water": {
+     "opening_ml": null,
+     "closing_ml": null,
+     "refills_left_ml": [],
+     "other_ml": null,
+     "other_text": ""
+    }
+   }
+  },
+  {
+   "name": "no refills",
+   "payload": {
+    "water": {
+     "opening_ml": 2000,
+     "refills_left_ml": null
+    }
+   },
+   "kept": {
+    "water": {
+     "opening_ml": 2000,
+     "closing_ml": null,
+     "refills_left_ml": [],
+     "other_ml": null,
+     "other_text": ""
+    }
+   }
+  },
+  {
+   "name": "an opening as text",
+   "payload": {
+    "water": {
+     "opening_ml": "2000"
+    }
+   },
+   "refused": {
+    "field": "water.opening_ml",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "an opening as a yes",
+   "payload": {
+    "water": {
+     "opening_ml": true
+    }
+   },
+   "refused": {
+    "field": "water.opening_ml",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "an opening too high",
+   "payload": {
+    "water": {
+     "opening_ml": 10001
+    }
+   },
+   "refused": {
+    "field": "water.opening_ml",
+    "reason": "OUT_OF_RANGE"
+   }
+  },
+  {
+   "name": "a closing below 0",
+   "payload": {
+    "water": {
+     "opening_ml": 2000,
+     "closing_ml": -1
+    }
+   },
+   "refused": {
+    "field": "water.closing_ml",
+    "reason": "OUT_OF_RANGE"
+   }
+  },
+  {
+   "name": "a closing as text",
+   "payload": {
+    "water": {
+     "closing_ml": ""
+    }
+   },
+   "refused": {
+    "field": "water.closing_ml",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "refills as a number",
+   "payload": {
+    "water": {
+     "refills_left_ml": 500
+    }
+   },
+   "refused": {
+    "field": "water.refills_left_ml",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "11 refills",
+   "payload": {
+    "water": {
+     "refills_left_ml": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   },
+   "refused": {
+    "field": "water.refills_left_ml",
+    "reason": "TOO_MANY"
+   }
+  },
+  {
+   "name": "a refill nobody measured",
+   "payload": {
+    "water": {
+     "opening_ml": 2000,
+     "closing_ml": 800,
+     "refills_left_ml": [
+      null
+     ]
+    }
+   },
+   "kept": {
+    "water": {
+     "opening_ml": 2000,
+     "closing_ml": 800,
+     "refills_left_ml": [
+      null
+     ],
+     "other_ml": null,
+     "other_text": ""
+    }
+   }
+  },
+  {
+   "name": "a refill as text",
+   "payload": {
+    "water": {
+     "refills_left_ml": [
+      500,
+      "500"
+     ]
+    }
+   },
+   "refused": {
+    "field": "water.refills_left_ml.1",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "a refill too high",
+   "payload": {
+    "water": {
+     "refills_left_ml": [
+      10001
+     ]
+    }
+   },
+   "refused": {
+    "field": "water.refills_left_ml.0",
+    "reason": "OUT_OF_RANGE"
+   }
+  },
+  {
+   "name": "another drink as text",
+   "payload": {
+    "water": {
+     "other_ml": "200"
+    }
+   },
+   "refused": {
+    "field": "water.other_ml",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "another drink too high",
+   "payload": {
+    "water": {
+     "other_ml": 10001
+    }
+   },
+   "refused": {
+    "field": "water.other_ml",
+    "reason": "OUT_OF_RANGE"
+   }
+  },
+  {
+   "name": "the name of a drink as a number",
+   "payload": {
+    "water": {
+     "other_text": 200
+    }
+   },
+   "refused": {
+    "field": "water.other_text",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "the name of a drink too long",
+   "payload": {
+    "water": {
+     "other_text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "refused": {
+    "field": "water.other_text",
+    "reason": "TOO_LONG"
+   }
+  },
+  {
+   "name": "the name of a drink as long as it may be",
+   "payload": {
+    "water": {
+     "other_text": " aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa "
+    }
+   },
+   "kept": {
+    "water": {
+     "opening_ml": null,
+     "closing_ml": null,
+     "refills_left_ml": [],
+     "other_ml": null,
+     "other_text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   }
+  },
+  {
+   "name": "the name of a drink with half an emoji",
+   "payload": {
+    "water": {
+     "other_text": "Jugo \ud83e"
+    }
+   },
+   "refused": {
+    "field": "water.other_text",
+    "reason": "INVALID_TEXT"
+   }
+  },
+  {
+   "name": "a closing above the opening",
+   "payload": {
+    "water": {
+     "opening_ml": 800,
+     "closing_ml": 2000
+    }
+   },
+   "refused": {
+    "field": "water",
+    "reason": "NEGATIVE_TOTAL"
+   }
+  },
+  {
+   "name": "a closing 1 ml above the opening",
+   "payload": {
+    "water": {
+     "opening_ml": 800,
+     "closing_ml": 801
+    }
+   },
+   "refused": {
+    "field": "water",
+    "reason": "NEGATIVE_TOTAL"
+   }
+  },
+  {
+   "name": "a closing as high as the opening",
+   "payload": {
+    "water": {
+     "opening_ml": 800,
+     "closing_ml": 800
+    }
+   },
+   "kept": {
+    "water": {
+     "opening_ml": 800,
+     "closing_ml": 800,
+     "refills_left_ml": [],
+     "other_ml": null,
+     "other_text": ""
+    }
+   }
+  },
+  {
+   "name": "a closing above the opening and too little else",
+   "payload": {
+    "water": {
+     "opening_ml": 800,
+     "closing_ml": 2000,
+     "other_ml": 1199
+    }
+   },
+   "refused": {
+    "field": "water",
+    "reason": "NEGATIVE_TOTAL"
+   }
+  },
+  {
+   "name": "a closing that another drink explains",
+   "payload": {
+    "water": {
+     "opening_ml": 800,
+     "closing_ml": 2000,
+     "other_ml": 1200
+    }
+   },
+   "kept": {
+    "water": {
+     "opening_ml": 800,
+     "closing_ml": 2000,
+     "refills_left_ml": [],
+     "other_ml": 1200,
+     "other_text": ""
+    }
+   }
+  },
+  {
+   "name": "a closing that an unmeasured drink may explain",
+   "payload": {
+    "water": {
+     "opening_ml": 800,
+     "closing_ml": 2000,
+     "other_text": "Jugo"
+    }
+   },
+   "kept": {
+    "water": {
+     "opening_ml": 800,
+     "closing_ml": 2000,
+     "refills_left_ml": [],
+     "other_ml": null,
+     "other_text": "Jugo"
+    }
+   }
+  },
+  {
+   "name": "a closing that a refill may explain",
+   "payload": {
+    "water": {
+     "opening_ml": 800,
+     "closing_ml": 2000,
+     "refills_left_ml": [
+      500
+     ]
+    }
+   },
+   "kept": {
+    "water": {
+     "opening_ml": 800,
+     "closing_ml": 2000,
+     "refills_left_ml": [
+      500
+     ],
+     "other_ml": null,
+     "other_text": ""
+    }
+   }
+  },
+  {
+   "name": "urine as a list",
+   "payload": {
+    "urine": []
+   },
+   "refused": {
+    "field": "urine",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "urine sent back with its total",
+   "payload": {
+    "urine": {
+     "voids": [],
+     "total": {
+      "ml": null,
+      "count": 0,
+      "status": "NO_DATA"
+     }
+    }
+   },
+   "refused": {
+    "field": "urine.total",
+    "reason": "UNKNOWN_FIELD"
+   }
+  },
+  {
+   "name": "no list of voids",
+   "payload": {
+    "urine": {
+     "voids": null
+    }
+   },
+   "kept": {
+    "urine": {
+     "voids": [],
+     "elsewhere": null
+    }
+   }
+  },
+  {
+   "name": "voids as a number",
+   "payload": {
+    "urine": {
+     "voids": 3
+    }
+   },
+   "refused": {
+    "field": "urine.voids",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "31 voids",
+   "payload": {
+    "urine": {
+     "voids": [
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      },
+      {
+       "fill": "FULL"
+      }
+     ]
+    }
+   },
+   "refused": {
+    "field": "urine.voids",
+    "reason": "TOO_MANY"
+   }
+  },
+  {
+   "name": "a void that is text",
+   "payload": {
+    "urine": {
+     "voids": [
+      "FULL"
+     ]
+    }
+   },
+   "refused": {
+    "field": "urine.voids.0",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "a void with an unknown field",
+   "payload": {
+    "urine": {
+     "voids": [
+      {
+       "fill": "FULL",
+       "ml": 500
+      }
+     ]
+    }
+   },
+   "refused": {
+    "field": "urine.voids.0.ml",
+    "reason": "UNKNOWN_FIELD"
+   }
+  },
+  {
+   "name": "a void without how full",
+   "payload": {
+    "urine": {
+     "voids": [
+      {
+       "fill": null
+      }
+     ]
+    }
+   },
+   "refused": {
+    "field": "urine.voids.0.fill",
+    "reason": "REQUIRED"
+   }
+  },
+  {
+   "name": "a void that is empty",
+   "payload": {
+    "urine": {
+     "voids": [
+      {
+       "fill": "EMPTY"
+      }
+     ]
+    }
+   },
+   "refused": {
+    "field": "urine.voids.0.fill",
+    "reason": "INVALID_CHOICE"
+   }
+  },
+  {
+   "name": "a void at 7:00",
+   "payload": {
+    "urine": {
+     "voids": [
+      {
+       "fill": "FULL",
+       "time": "7:00"
+      }
+     ]
+    }
+   },
+   "refused": {
+    "field": "urine.voids.0.time",
+    "reason": "INVALID_TIME"
+   }
+  },
+  {
+   "name": "elsewhere as text",
+   "payload": {
+    "urine": {
+     "elsewhere": "1"
+    }
+   },
+   "refused": {
+    "field": "urine.elsewhere",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "elsewhere too often",
+   "payload": {
+    "urine": {
+     "elsewhere": 31
+    }
+   },
+   "refused": {
+    "field": "urine.elsewhere",
+    "reason": "OUT_OF_RANGE"
+   }
+  },
+  {
+   "name": "elsewhere below 0",
+   "payload": {
+    "urine": {
+     "elsewhere": -1
+    }
+   },
+   "refused": {
+    "field": "urine.elsewhere",
+    "reason": "OUT_OF_RANGE"
+   }
+  },
+  {
+   "name": "meals as text",
+   "payload": {
+    "meals": "Pan"
+   },
+   "refused": {
+    "field": "meals",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "an unknown meal",
+   "payload": {
+    "meals": {
+     "SNACK": "Pan"
+    }
+   },
+   "refused": {
+    "field": "meals.SNACK",
+    "reason": "UNKNOWN_FIELD"
+   }
+  },
+  {
+   "name": "a meal that is null",
+   "payload": {
+    "meals": {
+     "BREAKFAST": "Pan",
+     "LUNCH": null
+    }
+   },
+   "kept": {
+    "meals": {
+     "BREAKFAST": "Pan"
+    }
+   }
+  },
+  {
+   "name": "a meal as a list",
+   "payload": {
+    "meals": {
+     "LUNCH": [
+      "Arroz"
+     ]
+    }
+   },
+   "refused": {
+    "field": "meals.LUNCH",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "a meal too long",
+   "payload": {
+    "meals": {
+     "LUNCH": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "refused": {
+    "field": "meals.LUNCH",
+    "reason": "TOO_LONG"
+   }
+  },
+  {
+   "name": "symptoms as a list",
+   "payload": {
+    "symptoms": [
+     "SWELLING"
+    ]
+   },
+   "refused": {
+    "field": "symptoms",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "symptoms with an unknown field",
+   "payload": {
+    "symptoms": {
+     "pain": 3
+    }
+   },
+   "refused": {
+    "field": "symptoms.pain",
+    "reason": "UNKNOWN_FIELD"
+   }
+  },
+  {
+   "name": "no list of flags",
+   "payload": {
+    "symptoms": {
+     "flags": null,
+     "text": " Un momento "
+    }
+   },
+   "kept": {
+    "symptoms": {
+     "flags": [],
+     "text": "Un momento"
+    }
+   }
+  },
+  {
+   "name": "flags as text",
+   "payload": {
+    "symptoms": {
+     "flags": "SWELLING"
+    }
+   },
+   "refused": {
+    "field": "symptoms.flags",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "11 flags",
+   "payload": {
+    "symptoms": {
+     "flags": [
+      "SWELLING",
+      "SWELLING",
+      "SWELLING",
+      "SWELLING",
+      "SWELLING",
+      "SWELLING",
+      "SWELLING",
+      "SWELLING",
+      "SWELLING",
+      "SWELLING",
+      "SWELLING"
+     ]
+    }
+   },
+   "refused": {
+    "field": "symptoms.flags",
+    "reason": "TOO_MANY"
+   }
+  },
+  {
+   "name": "a flag that is null",
+   "payload": {
+    "symptoms": {
+     "flags": [
+      null
+     ]
+    }
+   },
+   "refused": {
+    "field": "symptoms.flags.0",
+    "reason": "REQUIRED"
+   }
+  },
+  {
+   "name": "an unknown flag",
+   "payload": {
+    "symptoms": {
+     "flags": [
+      "SWELLING",
+      "PAIN"
+     ]
+    }
+   },
+   "refused": {
+    "field": "symptoms.flags.1",
+    "reason": "INVALID_CHOICE"
+   }
+  },
+  {
+   "name": "the text of symptoms as a number",
+   "payload": {
+    "symptoms": {
+     "text": 1
+    }
+   },
+   "refused": {
+    "field": "symptoms.text",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "the text of symptoms too long",
+   "payload": {
+    "symptoms": {
+     "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "refused": {
+    "field": "symptoms.text",
+    "reason": "TOO_LONG"
+   }
+  },
+  {
+   "name": "a weight as text",
+   "payload": {
+    "weight_g": "70500"
+   },
+   "refused": {
+    "field": "weight_g",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "a weight that is not whole",
+   "payload": {
+    "weight_g": 70500.5
+   },
+   "refused": {
+    "field": "weight_g",
+    "reason": "INVALID_TYPE"
+   }
+  },
+  {
+   "name": "a weight in kilos",
+   "payload": {
+    "weight_g": 70
+   },
+   "refused": {
+    "field": "weight_g",
+    "reason": "OUT_OF_RANGE"
+   }
+  },
+  {
+   "name": "a weight too low",
+   "payload": {
+    "weight_g": 19999
+   },
+   "refused": {
+    "field": "weight_g",
+    "reason": "OUT_OF_RANGE"
+   }
+  },
+  {
+   "name": "a weight too high",
+   "payload": {
+    "weight_g": 300001
+   },
+   "refused": {
+    "field": "weight_g",
+    "reason": "OUT_OF_RANGE"
+   }
+  }
+ ],
+ "views": [
+  {
+   "name": "a day nobody saved",
+   "person": "standard",
+   "saves": [],
+   "day": "2027-01-12",
+   "view": {
+    "date": "2027-01-12",
+    "version": 0,
+    "payload": {},
+    "doses": [
+     {
+      "item_id": "a",
+      "name": "Pastilla a",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "b",
+      "name": "Pastilla b",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     }
+    ],
+    "other_pills": [],
+    "bp": null,
+    "weight_g": null,
+    "water": null,
+    "urine": null,
+    "meals": null,
+    "symptoms": null,
+    "alerts": [],
+    "plan_version": null,
+    "plan_changed": false
+   }
+  },
+  {
+   "name": "a day nobody saved, with the pills of that time",
+   "person": "care",
+   "saves": [],
+   "day": "2027-01-07",
+   "view": {
+    "date": "2027-01-07",
+    "version": 0,
+    "payload": {},
+    "doses": [
+     {
+      "item_id": "a",
+      "name": "Pastilla a",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "b",
+      "name": "Pastilla b",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "c",
+      "name": "Pastilla c",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": "Llamar antes de darla tarde.",
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "d",
+      "name": "Pastilla d",
+      "dose": "1 tableta",
+      "moment": "MIDDAY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "e",
+      "name": "Pastilla e",
+      "dose": "1 tableta",
+      "moment": "LUNCH",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "f",
+      "name": "Pastilla f",
+      "dose": "1 tableta",
+      "moment": "EVENING_18",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "g",
+      "name": "Pastilla g",
+      "dose": "1 tableta",
+      "moment": "DINNER",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "h",
+      "name": "Pastilla h",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "z",
+      "name": "Pastilla z",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": false
+     },
+     {
+      "item_id": "x",
+      "name": "Medicina x",
+      "dose": "1 dosis",
+      "moment": "NOT_DAILY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     }
+    ],
+    "other_pills": [],
+    "bp": null,
+    "weight_g": null,
+    "water": null,
+    "urine": null,
+    "meals": null,
+    "symptoms": null,
+    "alerts": [],
+    "plan_version": null,
+    "plan_changed": false
+   }
+  },
+  {
+   "name": "the first save of a past day",
+   "person": "care",
+   "saves": [
+    {
+     "day": "2027-01-07",
+     "payload": {
+      "doses": {
+       "z": {
+        "state": "TAKEN",
+        "time": "22:00"
+       }
+      }
+     }
+    }
+   ],
+   "day": "2027-01-07",
+   "view": {
+    "date": "2027-01-07",
+    "version": 1,
+    "payload": {
+     "doses": {
+      "z": {
+       "state": "TAKEN",
+       "time": "22:00"
+      }
+     }
+    },
+    "doses": [
+     {
+      "item_id": "a",
+      "name": "Pastilla a",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "b",
+      "name": "Pastilla b",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "c",
+      "name": "Pastilla c",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": "Llamar antes de darla tarde.",
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "d",
+      "name": "Pastilla d",
+      "dose": "1 tableta",
+      "moment": "MIDDAY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "e",
+      "name": "Pastilla e",
+      "dose": "1 tableta",
+      "moment": "LUNCH",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "f",
+      "name": "Pastilla f",
+      "dose": "1 tableta",
+      "moment": "EVENING_18",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "g",
+      "name": "Pastilla g",
+      "dose": "1 tableta",
+      "moment": "DINNER",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "h",
+      "name": "Pastilla h",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "z",
+      "name": "Pastilla z",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "TAKEN",
+      "time": "22:00",
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": false
+     },
+     {
+      "item_id": "x",
+      "name": "Medicina x",
+      "dose": "1 dosis",
+      "moment": "NOT_DAILY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     }
+    ],
+    "other_pills": [],
+    "bp": null,
+    "weight_g": null,
+    "water": null,
+    "urine": null,
+    "meals": null,
+    "symptoms": null,
+    "alerts": [],
+    "plan_version": 1,
+    "plan_changed": false
+   }
+  },
+  {
+   "name": "a pill that is not daily, marked today",
+   "person": "care",
+   "saves": [
+    {
+     "day": "2027-01-15",
+     "payload": {
+      "doses": {
+       "x": {
+        "state": "TAKEN",
+        "time": "10:00"
+       }
+      }
+     }
+    }
+   ],
+   "day": "2027-01-15",
+   "view": {
+    "date": "2027-01-15",
+    "version": 2,
+    "payload": {
+     "doses": {
+      "x": {
+       "state": "TAKEN",
+       "time": "10:00"
+      }
+     }
+    },
+    "doses": [
+     {
+      "item_id": "a",
+      "name": "Pastilla a",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "b",
+      "name": "Pastilla b",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "c",
+      "name": "Pastilla c",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": "Llamar antes de darla tarde.",
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "d",
+      "name": "Pastilla d",
+      "dose": "1 tableta",
+      "moment": "MIDDAY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "e",
+      "name": "Pastilla e",
+      "dose": "1 tableta",
+      "moment": "LUNCH",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "f",
+      "name": "Pastilla f",
+      "dose": "1 tableta",
+      "moment": "EVENING_18",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "g",
+      "name": "Pastilla g",
+      "dose": "1 tableta",
+      "moment": "DINNER",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "h",
+      "name": "Pastilla h",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "i",
+      "name": "Pastilla i",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "x",
+      "name": "Medicina x",
+      "dose": "1 dosis",
+      "moment": "NOT_DAILY",
+      "state": "TAKEN",
+      "time": "10:00",
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": "2027-01-15",
+      "in_current_plan": true
+     }
+    ],
+    "other_pills": [],
+    "bp": null,
+    "weight_g": null,
+    "water": null,
+    "urine": null,
+    "meals": null,
+    "symptoms": null,
+    "alerts": [],
+    "plan_version": 2,
+    "plan_changed": false
+   }
+  },
+  {
+   "name": "the same mark cleared",
+   "person": "care",
+   "saves": [
+    {
+     "day": "2027-01-15",
+     "payload": {
+      "doses": {
+       "x": {
+        "state": "TAKEN",
+        "time": "10:00"
+       }
+      }
+     }
+    },
+    {
+     "day": "2027-01-15",
+     "payload": {}
+    }
+   ],
+   "day": "2027-01-15",
+   "view": {
+    "date": "2027-01-15",
+    "version": 3,
+    "payload": {},
+    "doses": [
+     {
+      "item_id": "a",
+      "name": "Pastilla a",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "b",
+      "name": "Pastilla b",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "c",
+      "name": "Pastilla c",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": "Llamar antes de darla tarde.",
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "d",
+      "name": "Pastilla d",
+      "dose": "1 tableta",
+      "moment": "MIDDAY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "e",
+      "name": "Pastilla e",
+      "dose": "1 tableta",
+      "moment": "LUNCH",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "f",
+      "name": "Pastilla f",
+      "dose": "1 tableta",
+      "moment": "EVENING_18",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "g",
+      "name": "Pastilla g",
+      "dose": "1 tableta",
+      "moment": "DINNER",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "h",
+      "name": "Pastilla h",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "i",
+      "name": "Pastilla i",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "x",
+      "name": "Medicina x",
+      "dose": "1 dosis",
+      "moment": "NOT_DAILY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": "2027-01-08",
+      "in_current_plan": true
+     }
+    ],
+    "other_pills": [],
+    "bp": null,
+    "weight_g": null,
+    "water": null,
+    "urine": null,
+    "meals": null,
+    "symptoms": null,
+    "alerts": [],
+    "plan_version": 2,
+    "plan_changed": false
+   }
+  },
+  {
+   "name": "the same mark on an earlier day, seen today",
+   "person": "care",
+   "saves": [
+    {
+     "day": "2027-01-13",
+     "payload": {
+      "doses": {
+       "x": {
+        "state": "TAKEN",
+        "time": null
+       }
+      }
+     }
+    }
+   ],
+   "day": "2027-01-15",
+   "view": {
+    "date": "2027-01-15",
+    "version": 1,
+    "payload": {
+     "doses": {
+      "a": {
+       "state": "TAKEN",
+       "time": "08:05"
+      },
+      "b": {
+       "state": "TAKEN",
+       "time": "08:05"
+      },
+      "d": {
+       "state": "TAKEN",
+       "time": "12:02"
+      }
+     },
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 121,
+       "diastolic": 79,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "water": {
+      "opening_ml": 2000,
+      "closing_ml": null,
+      "refills_left_ml": [],
+      "other_ml": null,
+      "other_text": ""
+     },
+     "urine": {
+      "voids": [
+       {
+        "fill": "FULL",
+        "time": "07:00"
+       },
+       {
+        "fill": "HALF",
+        "time": null
+       }
+      ],
+      "elsewhere": null
+     },
+     "meals": {
+      "BREAKFAST": "Pan"
+     },
+     "weight_g": 70500
+    },
+    "doses": [
+     {
+      "item_id": "a",
+      "name": "Pastilla a",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "TAKEN",
+      "time": "08:05",
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "b",
+      "name": "Pastilla b",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "TAKEN",
+      "time": "08:05",
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "c",
+      "name": "Pastilla c",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": "Llamar antes de darla tarde.",
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "d",
+      "name": "Pastilla d",
+      "dose": "1 tableta",
+      "moment": "MIDDAY",
+      "state": "TAKEN",
+      "time": "12:02",
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "e",
+      "name": "Pastilla e",
+      "dose": "1 tableta",
+      "moment": "LUNCH",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "f",
+      "name": "Pastilla f",
+      "dose": "1 tableta",
+      "moment": "EVENING_18",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "g",
+      "name": "Pastilla g",
+      "dose": "1 tableta",
+      "moment": "DINNER",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "h",
+      "name": "Pastilla h",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "i",
+      "name": "Pastilla i",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "x",
+      "name": "Medicina x",
+      "dose": "1 dosis",
+      "moment": "NOT_DAILY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": "2027-01-13",
+      "in_current_plan": true
+     }
+    ],
+    "other_pills": [],
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ],
+    "weight_g": 70500,
+    "water": {
+     "opening_ml": 2000,
+     "closing_ml": null,
+     "refills_left_ml": [],
+     "other_ml": null,
+     "other_text": "",
+     "total": {
+      "ml": null,
+      "status": "INCOMPLETE"
+     }
+    },
+    "urine": {
+     "voids": [
+      {
+       "fill": "FULL",
+       "time": "07:00"
+      },
+      {
+       "fill": "HALF",
+       "time": null
+      }
+     ],
+     "elsewhere": null,
+     "total": {
+      "ml": 750,
+      "count": 2,
+      "status": "COMPLETE"
+     }
+    },
+    "meals": {
+     "BREAKFAST": "Pan"
+    },
+    "symptoms": null,
+    "alerts": [],
+    "plan_version": 2,
+    "plan_changed": false
+   }
+  },
+  {
+   "name": "a pill of the plan before, marked",
+   "person": "care",
+   "saves": [
+    {
+     "day": "2027-01-12",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "z": {
+        "state": "TAKEN",
+        "time": null
+       }
+      }
+     }
+    }
+   ],
+   "day": "2027-01-12",
+   "view": {
+    "date": "2027-01-12",
+    "version": 2,
+    "payload": {
+     "doses": {
+      "a": {
+       "state": "TAKEN",
+       "time": null
+      },
+      "z": {
+       "state": "TAKEN",
+       "time": null
+      }
+     }
+    },
+    "doses": [
+     {
+      "item_id": "z",
+      "name": "Pastilla z",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "TAKEN",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": true,
+      "last_taken_on": null,
+      "in_current_plan": false
+     },
+     {
+      "item_id": "a",
+      "name": "Pastilla a",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "TAKEN",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "b",
+      "name": "Pastilla b",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "c",
+      "name": "Pastilla c",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": "Llamar antes de darla tarde.",
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "d",
+      "name": "Pastilla d",
+      "dose": "1 tableta",
+      "moment": "MIDDAY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "e",
+      "name": "Pastilla e",
+      "dose": "1 tableta",
+      "moment": "LUNCH",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "f",
+      "name": "Pastilla f",
+      "dose": "1 tableta",
+      "moment": "EVENING_18",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "g",
+      "name": "Pastilla g",
+      "dose": "1 tableta",
+      "moment": "DINNER",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "h",
+      "name": "Pastilla h",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "i",
+      "name": "Pastilla i",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "x",
+      "name": "Medicina x",
+      "dose": "1 dosis",
+      "moment": "NOT_DAILY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": "2027-01-08",
+      "in_current_plan": true
+     }
+    ],
+    "other_pills": [],
+    "bp": null,
+    "weight_g": null,
+    "water": null,
+    "urine": null,
+    "meals": null,
+    "symptoms": null,
+    "alerts": [],
+    "plan_version": 2,
+    "plan_changed": true
+   }
+  },
+  {
+   "name": "that mark cleared",
+   "person": "care",
+   "saves": [
+    {
+     "day": "2027-01-12",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "z": {
+        "state": "TAKEN",
+        "time": null
+       }
+      }
+     }
+    },
+    {
+     "day": "2027-01-12",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": null
+       }
+      }
+     }
+    }
+   ],
+   "day": "2027-01-12",
+   "view": {
+    "date": "2027-01-12",
+    "version": 3,
+    "payload": {
+     "doses": {
+      "a": {
+       "state": "TAKEN",
+       "time": null
+      }
+     }
+    },
+    "doses": [
+     {
+      "item_id": "a",
+      "name": "Pastilla a",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "TAKEN",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "b",
+      "name": "Pastilla b",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "c",
+      "name": "Pastilla c",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": "Llamar antes de darla tarde.",
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "d",
+      "name": "Pastilla d",
+      "dose": "1 tableta",
+      "moment": "MIDDAY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "e",
+      "name": "Pastilla e",
+      "dose": "1 tableta",
+      "moment": "LUNCH",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "f",
+      "name": "Pastilla f",
+      "dose": "1 tableta",
+      "moment": "EVENING_18",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "g",
+      "name": "Pastilla g",
+      "dose": "1 tableta",
+      "moment": "DINNER",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "h",
+      "name": "Pastilla h",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "i",
+      "name": "Pastilla i",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "x",
+      "name": "Medicina x",
+      "dose": "1 dosis",
+      "moment": "NOT_DAILY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": "2027-01-08",
+      "in_current_plan": true
+     }
+    ],
+    "other_pills": [
+     {
+      "item_id": "z",
+      "name": "Pastilla z",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "in_current_plan": false
+     }
+    ],
+    "bp": null,
+    "weight_g": null,
+    "water": null,
+    "urine": null,
+    "meals": null,
+    "symptoms": null,
+    "alerts": [],
+    "plan_version": 2,
+    "plan_changed": true
+   }
+  },
+  {
+   "name": "a pill that came into the list after the last save",
+   "person": "added",
+   "saves": [],
+   "day": "2027-01-14",
+   "view": {
+    "date": "2027-01-14",
+    "version": 1,
+    "payload": {
+     "doses": {
+      "a": {
+       "state": "TAKEN",
+       "time": null
+      },
+      "b": {
+       "state": "TAKEN",
+       "time": null
+      },
+      "d": {
+       "state": "TAKEN",
+       "time": null
+      },
+      "e": {
+       "state": "TAKEN",
+       "time": null
+      },
+      "f": {
+       "state": "TAKEN",
+       "time": null
+      },
+      "g": {
+       "state": "TAKEN",
+       "time": null
+      },
+      "h": {
+       "state": "TAKEN",
+       "time": null
+      },
+      "i": {
+       "state": "TAKEN",
+       "time": null
+      }
+     },
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 120,
+       "diastolic": 78,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "water": {
+      "opening_ml": 2000,
+      "closing_ml": 700,
+      "refills_left_ml": [],
+      "other_ml": null,
+      "other_text": ""
+     },
+     "urine": {
+      "voids": [
+       {
+        "fill": "FULL",
+        "time": null
+       },
+       {
+        "fill": "HALF",
+        "time": null
+       },
+       {
+        "fill": "THREE_QUARTERS",
+        "time": null
+       }
+      ],
+      "elsewhere": null
+     },
+     "meals": {
+      "BREAKFAST": "Pan",
+      "LUNCH": "Arroz",
+      "DINNER": "Sopa"
+     },
+     "symptoms": {
+      "flags": [
+       "SWELLING",
+       "DIZZINESS"
+      ],
+      "text": "Por la tarde"
+     }
+    },
+    "doses": [
+     {
+      "item_id": "a",
+      "name": "Pastilla a",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "TAKEN",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "b",
+      "name": "Pastilla b",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "TAKEN",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "c",
+      "name": "Pastilla c",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": "Llamar antes de darla tarde.",
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "d",
+      "name": "Pastilla d",
+      "dose": "1 tableta",
+      "moment": "MIDDAY",
+      "state": "TAKEN",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "e",
+      "name": "Pastilla e",
+      "dose": "1 tableta",
+      "moment": "LUNCH",
+      "state": "TAKEN",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "f",
+      "name": "Pastilla f",
+      "dose": "1 tableta",
+      "moment": "EVENING_18",
+      "state": "TAKEN",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "g",
+      "name": "Pastilla g",
+      "dose": "1 tableta",
+      "moment": "DINNER",
+      "state": "TAKEN",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "h",
+      "name": "Pastilla h",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "TAKEN",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "i",
+      "name": "Pastilla i",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "TAKEN",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "x",
+      "name": "Medicina x",
+      "dose": "1 dosis",
+      "moment": "NOT_DAILY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": "2027-01-08",
+      "in_current_plan": true
+     }
+    ],
+    "other_pills": [
+     {
+      "item_id": "n",
+      "name": "Pastilla n",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "in_current_plan": true
+     }
+    ],
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 120,
+      "diastolic": 78,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ],
+    "weight_g": null,
+    "water": {
+     "opening_ml": 2000,
+     "closing_ml": 700,
+     "refills_left_ml": [],
+     "other_ml": null,
+     "other_text": "",
+     "total": {
+      "ml": 1300,
+      "status": "COMPLETE"
+     }
+    },
+    "urine": {
+     "voids": [
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "HALF",
+       "time": null
+      },
+      {
+       "fill": "THREE_QUARTERS",
+       "time": null
+      }
+     ],
+     "elsewhere": null,
+     "total": {
+      "ml": 1125,
+      "count": 3,
+      "status": "COMPLETE"
+     }
+    },
+    "meals": {
+     "BREAKFAST": "Pan",
+     "LUNCH": "Arroz",
+     "DINNER": "Sopa"
+    },
+    "symptoms": {
+     "flags": [
+      "SWELLING",
+      "DIZZINESS"
+     ],
+     "text": "Por la tarde"
+    },
+    "alerts": [],
+    "plan_version": 2,
+    "plan_changed": true
+   }
+  },
+  {
+   "name": "that pill, marked",
+   "person": "added",
+   "saves": [
+    {
+     "day": "2027-01-14",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "n": {
+        "state": "TAKEN",
+        "time": null
+       }
+      }
+     }
+    }
+   ],
+   "day": "2027-01-14",
+   "view": {
+    "date": "2027-01-14",
+    "version": 2,
+    "payload": {
+     "doses": {
+      "a": {
+       "state": "TAKEN",
+       "time": null
+      },
+      "n": {
+       "state": "TAKEN",
+       "time": null
+      }
+     }
+    },
+    "doses": [
+     {
+      "item_id": "n",
+      "name": "Pastilla n",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "TAKEN",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": true,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "a",
+      "name": "Pastilla a",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "TAKEN",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "b",
+      "name": "Pastilla b",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "c",
+      "name": "Pastilla c",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": "Llamar antes de darla tarde.",
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "d",
+      "name": "Pastilla d",
+      "dose": "1 tableta",
+      "moment": "MIDDAY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "e",
+      "name": "Pastilla e",
+      "dose": "1 tableta",
+      "moment": "LUNCH",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "f",
+      "name": "Pastilla f",
+      "dose": "1 tableta",
+      "moment": "EVENING_18",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "g",
+      "name": "Pastilla g",
+      "dose": "1 tableta",
+      "moment": "DINNER",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "h",
+      "name": "Pastilla h",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "i",
+      "name": "Pastilla i",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "x",
+      "name": "Medicina x",
+      "dose": "1 dosis",
+      "moment": "NOT_DAILY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": "2027-01-08",
+      "in_current_plan": true
+     }
+    ],
+    "other_pills": [],
+    "bp": null,
+    "weight_g": null,
+    "water": null,
+    "urine": null,
+    "meals": null,
+    "symptoms": null,
+    "alerts": [],
+    "plan_version": 2,
+    "plan_changed": true
+   }
+  }
+ ]
+}

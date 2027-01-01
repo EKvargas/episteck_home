@@ -2,6 +2,7 @@
 
 Pure and deterministic. A published method is never edited; a change is a new method id.
 A target whose inputs are missing is absent and listed under `missing`, never guessed.
+In mode DOCTOR the person's doctor sets the goals: the set is empty and nothing is missing.
 
 Protein for training, or a performance, fat-loss or muscle goal, follows the ISSN 2017
 position stand (1.6 g/kg). Pregnancy protein uses the DGE g/kg values for the 2nd and 3rd
@@ -67,6 +68,7 @@ class TargetSet:
     day: date
     targets: dict[str, Target]
     missing: dict[str, tuple[str, ...]]
+    by_doctor: bool = False  # the doctor sets the goals: empty on purpose, not for lack of data
 
 
 def _tenth(value: Decimal) -> Decimal:
@@ -189,6 +191,8 @@ def _protein_target(inputs: ProfileInputs, day: date, tri: int | None, pregnancy
 def targets_for_day(inputs: ProfileInputs, day: date, method: str = METHOD_V1) -> TargetSet:
     if method != METHOD_V1:
         raise ValueError(f"unknown target method: {method}")
+    if inputs.mode == "DOCTOR":
+        return TargetSet(method, day, {}, {}, by_doctor=True)
     pregnancy = inputs.mode == "PREGNANCY"
     tri = trimester(inputs.due_date, day) if pregnancy and inputs.due_date else None
     targets: dict[str, Target] = {}

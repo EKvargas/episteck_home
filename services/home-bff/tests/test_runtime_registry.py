@@ -5,8 +5,8 @@ from home_bff.runtime import grant_audiences_for
 from tests.test_app import make_settings
 
 
-def test_primary_keeps_all_three_audiences():
-    assert grant_audiences_for("home-agent-primary") == {"home-control-plane", "svc-nutrition", "svc-finance"}
+def test_primary_keeps_all_audiences():
+    assert grant_audiences_for("home-agent-primary") == {"home-control-plane", "svc-nutrition", "svc-finance", "svc-health"}
 
 
 def test_other_runtimes_get_the_control_plane_only():

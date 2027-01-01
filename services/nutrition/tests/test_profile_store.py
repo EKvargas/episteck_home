@@ -27,9 +27,9 @@ def build(latest, draft):
 
 
 def test_append_numbers_versions_per_person(store):
-    a = store.append_version("p1", {"x": 1}, "2026-11-23", "PROFILE", "m")
-    b = store.append_version("p1", {"x": 2}, "2026-11-24", "MODE", "m")
-    c = store.append_version("p2", {"x": 3}, "2026-11-23", "PROFILE", "m")
+    a = store.append_version("p1", lambda _: {"x": 1}, "2026-11-23", "PROFILE", "m")
+    b = store.append_version("p1", lambda _: {"x": 2}, "2026-11-24", "MODE", "m")
+    c = store.append_version("p2", lambda _: {"x": 3}, "2026-11-23", "PROFILE", "m")
     assert (a["version"], b["version"], c["version"]) == (1, 2, 1)
     assert [v["version"] for v in store.list_versions("p1")] == [1, 2]
     assert store.latest("p1")["doc"] == {"x": 2}
@@ -80,7 +80,7 @@ def test_concurrent_confirms_make_one_version(db):
 
 def test_confirm_builds_on_the_latest_version(store):
     d = store.put_draft("p1", {"inputs": {}}, EXP)
-    store.append_version("p1", {"mode": "PREGNANCY"}, "2026-11-23", "MODE", "m")
+    store.append_version("p1", lambda _: {"mode": "PREGNANCY"}, "2026-11-23", "MODE", "m")
     seen = {}
 
     def b(latest, draft):
@@ -123,7 +123,7 @@ def test_migrate_legacy_maps_rows_once(tmp_path):
     c.commit()
     c.close()
     store = SqliteProfileStore(db)
-    store.append_version("c", {"existing": True}, "2026-11-01", "PROFILE", "m")
+    store.append_version("c", lambda _: {"existing": True}, "2026-11-01", "PROFILE", "m")
     assert store.migrate_legacy("2026-11-23") == 2
     a = store.latest("a")
     assert a["origin"] == "MIGRATED" and a["valid_from"] == "2026-11-23"

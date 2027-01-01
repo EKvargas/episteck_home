@@ -38,7 +38,22 @@
   text-wrap: pretty;
 }
 
+.doctor { gap: 0.25rem; border: 2px solid var(--olin-status-progress); }
+.doctorNote { margin: 0; line-height: 1.4; color: var(--olin-text-muted); overflow-wrap: anywhere; }
+.record { gap: 0.5rem; padding-block: 0.75rem; }
+.recordHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.75rem; }
+.recordRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.75rem; min-height: 2.75rem; padding-block: 0.375rem; line-height: 1.35; color: var(--olin-text-main); }
+.recordRow + .recordRow { border-top: 1px solid var(--olin-surface-border); }
+.recordRow > * { min-width: 0; overflow-wrap: anywhere; }
+.recordRow strong { flex: 1 1 auto; font-weight: 600; text-align: end; }
+.foodWord { display: inline-flex; align-items: center; gap: 0.375rem; font-weight: 600; }
+.recordRow[data-food='ALLOWED'] .foodWord { color: var(--olin-status-success); }
+.recordRow[data-food='LIMITED'] .foodWord { color: var(--olin-status-caution); }
+.recordRow[data-food='AVOID'] .foodWord { color: var(--olin-status-error); }
+
 .rows { list-style: none; margin: -0.25rem 0; padding: 0; }
+.plainRow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; padding-block: 0.625rem; }
+.plainRow + .plainRow { border-top: 1px solid var(--olin-surface-border); }
 /* Fixed tracks: a row keeps its height whether or not it has an amount, a bar or a word. */
 .row {
   display: grid;

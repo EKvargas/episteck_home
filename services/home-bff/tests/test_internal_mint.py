@@ -70,7 +70,7 @@ def test_internal_openapi_contains_only_mint_routes_and_no_browser_routes(mint_c
 
     paths = app.openapi()["paths"]
 
-    assert set(paths) == {"/internal/mint", "/internal/mint_finance"}
+    assert set(paths) == {"/internal/mint", "/internal/mint_finance", "/internal/mint_health"}
     assert set(paths["/internal/mint"]) == {"post"}
     assert set(paths["/internal/mint_finance"]) == {"post"}
     for browser_path in {
@@ -87,7 +87,7 @@ def test_internal_openapi_contains_only_mint_routes_and_no_browser_routes(mint_c
 def test_internal_mint_declares_only_the_runtime_header_as_input(mint_ctx):
     _, _, app = mint_ctx
 
-    for path in ("/internal/mint", "/internal/mint_finance"):
+    for path in ("/internal/mint", "/internal/mint_finance", "/internal/mint_health"):
         operation = app.openapi()["paths"][path]["post"]
 
         parameters = operation.get("parameters", [])

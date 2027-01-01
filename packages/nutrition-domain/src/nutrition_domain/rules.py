@@ -69,7 +69,10 @@ RULES: tuple[LimitRule, ...] = (FREE_SUGARS_LIMIT_V1,)
 
 
 def effective_limit(on: date, mode: str, rules: Sequence[LimitRule] = RULES) -> LimitRule | None:
-    """Rule in force on `on` for `mode`: latest valid_from, then highest version."""
+    """Rule in force on `on` for `mode`: latest valid_from, then highest version.
+
+    None when no rule covers the mode. That is on purpose for DOCTOR: the limits are the doctor's.
+    """
     candidates = [r for r in rules if r.valid_from <= on and mode in r.modes]
     if not candidates:
         return None

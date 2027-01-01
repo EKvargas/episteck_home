@@ -1,0 +1,4929 @@
+{
+ "standard": {
+  "summary": {
+   "may_write": true,
+   "may_manage": true,
+   "profile": {
+    "kind": "STANDARD",
+    "label": null,
+    "doctor": null,
+    "due_date": null,
+    "sections": [],
+    "weeks": null
+   },
+   "today": {
+    "date": "2027-01-15",
+    "version": 1,
+    "saved_by": "PSN-00001",
+    "saved_by_name": null,
+    "saved_at": "2027-01-15T14:00:00.000000+00:00",
+    "payload": {
+     "doses": {
+      "a": {
+       "state": "TAKEN",
+       "time": "08:05"
+      }
+     },
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 121,
+       "diastolic": 79,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "weight_g": 70500
+    },
+    "doses": [
+     {
+      "item_id": "a",
+      "name": "Pastilla a",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "TAKEN",
+      "time": "08:05",
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "b",
+      "name": "Pastilla b",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     }
+    ],
+    "other_pills": [],
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ],
+    "weight_g": 70500,
+    "water": null,
+    "urine": null,
+    "meals": null,
+    "symptoms": null,
+    "alerts": [],
+    "plan_version": 1,
+    "plan_changed": false
+   },
+   "latest_labs": [
+    {
+     "key": "00000000-0000-4000-8000-000000000002",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00001",
+     "saved_by_name": null,
+     "saved_at": "2027-01-14T02:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "alerts": [],
+     "payload": {
+      "taken_on": "2027-01-11",
+      "lab_name": "Laboratorio de ejemplo",
+      "results": [
+       {
+        "test": "POTASSIUM",
+        "label": null,
+        "value_text": "4,8",
+        "unit": "mmol/L",
+        "ref_low": "3.5",
+        "ref_high": "5.1",
+        "checked": true
+       },
+       {
+        "test": "HEMOGLOBIN",
+        "label": null,
+        "value_text": "14,0",
+        "unit": "g/dL",
+        "ref_low": "12",
+        "ref_high": "17",
+        "checked": true
+       }
+      ],
+      "withdrawn": false
+     }
+    }
+   ],
+   "open_lab_calls": [],
+   "next_appointment": {
+    "key": "00000000-0000-4000-8000-000000000001",
+    "version": 1,
+    "plan_version": null,
+    "saved_by": "PSN-00001",
+    "saved_by_name": null,
+    "saved_at": "2027-01-04T13:00:00.000000+00:00",
+    "source": "AGENT_CHAT",
+    "payload": {
+     "on": "2027-01-20",
+     "time": "09:00",
+     "doctor": "Dr X",
+     "place": null,
+     "questions": null,
+     "withdrawn": false
+    }
+   },
+   "latest_notes": [],
+   "targets": null,
+   "settings": {
+    "key": "current",
+    "version": 1,
+    "plan_version": null,
+    "saved_by": "PSN-00001",
+    "saved_by_name": null,
+    "saved_at": "2027-01-04T13:00:00.000000+00:00",
+    "source": "APP_FORM",
+    "payload": {
+     "timezone": "America/Bogota",
+     "water_bottle_ml": 2000,
+     "urine_bottle_ml": 500,
+     "profile": null,
+     "people": [],
+     "moment_times": null
+    }
+   },
+   "missing_limits": []
+  },
+  "day": {
+   "date": "2027-01-15",
+   "version": 1,
+   "saved_by": "PSN-00001",
+   "saved_by_name": null,
+   "saved_at": "2027-01-15T14:00:00.000000+00:00",
+   "payload": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": "08:05"
+     }
+    },
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ],
+    "weight_g": 70500
+   },
+   "doses": [
+    {
+     "item_id": "a",
+     "name": "Pastilla a",
+     "dose": "1 tableta",
+     "moment": "BREAKFAST",
+     "state": "TAKEN",
+     "time": "08:05",
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "b",
+     "name": "Pastilla b",
+     "dose": "1 tableta",
+     "moment": "NIGHT",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    }
+   ],
+   "other_pills": [],
+   "bp": [
+    {
+     "moment": "MORNING",
+     "systolic": 121,
+     "diastolic": 79,
+     "pulse": 70,
+     "time": "08:10"
+    }
+   ],
+   "weight_g": 70500,
+   "water": null,
+   "urine": null,
+   "meals": null,
+   "symptoms": null,
+   "alerts": [],
+   "plan_version": 1,
+   "plan_changed": false
+  },
+  "days": {
+   "days": [
+    {
+     "date": "2027-01-13",
+     "version": 1,
+     "saved_by": "PSN-00001",
+     "saved_by_name": null,
+     "saved_at": "2027-01-14T02:00:00.000000+00:00",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "b": {
+        "state": "TAKEN",
+        "time": null
+       }
+      },
+      "bp": [
+       {
+        "moment": "MORNING",
+        "systolic": 119,
+        "diastolic": 78,
+        "pulse": 70,
+        "time": "08:10"
+       }
+      ],
+      "weight_g": 70400
+     },
+     "doses": [
+      {
+       "item_id": "a",
+       "name": "Pastilla a",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "b",
+       "name": "Pastilla b",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      }
+     ],
+     "other_pills": [],
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 119,
+       "diastolic": 78,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "weight_g": 70400,
+     "water": null,
+     "urine": null,
+     "meals": null,
+     "symptoms": null,
+     "alerts": [],
+     "plan_version": 1,
+     "plan_changed": false
+    },
+    {
+     "date": "2027-01-14",
+     "version": 1,
+     "saved_by": "PSN-00001",
+     "saved_by_name": null,
+     "saved_at": "2027-01-15T02:00:00.000000+00:00",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": null
+       }
+      },
+      "bp": [
+       {
+        "moment": "MORNING",
+        "systolic": 123,
+        "diastolic": 80,
+        "pulse": 70,
+        "time": "08:10"
+       }
+      ]
+     },
+     "doses": [
+      {
+       "item_id": "a",
+       "name": "Pastilla a",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "b",
+       "name": "Pastilla b",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      }
+     ],
+     "other_pills": [],
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 123,
+       "diastolic": 80,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "weight_g": null,
+     "water": null,
+     "urine": null,
+     "meals": null,
+     "symptoms": null,
+     "alerts": [],
+     "plan_version": 1,
+     "plan_changed": false
+    },
+    {
+     "date": "2027-01-15",
+     "version": 1,
+     "saved_by": "PSN-00001",
+     "saved_by_name": null,
+     "saved_at": "2027-01-15T14:00:00.000000+00:00",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": "08:05"
+       }
+      },
+      "bp": [
+       {
+        "moment": "MORNING",
+        "systolic": 121,
+        "diastolic": 79,
+        "pulse": 70,
+        "time": "08:10"
+       }
+      ],
+      "weight_g": 70500
+     },
+     "doses": [
+      {
+       "item_id": "a",
+       "name": "Pastilla a",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": "08:05",
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "b",
+       "name": "Pastilla b",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      }
+     ],
+     "other_pills": [],
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 121,
+       "diastolic": 79,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "weight_g": 70500,
+     "water": null,
+     "urine": null,
+     "meals": null,
+     "symptoms": null,
+     "alerts": [],
+     "plan_version": 1,
+     "plan_changed": false
+    }
+   ]
+  },
+  "labs": {
+   "records": [
+    {
+     "key": "00000000-0000-4000-8000-000000000002",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00001",
+     "saved_by_name": null,
+     "saved_at": "2027-01-14T02:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "alerts": [],
+     "payload": {
+      "taken_on": "2027-01-11",
+      "lab_name": "Laboratorio de ejemplo",
+      "results": [
+       {
+        "test": "POTASSIUM",
+        "label": null,
+        "value_text": "4,8",
+        "unit": "mmol/L",
+        "ref_low": "3.5",
+        "ref_high": "5.1",
+        "checked": true
+       },
+       {
+        "test": "HEMOGLOBIN",
+        "label": null,
+        "value_text": "14,0",
+        "unit": "g/dL",
+        "ref_low": "12",
+        "ref_high": "17",
+        "checked": true
+       }
+      ],
+      "withdrawn": false
+     }
+    }
+   ]
+  },
+  "appointments": {
+   "records": [
+    {
+     "key": "00000000-0000-4000-8000-000000000001",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00001",
+     "saved_by_name": null,
+     "saved_at": "2027-01-04T13:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "payload": {
+      "on": "2027-01-20",
+      "time": "09:00",
+      "doctor": "Dr X",
+      "place": null,
+      "questions": null,
+      "withdrawn": false
+     }
+    }
+   ]
+  },
+  "notes": {
+   "records": []
+  },
+  "draft": {
+   "draft_id": "00000000000040008000000000000008",
+   "key": "2027-01-15",
+   "payload": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": "08:05"
+     }
+    },
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ],
+    "symptoms": {
+     "flags": [
+      "DIZZINESS"
+     ],
+     "text": "Un momento"
+    },
+    "weight_g": 70500
+   },
+   "changes": [
+    {
+     "field": "symptoms.flags",
+     "before": null,
+     "after": [
+      "DIZZINESS"
+     ]
+    },
+    {
+     "field": "symptoms.text",
+     "before": null,
+     "after": "Un momento"
+    }
+   ],
+   "alerts": [],
+   "totals": {
+    "water": null,
+    "urine": null
+   }
+  }
+ },
+ "pregnancy": {
+  "summary": {
+   "may_write": true,
+   "may_manage": true,
+   "profile": {
+    "kind": "PREGNANCY",
+    "label": null,
+    "doctor": null,
+    "due_date": "2027-05-07",
+    "sections": [
+     "EXPLANATION"
+    ],
+    "weeks": 24
+   },
+   "today": {
+    "date": "2027-01-15",
+    "version": 1,
+    "saved_by": "PSN-00001",
+    "saved_by_name": null,
+    "saved_at": "2027-01-15T14:00:00.000000+00:00",
+    "payload": {
+     "doses": {
+      "a": {
+       "state": "TAKEN",
+       "time": "08:05"
+      }
+     },
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 121,
+       "diastolic": 79,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "weight_g": 70500
+    },
+    "doses": [
+     {
+      "item_id": "a",
+      "name": "Pastilla a",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "TAKEN",
+      "time": "08:05",
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "b",
+      "name": "Pastilla b",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     }
+    ],
+    "other_pills": [],
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ],
+    "weight_g": 70500,
+    "water": null,
+    "urine": null,
+    "meals": null,
+    "symptoms": null,
+    "alerts": [],
+    "plan_version": 1,
+    "plan_changed": false
+   },
+   "latest_labs": [
+    {
+     "key": "00000000-0000-4000-8000-000000000002",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00001",
+     "saved_by_name": null,
+     "saved_at": "2027-01-14T02:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "alerts": [],
+     "payload": {
+      "taken_on": "2027-01-11",
+      "lab_name": "Laboratorio de ejemplo",
+      "results": [
+       {
+        "test": "POTASSIUM",
+        "label": null,
+        "value_text": "4,8",
+        "unit": "mmol/L",
+        "ref_low": "3.5",
+        "ref_high": "5.1",
+        "checked": true
+       },
+       {
+        "test": "HEMOGLOBIN",
+        "label": null,
+        "value_text": "14,0",
+        "unit": "g/dL",
+        "ref_low": "12",
+        "ref_high": "17",
+        "checked": true
+       }
+      ],
+      "withdrawn": false
+     }
+    }
+   ],
+   "open_lab_calls": [],
+   "next_appointment": {
+    "key": "00000000-0000-4000-8000-000000000001",
+    "version": 1,
+    "plan_version": null,
+    "saved_by": "PSN-00001",
+    "saved_by_name": null,
+    "saved_at": "2027-01-04T13:00:00.000000+00:00",
+    "source": "AGENT_CHAT",
+    "payload": {
+     "on": "2027-01-20",
+     "time": "09:00",
+     "doctor": "Dr X",
+     "place": null,
+     "questions": null,
+     "withdrawn": false
+    }
+   },
+   "latest_notes": [],
+   "targets": null,
+   "settings": {
+    "key": "current",
+    "version": 1,
+    "plan_version": null,
+    "saved_by": "PSN-00001",
+    "saved_by_name": null,
+    "saved_at": "2027-01-04T13:00:00.000000+00:00",
+    "source": "APP_FORM",
+    "payload": {
+     "timezone": "America/Bogota",
+     "water_bottle_ml": 2000,
+     "urine_bottle_ml": 500,
+     "profile": {
+      "kind": "PREGNANCY",
+      "label": null,
+      "doctor": null,
+      "due_date": "2027-05-07",
+      "sections": [
+       "EXPLANATION"
+      ]
+     },
+     "people": [],
+     "moment_times": null
+    }
+   },
+   "missing_limits": []
+  },
+  "day": {
+   "date": "2027-01-15",
+   "version": 1,
+   "saved_by": "PSN-00001",
+   "saved_by_name": null,
+   "saved_at": "2027-01-15T14:00:00.000000+00:00",
+   "payload": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": "08:05"
+     }
+    },
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ],
+    "weight_g": 70500
+   },
+   "doses": [
+    {
+     "item_id": "a",
+     "name": "Pastilla a",
+     "dose": "1 tableta",
+     "moment": "BREAKFAST",
+     "state": "TAKEN",
+     "time": "08:05",
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "b",
+     "name": "Pastilla b",
+     "dose": "1 tableta",
+     "moment": "NIGHT",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    }
+   ],
+   "other_pills": [],
+   "bp": [
+    {
+     "moment": "MORNING",
+     "systolic": 121,
+     "diastolic": 79,
+     "pulse": 70,
+     "time": "08:10"
+    }
+   ],
+   "weight_g": 70500,
+   "water": null,
+   "urine": null,
+   "meals": null,
+   "symptoms": null,
+   "alerts": [],
+   "plan_version": 1,
+   "plan_changed": false
+  },
+  "days": {
+   "days": [
+    {
+     "date": "2027-01-13",
+     "version": 1,
+     "saved_by": "PSN-00001",
+     "saved_by_name": null,
+     "saved_at": "2027-01-14T02:00:00.000000+00:00",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "b": {
+        "state": "TAKEN",
+        "time": null
+       }
+      },
+      "bp": [
+       {
+        "moment": "MORNING",
+        "systolic": 119,
+        "diastolic": 78,
+        "pulse": 70,
+        "time": "08:10"
+       }
+      ],
+      "weight_g": 70400
+     },
+     "doses": [
+      {
+       "item_id": "a",
+       "name": "Pastilla a",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "b",
+       "name": "Pastilla b",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      }
+     ],
+     "other_pills": [],
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 119,
+       "diastolic": 78,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "weight_g": 70400,
+     "water": null,
+     "urine": null,
+     "meals": null,
+     "symptoms": null,
+     "alerts": [],
+     "plan_version": 1,
+     "plan_changed": false
+    },
+    {
+     "date": "2027-01-14",
+     "version": 1,
+     "saved_by": "PSN-00001",
+     "saved_by_name": null,
+     "saved_at": "2027-01-15T02:00:00.000000+00:00",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": null
+       }
+      },
+      "bp": [
+       {
+        "moment": "MORNING",
+        "systolic": 123,
+        "diastolic": 80,
+        "pulse": 70,
+        "time": "08:10"
+       }
+      ]
+     },
+     "doses": [
+      {
+       "item_id": "a",
+       "name": "Pastilla a",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "b",
+       "name": "Pastilla b",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      }
+     ],
+     "other_pills": [],
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 123,
+       "diastolic": 80,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "weight_g": null,
+     "water": null,
+     "urine": null,
+     "meals": null,
+     "symptoms": null,
+     "alerts": [],
+     "plan_version": 1,
+     "plan_changed": false
+    },
+    {
+     "date": "2027-01-15",
+     "version": 1,
+     "saved_by": "PSN-00001",
+     "saved_by_name": null,
+     "saved_at": "2027-01-15T14:00:00.000000+00:00",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": "08:05"
+       }
+      },
+      "bp": [
+       {
+        "moment": "MORNING",
+        "systolic": 121,
+        "diastolic": 79,
+        "pulse": 70,
+        "time": "08:10"
+       }
+      ],
+      "weight_g": 70500
+     },
+     "doses": [
+      {
+       "item_id": "a",
+       "name": "Pastilla a",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": "08:05",
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "b",
+       "name": "Pastilla b",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      }
+     ],
+     "other_pills": [],
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 121,
+       "diastolic": 79,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "weight_g": 70500,
+     "water": null,
+     "urine": null,
+     "meals": null,
+     "symptoms": null,
+     "alerts": [],
+     "plan_version": 1,
+     "plan_changed": false
+    }
+   ]
+  },
+  "labs": {
+   "records": [
+    {
+     "key": "00000000-0000-4000-8000-000000000002",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00001",
+     "saved_by_name": null,
+     "saved_at": "2027-01-14T02:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "alerts": [],
+     "payload": {
+      "taken_on": "2027-01-11",
+      "lab_name": "Laboratorio de ejemplo",
+      "results": [
+       {
+        "test": "POTASSIUM",
+        "label": null,
+        "value_text": "4,8",
+        "unit": "mmol/L",
+        "ref_low": "3.5",
+        "ref_high": "5.1",
+        "checked": true
+       },
+       {
+        "test": "HEMOGLOBIN",
+        "label": null,
+        "value_text": "14,0",
+        "unit": "g/dL",
+        "ref_low": "12",
+        "ref_high": "17",
+        "checked": true
+       }
+      ],
+      "withdrawn": false
+     }
+    }
+   ]
+  },
+  "appointments": {
+   "records": [
+    {
+     "key": "00000000-0000-4000-8000-000000000001",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00001",
+     "saved_by_name": null,
+     "saved_at": "2027-01-04T13:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "payload": {
+      "on": "2027-01-20",
+      "time": "09:00",
+      "doctor": "Dr X",
+      "place": null,
+      "questions": null,
+      "withdrawn": false
+     }
+    }
+   ]
+  },
+  "notes": {
+   "records": []
+  },
+  "draft": {
+   "draft_id": "00000000000040008000000000000008",
+   "key": "2027-01-15",
+   "payload": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": "08:05"
+     }
+    },
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ],
+    "symptoms": {
+     "flags": [
+      "DIZZINESS"
+     ],
+     "text": "Un momento"
+    },
+    "weight_g": 70500
+   },
+   "changes": [
+    {
+     "field": "symptoms.flags",
+     "before": null,
+     "after": [
+      "DIZZINESS"
+     ]
+    },
+    {
+     "field": "symptoms.text",
+     "before": null,
+     "after": "Un momento"
+    }
+   ],
+   "alerts": [],
+   "totals": {
+    "water": null,
+    "urine": null
+   }
+  }
+ },
+ "care": {
+  "summary": {
+   "may_write": true,
+   "may_manage": true,
+   "profile": {
+    "kind": "CARE",
+    "label": "Una condición de ejemplo",
+    "doctor": "el médico de cabecera",
+    "due_date": null,
+    "sections": [
+     "WATER",
+     "URINE",
+     "MEALS",
+     "LIMITS",
+     "EXPLANATION"
+    ],
+    "weeks": null
+   },
+   "today": {
+    "date": "2027-01-15",
+    "version": 1,
+    "saved_by": "PSN-00002",
+    "saved_by_name": "Luz",
+    "saved_at": "2027-01-15T17:00:00.000000+00:00",
+    "payload": {
+     "doses": {
+      "a": {
+       "state": "TAKEN",
+       "time": "08:05"
+      },
+      "b": {
+       "state": "TAKEN",
+       "time": "08:05"
+      },
+      "d": {
+       "state": "TAKEN",
+       "time": "12:02"
+      }
+     },
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 121,
+       "diastolic": 79,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "water": {
+      "opening_ml": 2000,
+      "closing_ml": null,
+      "refills_left_ml": [],
+      "other_ml": null,
+      "other_text": ""
+     },
+     "urine": {
+      "voids": [
+       {
+        "fill": "FULL",
+        "time": "07:00"
+       },
+       {
+        "fill": "HALF",
+        "time": null
+       }
+      ],
+      "elsewhere": null
+     },
+     "meals": {
+      "BREAKFAST": "Pan"
+     },
+     "weight_g": 70500
+    },
+    "doses": [
+     {
+      "item_id": "a",
+      "name": "Pastilla a",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "TAKEN",
+      "time": "08:05",
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "b",
+      "name": "Pastilla b",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "TAKEN",
+      "time": "08:05",
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "c",
+      "name": "Pastilla c",
+      "dose": "1 tableta",
+      "moment": "BREAKFAST",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": "Llamar antes de darla tarde.",
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "d",
+      "name": "Pastilla d",
+      "dose": "1 tableta",
+      "moment": "MIDDAY",
+      "state": "TAKEN",
+      "time": "12:02",
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "e",
+      "name": "Pastilla e",
+      "dose": "1 tableta",
+      "moment": "LUNCH",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "f",
+      "name": "Pastilla f",
+      "dose": "1 tableta",
+      "moment": "EVENING_18",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "g",
+      "name": "Pastilla g",
+      "dose": "1 tableta",
+      "moment": "DINNER",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "h",
+      "name": "Pastilla h",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "i",
+      "name": "Pastilla i",
+      "dose": "1 tableta",
+      "moment": "NIGHT",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": null,
+      "in_current_plan": true
+     },
+     {
+      "item_id": "x",
+      "name": "Medicina x",
+      "dose": "1 dosis",
+      "moment": "NOT_DAILY",
+      "state": "UNMARKED",
+      "time": null,
+      "missed_instruction": null,
+      "stopped": false,
+      "last_taken_on": "2027-01-08",
+      "in_current_plan": true
+     }
+    ],
+    "other_pills": [],
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ],
+    "weight_g": 70500,
+    "water": {
+     "opening_ml": 2000,
+     "closing_ml": null,
+     "refills_left_ml": [],
+     "other_ml": null,
+     "other_text": "",
+     "total": {
+      "ml": null,
+      "status": "INCOMPLETE"
+     }
+    },
+    "urine": {
+     "voids": [
+      {
+       "fill": "FULL",
+       "time": "07:00"
+      },
+      {
+       "fill": "HALF",
+       "time": null
+      }
+     ],
+     "elsewhere": null,
+     "total": {
+      "ml": 750,
+      "count": 2,
+      "status": "COMPLETE"
+     }
+    },
+    "meals": {
+     "BREAKFAST": "Pan"
+    },
+    "symptoms": null,
+    "alerts": [],
+    "plan_version": 2,
+    "plan_changed": false
+   },
+   "latest_labs": [
+    {
+     "key": "00000000-0000-4000-8000-000000000008",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-12T02:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "alerts": [
+      {
+       "code": "CALL_DOCTOR",
+       "field": "POTASSIUM"
+      }
+     ],
+     "payload": {
+      "taken_on": "2027-01-11",
+      "lab_name": "Laboratorio de ejemplo",
+      "results": [
+       {
+        "test": "POTASSIUM",
+        "label": null,
+        "value_text": "5,9",
+        "unit": "mmol/L",
+        "ref_low": "3.5",
+        "ref_high": "5.1",
+        "checked": true
+       },
+       {
+        "test": "CREATININE",
+        "label": null,
+        "value_text": "1,0",
+        "unit": "mg/dL",
+        "ref_low": "0.7",
+        "ref_high": "1.3",
+        "checked": true
+       },
+       {
+        "test": "UREA",
+        "label": null,
+        "value_text": "32",
+        "unit": "mg/dL",
+        "ref_low": "15",
+        "ref_high": "45",
+        "checked": true
+       },
+       {
+        "test": "HEMOGLOBIN",
+        "label": null,
+        "value_text": "13,8",
+        "unit": "g/dL",
+        "ref_low": "12",
+        "ref_high": "17",
+        "checked": true
+       }
+      ],
+      "withdrawn": false
+     }
+    },
+    {
+     "key": "00000000-0000-4000-8000-000000000003",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-04T13:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "alerts": [
+      {
+       "code": "ASK_SPECIALIST",
+       "field": "SODIUM"
+      }
+     ],
+     "payload": {
+      "taken_on": "2026-12-07",
+      "lab_name": "Laboratorio de ejemplo",
+      "results": [
+       {
+        "test": "POTASSIUM",
+        "label": null,
+        "value_text": "5,1",
+        "unit": "mmol/L",
+        "ref_low": "3.5",
+        "ref_high": "5.1",
+        "checked": true
+       },
+       {
+        "test": "SODIUM",
+        "label": null,
+        "value_text": "150",
+        "unit": "mmol/L",
+        "ref_low": "135",
+        "ref_high": "145",
+        "checked": true
+       },
+       {
+        "test": "CREATININE",
+        "label": null,
+        "value_text": "1,0",
+        "unit": "mg/dL",
+        "ref_low": "0.7",
+        "ref_high": "1.3",
+        "checked": true
+       },
+       {
+        "test": "OTHER",
+        "label": "Prueba x",
+        "value_text": "<0,5",
+        "unit": "mg/L",
+        "ref_low": null,
+        "ref_high": "5",
+        "checked": false
+       }
+      ],
+      "withdrawn": false
+     }
+    },
+    {
+     "key": "00000000-0000-4000-8000-000000000002",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-04T13:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "alerts": [],
+     "payload": {
+      "taken_on": "2026-11-09",
+      "lab_name": "Laboratorio de ejemplo",
+      "results": [
+       {
+        "test": "POTASSIUM",
+        "label": null,
+        "value_text": "5,0",
+        "unit": "mmol/L",
+        "ref_low": "3.5",
+        "ref_high": "5.1",
+        "checked": true
+       },
+       {
+        "test": "SODIUM",
+        "label": null,
+        "value_text": "140",
+        "unit": "mmol/L",
+        "ref_low": "135",
+        "ref_high": "145",
+        "checked": true
+       },
+       {
+        "test": "CALCIUM",
+        "label": null,
+        "value_text": "9,5",
+        "unit": "mg/dL",
+        "ref_low": "8.5",
+        "ref_high": "10.5",
+        "checked": true
+       },
+       {
+        "test": "PHOSPHORUS",
+        "label": null,
+        "value_text": "3,5",
+        "unit": "mg/dL",
+        "ref_low": "2.5",
+        "ref_high": "4.5",
+        "checked": true
+       }
+      ],
+      "withdrawn": false
+     }
+    }
+   ],
+   "open_lab_calls": [
+    {
+     "key": "00000000-0000-4000-8000-000000000008",
+     "taken_on": "2027-01-11",
+     "test": "POTASSIUM",
+     "label": null,
+     "value_text": "5,9",
+     "unit": "mmol/L"
+    }
+   ],
+   "next_appointment": {
+    "key": "00000000-0000-4000-8000-000000000005",
+    "version": 1,
+    "plan_version": null,
+    "saved_by": "PSN-00002",
+    "saved_by_name": "Luz",
+    "saved_at": "2027-01-04T13:00:00.000000+00:00",
+    "source": "AGENT_CHAT",
+    "payload": {
+     "on": "2027-01-20",
+     "time": "09:00",
+     "doctor": "Dr X",
+     "place": "Consultorio 1",
+     "questions": "¿Qué hago si olvido una pastilla?",
+     "withdrawn": false
+    }
+   },
+   "latest_notes": [
+    {
+     "key": "00000000-0000-4000-8000-000000000007",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-04T13:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "payload": {
+      "on": "2027-01-04",
+      "doctor": null,
+      "text": "Otra nota de ejemplo.",
+      "withdrawn": false
+     }
+    },
+    {
+     "key": "00000000-0000-4000-8000-000000000006",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-04T13:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "payload": {
+      "on": "2026-12-10",
+      "doctor": "Dr X",
+      "text": "Nota de ejemplo.",
+      "withdrawn": false
+     }
+    }
+   ],
+   "targets": {
+    "key": "current",
+    "version": 1,
+    "plan_version": null,
+    "saved_by": "PSN-00002",
+    "saved_by_name": "Luz",
+    "saved_at": "2027-01-04T13:00:00.000000+00:00",
+    "source": "AGENT_CHAT",
+    "payload": {
+     "set_by": "Dr X",
+     "set_on": "2027-01-04",
+     "water_ml": null,
+     "bp_call_above": {
+      "systolic": 150,
+      "diastolic": 95
+     },
+     "bp_call_below": null,
+     "lab_call": [
+      {
+       "test": "POTASSIUM",
+       "unit": "mmol/L",
+       "above": "5.5",
+       "below": null
+      }
+     ],
+     "foods": {
+      "allowed": [
+       "Alimento a"
+      ],
+      "limited": [
+       "Alimento b"
+      ],
+      "avoid": [
+       "Alimento c"
+      ]
+     },
+     "doctor_phone": "000 111 222",
+     "emergency_phone": "000"
+    }
+   },
+   "settings": {
+    "key": "current",
+    "version": 1,
+    "plan_version": null,
+    "saved_by": "PSN-00002",
+    "saved_by_name": "Luz",
+    "saved_at": "2027-01-04T13:00:00.000000+00:00",
+    "source": "APP_FORM",
+    "payload": {
+     "timezone": "America/Bogota",
+     "water_bottle_ml": 2000,
+     "urine_bottle_ml": 500,
+     "profile": {
+      "kind": "CARE",
+      "label": "Una condición de ejemplo",
+      "doctor": "el médico de cabecera",
+      "due_date": null,
+      "sections": [
+       "WATER",
+       "URINE",
+       "MEALS",
+       "LIMITS",
+       "EXPLANATION"
+      ]
+     },
+     "people": [
+      {
+       "person_id": "PSN-00001",
+       "name": "Persona a"
+      },
+      {
+       "person_id": "PSN-00002",
+       "name": "Luz"
+      }
+     ],
+     "moment_times": {
+      "BREAKFAST": "08:00",
+      "MIDDAY": "12:00",
+      "LUNCH": "13:00",
+      "EVENING_18": "18:00",
+      "DINNER": "20:00",
+      "NIGHT": "22:00"
+     }
+    }
+   },
+   "missing_limits": [
+    "WATER"
+   ]
+  },
+  "day": {
+   "date": "2027-01-15",
+   "version": 1,
+   "saved_by": "PSN-00002",
+   "saved_by_name": "Luz",
+   "saved_at": "2027-01-15T17:00:00.000000+00:00",
+   "payload": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "b": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "d": {
+      "state": "TAKEN",
+      "time": "12:02"
+     }
+    },
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ],
+    "water": {
+     "opening_ml": 2000,
+     "closing_ml": null,
+     "refills_left_ml": [],
+     "other_ml": null,
+     "other_text": ""
+    },
+    "urine": {
+     "voids": [
+      {
+       "fill": "FULL",
+       "time": "07:00"
+      },
+      {
+       "fill": "HALF",
+       "time": null
+      }
+     ],
+     "elsewhere": null
+    },
+    "meals": {
+     "BREAKFAST": "Pan"
+    },
+    "weight_g": 70500
+   },
+   "doses": [
+    {
+     "item_id": "a",
+     "name": "Pastilla a",
+     "dose": "1 tableta",
+     "moment": "BREAKFAST",
+     "state": "TAKEN",
+     "time": "08:05",
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "b",
+     "name": "Pastilla b",
+     "dose": "1 tableta",
+     "moment": "BREAKFAST",
+     "state": "TAKEN",
+     "time": "08:05",
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "c",
+     "name": "Pastilla c",
+     "dose": "1 tableta",
+     "moment": "BREAKFAST",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": "Llamar antes de darla tarde.",
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "d",
+     "name": "Pastilla d",
+     "dose": "1 tableta",
+     "moment": "MIDDAY",
+     "state": "TAKEN",
+     "time": "12:02",
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "e",
+     "name": "Pastilla e",
+     "dose": "1 tableta",
+     "moment": "LUNCH",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "f",
+     "name": "Pastilla f",
+     "dose": "1 tableta",
+     "moment": "EVENING_18",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "g",
+     "name": "Pastilla g",
+     "dose": "1 tableta",
+     "moment": "DINNER",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "h",
+     "name": "Pastilla h",
+     "dose": "1 tableta",
+     "moment": "NIGHT",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "i",
+     "name": "Pastilla i",
+     "dose": "1 tableta",
+     "moment": "NIGHT",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "x",
+     "name": "Medicina x",
+     "dose": "1 dosis",
+     "moment": "NOT_DAILY",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": "2027-01-08",
+     "in_current_plan": true
+    }
+   ],
+   "other_pills": [],
+   "bp": [
+    {
+     "moment": "MORNING",
+     "systolic": 121,
+     "diastolic": 79,
+     "pulse": 70,
+     "time": "08:10"
+    }
+   ],
+   "weight_g": 70500,
+   "water": {
+    "opening_ml": 2000,
+    "closing_ml": null,
+    "refills_left_ml": [],
+    "other_ml": null,
+    "other_text": "",
+    "total": {
+     "ml": null,
+     "status": "INCOMPLETE"
+    }
+   },
+   "urine": {
+    "voids": [
+     {
+      "fill": "FULL",
+      "time": "07:00"
+     },
+     {
+      "fill": "HALF",
+      "time": null
+     }
+    ],
+    "elsewhere": null,
+    "total": {
+     "ml": 750,
+     "count": 2,
+     "status": "COMPLETE"
+    }
+   },
+   "meals": {
+    "BREAKFAST": "Pan"
+   },
+   "symptoms": null,
+   "alerts": [],
+   "plan_version": 2,
+   "plan_changed": false
+  },
+  "days": {
+   "days": [
+    {
+     "date": "2027-01-09",
+     "version": 1,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-10T02:00:00.000000+00:00",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "b": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "c": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "d": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "e": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "f": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "g": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "h": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "z": {
+        "state": "TAKEN",
+        "time": null
+       }
+      },
+      "bp": [
+       {
+        "moment": "MORNING",
+        "systolic": 121,
+        "diastolic": 79,
+        "pulse": 70,
+        "time": "08:10"
+       }
+      ],
+      "water": {
+       "opening_ml": 2000,
+       "closing_ml": 500,
+       "refills_left_ml": [],
+       "other_ml": null,
+       "other_text": ""
+      },
+      "urine": {
+       "voids": [
+        {
+         "fill": "FULL",
+         "time": null
+        },
+        {
+         "fill": "HALF",
+         "time": null
+        },
+        {
+         "fill": "THREE_QUARTERS",
+         "time": null
+        }
+       ],
+       "elsewhere": null
+      },
+      "meals": {
+       "BREAKFAST": "Pan",
+       "LUNCH": "Arroz",
+       "DINNER": "Sopa"
+      }
+     },
+     "doses": [
+      {
+       "item_id": "a",
+       "name": "Pastilla a",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "b",
+       "name": "Pastilla b",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "c",
+       "name": "Pastilla c",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": "Llamar antes de darla tarde.",
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "d",
+       "name": "Pastilla d",
+       "dose": "1 tableta",
+       "moment": "MIDDAY",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "e",
+       "name": "Pastilla e",
+       "dose": "1 tableta",
+       "moment": "LUNCH",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "f",
+       "name": "Pastilla f",
+       "dose": "1 tableta",
+       "moment": "EVENING_18",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "g",
+       "name": "Pastilla g",
+       "dose": "1 tableta",
+       "moment": "DINNER",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "h",
+       "name": "Pastilla h",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "z",
+       "name": "Pastilla z",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": false
+      },
+      {
+       "item_id": "x",
+       "name": "Medicina x",
+       "dose": "1 dosis",
+       "moment": "NOT_DAILY",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": "2027-01-08",
+       "in_current_plan": true
+      }
+     ],
+     "other_pills": [],
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 121,
+       "diastolic": 79,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "weight_g": null,
+     "water": {
+      "opening_ml": 2000,
+      "closing_ml": 500,
+      "refills_left_ml": [],
+      "other_ml": null,
+      "other_text": "",
+      "total": {
+       "ml": 1500,
+       "status": "COMPLETE"
+      }
+     },
+     "urine": {
+      "voids": [
+       {
+        "fill": "FULL",
+        "time": null
+       },
+       {
+        "fill": "HALF",
+        "time": null
+       },
+       {
+        "fill": "THREE_QUARTERS",
+        "time": null
+       }
+      ],
+      "elsewhere": null,
+      "total": {
+       "ml": 1125,
+       "count": 3,
+       "status": "COMPLETE"
+      }
+     },
+     "meals": {
+      "BREAKFAST": "Pan",
+      "LUNCH": "Arroz",
+      "DINNER": "Sopa"
+     },
+     "symptoms": null,
+     "alerts": [],
+     "plan_version": 1,
+     "plan_changed": false
+    },
+    {
+     "date": "2027-01-10",
+     "version": 1,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-11T02:00:00.000000+00:00",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "b": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "c": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "d": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "e": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "f": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "g": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "h": {
+        "state": "TAKEN",
+        "time": null
+       }
+      },
+      "bp": [
+       {
+        "moment": "MORNING",
+        "systolic": 119,
+        "diastolic": 78,
+        "pulse": 70,
+        "time": "08:10"
+       }
+      ],
+      "water": {
+       "opening_ml": 2000,
+       "closing_ml": 800,
+       "refills_left_ml": [],
+       "other_ml": null,
+       "other_text": ""
+      },
+      "urine": {
+       "voids": [
+        {
+         "fill": "FULL",
+         "time": null
+        },
+        {
+         "fill": "HALF",
+         "time": null
+        },
+        {
+         "fill": "THREE_QUARTERS",
+         "time": null
+        }
+       ],
+       "elsewhere": null
+      },
+      "meals": {
+       "BREAKFAST": "Pan",
+       "LUNCH": "Arroz",
+       "DINNER": "Sopa"
+      }
+     },
+     "doses": [
+      {
+       "item_id": "a",
+       "name": "Pastilla a",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "b",
+       "name": "Pastilla b",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "c",
+       "name": "Pastilla c",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": "Llamar antes de darla tarde.",
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "d",
+       "name": "Pastilla d",
+       "dose": "1 tableta",
+       "moment": "MIDDAY",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "e",
+       "name": "Pastilla e",
+       "dose": "1 tableta",
+       "moment": "LUNCH",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "f",
+       "name": "Pastilla f",
+       "dose": "1 tableta",
+       "moment": "EVENING_18",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "g",
+       "name": "Pastilla g",
+       "dose": "1 tableta",
+       "moment": "DINNER",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "h",
+       "name": "Pastilla h",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "z",
+       "name": "Pastilla z",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": false
+      },
+      {
+       "item_id": "x",
+       "name": "Medicina x",
+       "dose": "1 dosis",
+       "moment": "NOT_DAILY",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": "2027-01-08",
+       "in_current_plan": true
+      }
+     ],
+     "other_pills": [],
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 119,
+       "diastolic": 78,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "weight_g": null,
+     "water": {
+      "opening_ml": 2000,
+      "closing_ml": 800,
+      "refills_left_ml": [],
+      "other_ml": null,
+      "other_text": "",
+      "total": {
+       "ml": 1200,
+       "status": "COMPLETE"
+      }
+     },
+     "urine": {
+      "voids": [
+       {
+        "fill": "FULL",
+        "time": null
+       },
+       {
+        "fill": "HALF",
+        "time": null
+       },
+       {
+        "fill": "THREE_QUARTERS",
+        "time": null
+       }
+      ],
+      "elsewhere": null,
+      "total": {
+       "ml": 1125,
+       "count": 3,
+       "status": "COMPLETE"
+      }
+     },
+     "meals": {
+      "BREAKFAST": "Pan",
+      "LUNCH": "Arroz",
+      "DINNER": "Sopa"
+     },
+     "symptoms": null,
+     "alerts": [],
+     "plan_version": 1,
+     "plan_changed": false
+    },
+    {
+     "date": "2027-01-11",
+     "version": 1,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-12T02:00:00.000000+00:00",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "b": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "c": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "d": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "e": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "f": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "g": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "h": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "z": {
+        "state": "TAKEN",
+        "time": null
+       }
+      },
+      "bp": [
+       {
+        "moment": "MORNING",
+        "systolic": 123,
+        "diastolic": 80,
+        "pulse": 70,
+        "time": "08:10"
+       }
+      ],
+      "water": {
+       "opening_ml": 2000,
+       "closing_ml": 1500,
+       "refills_left_ml": [
+        500
+       ],
+       "other_ml": 200,
+       "other_text": "Jugo"
+      },
+      "urine": {
+       "voids": [
+        {
+         "fill": "FULL",
+         "time": null
+        },
+        {
+         "fill": "HALF",
+         "time": null
+        },
+        {
+         "fill": "THREE_QUARTERS",
+         "time": null
+        }
+       ],
+       "elsewhere": null
+      },
+      "meals": {
+       "BREAKFAST": "Pan",
+       "LUNCH": "Arroz",
+       "DINNER": "Sopa"
+      }
+     },
+     "doses": [
+      {
+       "item_id": "a",
+       "name": "Pastilla a",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "b",
+       "name": "Pastilla b",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "c",
+       "name": "Pastilla c",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": "Llamar antes de darla tarde.",
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "d",
+       "name": "Pastilla d",
+       "dose": "1 tableta",
+       "moment": "MIDDAY",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "e",
+       "name": "Pastilla e",
+       "dose": "1 tableta",
+       "moment": "LUNCH",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "f",
+       "name": "Pastilla f",
+       "dose": "1 tableta",
+       "moment": "EVENING_18",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "g",
+       "name": "Pastilla g",
+       "dose": "1 tableta",
+       "moment": "DINNER",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "h",
+       "name": "Pastilla h",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "z",
+       "name": "Pastilla z",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": false
+      },
+      {
+       "item_id": "x",
+       "name": "Medicina x",
+       "dose": "1 dosis",
+       "moment": "NOT_DAILY",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": "2027-01-08",
+       "in_current_plan": true
+      }
+     ],
+     "other_pills": [],
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 123,
+       "diastolic": 80,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "weight_g": null,
+     "water": {
+      "opening_ml": 2000,
+      "closing_ml": 1500,
+      "refills_left_ml": [
+       500
+      ],
+      "other_ml": 200,
+      "other_text": "Jugo",
+      "total": {
+       "ml": 2200,
+       "status": "COMPLETE"
+      }
+     },
+     "urine": {
+      "voids": [
+       {
+        "fill": "FULL",
+        "time": null
+       },
+       {
+        "fill": "HALF",
+        "time": null
+       },
+       {
+        "fill": "THREE_QUARTERS",
+        "time": null
+       }
+      ],
+      "elsewhere": null,
+      "total": {
+       "ml": 1125,
+       "count": 3,
+       "status": "COMPLETE"
+      }
+     },
+     "meals": {
+      "BREAKFAST": "Pan",
+      "LUNCH": "Arroz",
+      "DINNER": "Sopa"
+     },
+     "symptoms": null,
+     "alerts": [],
+     "plan_version": 1,
+     "plan_changed": false
+    },
+    {
+     "date": "2027-01-12",
+     "version": 1,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-13T02:00:00.000000+00:00",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "b": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "c": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "d": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "e": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "f": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "g": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "h": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "i": {
+        "state": "TAKEN",
+        "time": null
+       }
+      },
+      "bp": [
+       {
+        "moment": "MORNING",
+        "systolic": 122,
+        "diastolic": 80,
+        "pulse": 70,
+        "time": "08:10"
+       }
+      ],
+      "water": {
+       "opening_ml": 2000,
+       "closing_ml": 600,
+       "refills_left_ml": [],
+       "other_ml": null,
+       "other_text": ""
+      },
+      "urine": {
+       "voids": [
+        {
+         "fill": "FULL",
+         "time": null
+        },
+        {
+         "fill": "QUARTER",
+         "time": null
+        }
+       ],
+       "elsewhere": 1
+      },
+      "meals": {
+       "BREAKFAST": "Pan",
+       "LUNCH": "Arroz",
+       "DINNER": "Sopa"
+      }
+     },
+     "doses": [
+      {
+       "item_id": "a",
+       "name": "Pastilla a",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "b",
+       "name": "Pastilla b",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "c",
+       "name": "Pastilla c",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": "Llamar antes de darla tarde.",
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "d",
+       "name": "Pastilla d",
+       "dose": "1 tableta",
+       "moment": "MIDDAY",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "e",
+       "name": "Pastilla e",
+       "dose": "1 tableta",
+       "moment": "LUNCH",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "f",
+       "name": "Pastilla f",
+       "dose": "1 tableta",
+       "moment": "EVENING_18",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "g",
+       "name": "Pastilla g",
+       "dose": "1 tableta",
+       "moment": "DINNER",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "h",
+       "name": "Pastilla h",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "i",
+       "name": "Pastilla i",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "x",
+       "name": "Medicina x",
+       "dose": "1 dosis",
+       "moment": "NOT_DAILY",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": "2027-01-08",
+       "in_current_plan": true
+      }
+     ],
+     "other_pills": [
+      {
+       "item_id": "z",
+       "name": "Pastilla z",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "in_current_plan": false
+      }
+     ],
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 122,
+       "diastolic": 80,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "weight_g": null,
+     "water": {
+      "opening_ml": 2000,
+      "closing_ml": 600,
+      "refills_left_ml": [],
+      "other_ml": null,
+      "other_text": "",
+      "total": {
+       "ml": 1400,
+       "status": "COMPLETE"
+      }
+     },
+     "urine": {
+      "voids": [
+       {
+        "fill": "FULL",
+        "time": null
+       },
+       {
+        "fill": "QUARTER",
+        "time": null
+       }
+      ],
+      "elsewhere": 1,
+      "total": {
+       "ml": 625,
+       "count": 3,
+       "status": "PARTIAL"
+      }
+     },
+     "meals": {
+      "BREAKFAST": "Pan",
+      "LUNCH": "Arroz",
+      "DINNER": "Sopa"
+     },
+     "symptoms": null,
+     "alerts": [],
+     "plan_version": 2,
+     "plan_changed": true
+    },
+    {
+     "date": "2027-01-13",
+     "version": 1,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-14T02:00:00.000000+00:00",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "b": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "c": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "d": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "e": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "f": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "g": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "i": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "h": {
+        "state": "SKIPPED",
+        "time": null
+       }
+      },
+      "bp": [
+       {
+        "moment": "MORNING",
+        "systolic": 121,
+        "diastolic": 79,
+        "pulse": 70,
+        "time": "08:10"
+       },
+       {
+        "moment": "NIGHT",
+        "systolic": 118,
+        "diastolic": 77,
+        "pulse": 70,
+        "time": "21:30"
+       }
+      ],
+      "water": {
+       "opening_ml": 2000,
+       "closing_ml": 500,
+       "refills_left_ml": [],
+       "other_ml": null,
+       "other_text": ""
+      },
+      "urine": {
+       "voids": [
+        {
+         "fill": "FULL",
+         "time": null
+        },
+        {
+         "fill": "HALF",
+         "time": null
+        },
+        {
+         "fill": "THREE_QUARTERS",
+         "time": null
+        }
+       ],
+       "elsewhere": null
+      },
+      "meals": {
+       "BREAKFAST": "Pan",
+       "LUNCH": "Arroz",
+       "DINNER": "Sopa"
+      }
+     },
+     "doses": [
+      {
+       "item_id": "a",
+       "name": "Pastilla a",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "b",
+       "name": "Pastilla b",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "c",
+       "name": "Pastilla c",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": "Llamar antes de darla tarde.",
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "d",
+       "name": "Pastilla d",
+       "dose": "1 tableta",
+       "moment": "MIDDAY",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "e",
+       "name": "Pastilla e",
+       "dose": "1 tableta",
+       "moment": "LUNCH",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "f",
+       "name": "Pastilla f",
+       "dose": "1 tableta",
+       "moment": "EVENING_18",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "g",
+       "name": "Pastilla g",
+       "dose": "1 tableta",
+       "moment": "DINNER",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "h",
+       "name": "Pastilla h",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "SKIPPED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "i",
+       "name": "Pastilla i",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "x",
+       "name": "Medicina x",
+       "dose": "1 dosis",
+       "moment": "NOT_DAILY",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": "2027-01-08",
+       "in_current_plan": true
+      }
+     ],
+     "other_pills": [],
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 121,
+       "diastolic": 79,
+       "pulse": 70,
+       "time": "08:10"
+      },
+      {
+       "moment": "NIGHT",
+       "systolic": 118,
+       "diastolic": 77,
+       "pulse": 70,
+       "time": "21:30"
+      }
+     ],
+     "weight_g": null,
+     "water": {
+      "opening_ml": 2000,
+      "closing_ml": 500,
+      "refills_left_ml": [],
+      "other_ml": null,
+      "other_text": "",
+      "total": {
+       "ml": 1500,
+       "status": "COMPLETE"
+      }
+     },
+     "urine": {
+      "voids": [
+       {
+        "fill": "FULL",
+        "time": null
+       },
+       {
+        "fill": "HALF",
+        "time": null
+       },
+       {
+        "fill": "THREE_QUARTERS",
+        "time": null
+       }
+      ],
+      "elsewhere": null,
+      "total": {
+       "ml": 1125,
+       "count": 3,
+       "status": "COMPLETE"
+      }
+     },
+     "meals": {
+      "BREAKFAST": "Pan",
+      "LUNCH": "Arroz",
+      "DINNER": "Sopa"
+     },
+     "symptoms": null,
+     "alerts": [],
+     "plan_version": 2,
+     "plan_changed": false
+    },
+    {
+     "date": "2027-01-14",
+     "version": 1,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-15T02:00:00.000000+00:00",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "b": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "d": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "e": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "f": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "g": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "h": {
+        "state": "TAKEN",
+        "time": null
+       },
+       "i": {
+        "state": "TAKEN",
+        "time": null
+       }
+      },
+      "bp": [
+       {
+        "moment": "MORNING",
+        "systolic": 120,
+        "diastolic": 78,
+        "pulse": 70,
+        "time": "08:10"
+       }
+      ],
+      "water": {
+       "opening_ml": 2000,
+       "closing_ml": 700,
+       "refills_left_ml": [],
+       "other_ml": null,
+       "other_text": ""
+      },
+      "urine": {
+       "voids": [
+        {
+         "fill": "FULL",
+         "time": null
+        },
+        {
+         "fill": "HALF",
+         "time": null
+        },
+        {
+         "fill": "THREE_QUARTERS",
+         "time": null
+        }
+       ],
+       "elsewhere": null
+      },
+      "meals": {
+       "BREAKFAST": "Pan",
+       "LUNCH": "Arroz",
+       "DINNER": "Sopa"
+      },
+      "symptoms": {
+       "flags": [
+        "SWELLING",
+        "DIZZINESS"
+       ],
+       "text": "Por la tarde"
+      }
+     },
+     "doses": [
+      {
+       "item_id": "a",
+       "name": "Pastilla a",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "b",
+       "name": "Pastilla b",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "c",
+       "name": "Pastilla c",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": "Llamar antes de darla tarde.",
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "d",
+       "name": "Pastilla d",
+       "dose": "1 tableta",
+       "moment": "MIDDAY",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "e",
+       "name": "Pastilla e",
+       "dose": "1 tableta",
+       "moment": "LUNCH",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "f",
+       "name": "Pastilla f",
+       "dose": "1 tableta",
+       "moment": "EVENING_18",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "g",
+       "name": "Pastilla g",
+       "dose": "1 tableta",
+       "moment": "DINNER",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "h",
+       "name": "Pastilla h",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "i",
+       "name": "Pastilla i",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "TAKEN",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "x",
+       "name": "Medicina x",
+       "dose": "1 dosis",
+       "moment": "NOT_DAILY",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": "2027-01-08",
+       "in_current_plan": true
+      }
+     ],
+     "other_pills": [],
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 120,
+       "diastolic": 78,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "weight_g": null,
+     "water": {
+      "opening_ml": 2000,
+      "closing_ml": 700,
+      "refills_left_ml": [],
+      "other_ml": null,
+      "other_text": "",
+      "total": {
+       "ml": 1300,
+       "status": "COMPLETE"
+      }
+     },
+     "urine": {
+      "voids": [
+       {
+        "fill": "FULL",
+        "time": null
+       },
+       {
+        "fill": "HALF",
+        "time": null
+       },
+       {
+        "fill": "THREE_QUARTERS",
+        "time": null
+       }
+      ],
+      "elsewhere": null,
+      "total": {
+       "ml": 1125,
+       "count": 3,
+       "status": "COMPLETE"
+      }
+     },
+     "meals": {
+      "BREAKFAST": "Pan",
+      "LUNCH": "Arroz",
+      "DINNER": "Sopa"
+     },
+     "symptoms": {
+      "flags": [
+       "SWELLING",
+       "DIZZINESS"
+      ],
+      "text": "Por la tarde"
+     },
+     "alerts": [],
+     "plan_version": 2,
+     "plan_changed": false
+    },
+    {
+     "date": "2027-01-15",
+     "version": 1,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-15T17:00:00.000000+00:00",
+     "payload": {
+      "doses": {
+       "a": {
+        "state": "TAKEN",
+        "time": "08:05"
+       },
+       "b": {
+        "state": "TAKEN",
+        "time": "08:05"
+       },
+       "d": {
+        "state": "TAKEN",
+        "time": "12:02"
+       }
+      },
+      "bp": [
+       {
+        "moment": "MORNING",
+        "systolic": 121,
+        "diastolic": 79,
+        "pulse": 70,
+        "time": "08:10"
+       }
+      ],
+      "water": {
+       "opening_ml": 2000,
+       "closing_ml": null,
+       "refills_left_ml": [],
+       "other_ml": null,
+       "other_text": ""
+      },
+      "urine": {
+       "voids": [
+        {
+         "fill": "FULL",
+         "time": "07:00"
+        },
+        {
+         "fill": "HALF",
+         "time": null
+        }
+       ],
+       "elsewhere": null
+      },
+      "meals": {
+       "BREAKFAST": "Pan"
+      },
+      "weight_g": 70500
+     },
+     "doses": [
+      {
+       "item_id": "a",
+       "name": "Pastilla a",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": "08:05",
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "b",
+       "name": "Pastilla b",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "TAKEN",
+       "time": "08:05",
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "c",
+       "name": "Pastilla c",
+       "dose": "1 tableta",
+       "moment": "BREAKFAST",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": "Llamar antes de darla tarde.",
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "d",
+       "name": "Pastilla d",
+       "dose": "1 tableta",
+       "moment": "MIDDAY",
+       "state": "TAKEN",
+       "time": "12:02",
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "e",
+       "name": "Pastilla e",
+       "dose": "1 tableta",
+       "moment": "LUNCH",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "f",
+       "name": "Pastilla f",
+       "dose": "1 tableta",
+       "moment": "EVENING_18",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "g",
+       "name": "Pastilla g",
+       "dose": "1 tableta",
+       "moment": "DINNER",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "h",
+       "name": "Pastilla h",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "i",
+       "name": "Pastilla i",
+       "dose": "1 tableta",
+       "moment": "NIGHT",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": null,
+       "in_current_plan": true
+      },
+      {
+       "item_id": "x",
+       "name": "Medicina x",
+       "dose": "1 dosis",
+       "moment": "NOT_DAILY",
+       "state": "UNMARKED",
+       "time": null,
+       "missed_instruction": null,
+       "stopped": false,
+       "last_taken_on": "2027-01-08",
+       "in_current_plan": true
+      }
+     ],
+     "other_pills": [],
+     "bp": [
+      {
+       "moment": "MORNING",
+       "systolic": 121,
+       "diastolic": 79,
+       "pulse": 70,
+       "time": "08:10"
+      }
+     ],
+     "weight_g": 70500,
+     "water": {
+      "opening_ml": 2000,
+      "closing_ml": null,
+      "refills_left_ml": [],
+      "other_ml": null,
+      "other_text": "",
+      "total": {
+       "ml": null,
+       "status": "INCOMPLETE"
+      }
+     },
+     "urine": {
+      "voids": [
+       {
+        "fill": "FULL",
+        "time": "07:00"
+       },
+       {
+        "fill": "HALF",
+        "time": null
+       }
+      ],
+      "elsewhere": null,
+      "total": {
+       "ml": 750,
+       "count": 2,
+       "status": "COMPLETE"
+      }
+     },
+     "meals": {
+      "BREAKFAST": "Pan"
+     },
+     "symptoms": null,
+     "alerts": [],
+     "plan_version": 2,
+     "plan_changed": false
+    }
+   ]
+  },
+  "labs": {
+   "records": [
+    {
+     "key": "00000000-0000-4000-8000-000000000001",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-04T13:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "alerts": [],
+     "payload": {
+      "taken_on": "2026-10-05",
+      "lab_name": "Laboratorio de ejemplo",
+      "results": [
+       {
+        "test": "POTASSIUM",
+        "label": null,
+        "value_text": "4,8",
+        "unit": "mmol/L",
+        "ref_low": "3.5",
+        "ref_high": "5.1",
+        "checked": true
+       },
+       {
+        "test": "CREATININE",
+        "label": null,
+        "value_text": "1,0",
+        "unit": "mg/dL",
+        "ref_low": "0.7",
+        "ref_high": "1.3",
+        "checked": true
+       },
+       {
+        "test": "UREA",
+        "label": null,
+        "value_text": "30",
+        "unit": "mg/dL",
+        "ref_low": "15",
+        "ref_high": "45",
+        "checked": true
+       },
+       {
+        "test": "HEMOGLOBIN",
+        "label": null,
+        "value_text": "14,0",
+        "unit": "g/dL",
+        "ref_low": "12",
+        "ref_high": "17",
+        "checked": true
+       }
+      ],
+      "withdrawn": false
+     }
+    },
+    {
+     "key": "00000000-0000-4000-8000-000000000002",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-04T13:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "alerts": [],
+     "payload": {
+      "taken_on": "2026-11-09",
+      "lab_name": "Laboratorio de ejemplo",
+      "results": [
+       {
+        "test": "POTASSIUM",
+        "label": null,
+        "value_text": "5,0",
+        "unit": "mmol/L",
+        "ref_low": "3.5",
+        "ref_high": "5.1",
+        "checked": true
+       },
+       {
+        "test": "SODIUM",
+        "label": null,
+        "value_text": "140",
+        "unit": "mmol/L",
+        "ref_low": "135",
+        "ref_high": "145",
+        "checked": true
+       },
+       {
+        "test": "CALCIUM",
+        "label": null,
+        "value_text": "9,5",
+        "unit": "mg/dL",
+        "ref_low": "8.5",
+        "ref_high": "10.5",
+        "checked": true
+       },
+       {
+        "test": "PHOSPHORUS",
+        "label": null,
+        "value_text": "3,5",
+        "unit": "mg/dL",
+        "ref_low": "2.5",
+        "ref_high": "4.5",
+        "checked": true
+       }
+      ],
+      "withdrawn": false
+     }
+    },
+    {
+     "key": "00000000-0000-4000-8000-000000000003",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-04T13:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "alerts": [
+      {
+       "code": "ASK_SPECIALIST",
+       "field": "SODIUM"
+      }
+     ],
+     "payload": {
+      "taken_on": "2026-12-07",
+      "lab_name": "Laboratorio de ejemplo",
+      "results": [
+       {
+        "test": "POTASSIUM",
+        "label": null,
+        "value_text": "5,1",
+        "unit": "mmol/L",
+        "ref_low": "3.5",
+        "ref_high": "5.1",
+        "checked": true
+       },
+       {
+        "test": "SODIUM",
+        "label": null,
+        "value_text": "150",
+        "unit": "mmol/L",
+        "ref_low": "135",
+        "ref_high": "145",
+        "checked": true
+       },
+       {
+        "test": "CREATININE",
+        "label": null,
+        "value_text": "1,0",
+        "unit": "mg/dL",
+        "ref_low": "0.7",
+        "ref_high": "1.3",
+        "checked": true
+       },
+       {
+        "test": "OTHER",
+        "label": "Prueba x",
+        "value_text": "<0,5",
+        "unit": "mg/L",
+        "ref_low": null,
+        "ref_high": "5",
+        "checked": false
+       }
+      ],
+      "withdrawn": false
+     }
+    },
+    {
+     "key": "00000000-0000-4000-8000-000000000008",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-12T02:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "alerts": [
+      {
+       "code": "CALL_DOCTOR",
+       "field": "POTASSIUM"
+      }
+     ],
+     "payload": {
+      "taken_on": "2027-01-11",
+      "lab_name": "Laboratorio de ejemplo",
+      "results": [
+       {
+        "test": "POTASSIUM",
+        "label": null,
+        "value_text": "5,9",
+        "unit": "mmol/L",
+        "ref_low": "3.5",
+        "ref_high": "5.1",
+        "checked": true
+       },
+       {
+        "test": "CREATININE",
+        "label": null,
+        "value_text": "1,0",
+        "unit": "mg/dL",
+        "ref_low": "0.7",
+        "ref_high": "1.3",
+        "checked": true
+       },
+       {
+        "test": "UREA",
+        "label": null,
+        "value_text": "32",
+        "unit": "mg/dL",
+        "ref_low": "15",
+        "ref_high": "45",
+        "checked": true
+       },
+       {
+        "test": "HEMOGLOBIN",
+        "label": null,
+        "value_text": "13,8",
+        "unit": "g/dL",
+        "ref_low": "12",
+        "ref_high": "17",
+        "checked": true
+       }
+      ],
+      "withdrawn": false
+     }
+    }
+   ]
+  },
+  "appointments": {
+   "records": [
+    {
+     "key": "00000000-0000-4000-8000-000000000004",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-04T13:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "payload": {
+      "on": "2026-12-10",
+      "time": "10:00",
+      "doctor": "Dr X",
+      "place": null,
+      "questions": null,
+      "withdrawn": false
+     }
+    },
+    {
+     "key": "00000000-0000-4000-8000-000000000005",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-04T13:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "payload": {
+      "on": "2027-01-20",
+      "time": "09:00",
+      "doctor": "Dr X",
+      "place": "Consultorio 1",
+      "questions": "¿Qué hago si olvido una pastilla?",
+      "withdrawn": false
+     }
+    }
+   ]
+  },
+  "notes": {
+   "records": [
+    {
+     "key": "00000000-0000-4000-8000-000000000006",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-04T13:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "payload": {
+      "on": "2026-12-10",
+      "doctor": "Dr X",
+      "text": "Nota de ejemplo.",
+      "withdrawn": false
+     }
+    },
+    {
+     "key": "00000000-0000-4000-8000-000000000007",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-04T13:00:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "payload": {
+      "on": "2027-01-04",
+      "doctor": null,
+      "text": "Otra nota de ejemplo.",
+      "withdrawn": false
+     }
+    }
+   ]
+  },
+  "draft": {
+   "draft_id": "00000000000040008000000000000015",
+   "key": "2027-01-15",
+   "payload": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "b": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "d": {
+      "state": "TAKEN",
+      "time": "12:02"
+     }
+    },
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ],
+    "water": {
+     "opening_ml": 2000,
+     "closing_ml": 800,
+     "refills_left_ml": [],
+     "other_ml": null,
+     "other_text": ""
+    },
+    "urine": {
+     "voids": [
+      {
+       "fill": "FULL",
+       "time": "07:00"
+      },
+      {
+       "fill": "HALF",
+       "time": null
+      }
+     ],
+     "elsewhere": null
+    },
+    "meals": {
+     "BREAKFAST": "Pan"
+    },
+    "weight_g": 70500
+   },
+   "changes": [
+    {
+     "field": "water.closing_ml",
+     "before": null,
+     "after": 800
+    }
+   ],
+   "alerts": [],
+   "totals": {
+    "water": {
+     "ml": 1200,
+     "status": "COMPLETE"
+    },
+    "urine": {
+     "ml": 750,
+     "count": 2,
+     "status": "COMPLETE"
+    }
+   }
+  },
+  "story": {
+   "records": [
+    {
+     "key": "current",
+     "version": 2,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-15T17:30:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "payload": {
+      "as_of": "2027-01-12",
+      "cards": [
+       {
+        "picture": "GAUGE_HIGH",
+        "title": "El potasio salió alto",
+        "line": "El último examen dio 5,9 y el anterior 5,1.",
+        "tone": "URGENT",
+        "text": "Es el número que el médico pidió vigilar. Subió un poco en cada examen.",
+        "items": [
+         {
+          "picture": "FOOD",
+          "label": "Alimentos",
+          "text": "Algunos tienen más potasio que otros."
+         },
+         {
+          "picture": "PILLS",
+          "label": "Medicinas",
+          "text": "Algunas lo suben."
+         },
+         {
+          "picture": "DOCTOR",
+          "label": "El médico",
+          "text": "Él dice qué cambiar."
+         }
+        ],
+        "known": [
+         "El potasio fue 4,8, 5,0, 5,1 y 5,9 en los cuatro exámenes.",
+         "El último pasa el límite que puso el médico."
+        ],
+        "think": [
+         "Quizás subió por la comida de esos días."
+        ],
+        "ask": [
+         "¿Hay que repetir el examen?",
+         "¿Cambia alguna pastilla?"
+        ],
+        "chart": {
+         "tests": [
+          "POTASSIUM"
+         ],
+         "start": "2026-10-01",
+         "end": null,
+         "marks": [
+          {
+           "on": "2027-01-12",
+           "text": "Cambió el plan"
+          }
+         ]
+        }
+       },
+       {
+        "picture": "GAUGE_OK",
+        "title": "La creatinina sigue igual",
+        "line": "Los tres exámenes dieron 1,0.",
+        "tone": "GOOD",
+        "text": "Está dentro del rango que imprime el laboratorio.",
+        "items": [],
+        "known": [
+         "La creatinina fue 1,0 las tres veces."
+        ],
+        "think": [],
+        "ask": [],
+        "chart": {
+         "tests": [
+          "CREATININE",
+          "UREA"
+         ],
+         "start": "2026-10-01",
+         "end": "2027-01-11",
+         "marks": []
+        }
+       },
+       {
+        "picture": "PILLS",
+        "title": "Cambió una pastilla de la noche",
+        "line": "La Pastilla i reemplazó a la Pastilla z.",
+        "tone": "PLAIN",
+        "text": null,
+        "items": [
+         {
+          "picture": "PILLS",
+          "label": "Pastilla i",
+          "text": "Se toma en la noche"
+         },
+         {
+          "picture": "ASK_FIRST",
+          "label": "Pastilla z",
+          "text": "Ya no está en el plan"
+         }
+        ],
+        "known": [
+         "El plan nuevo ya no tiene la Pastilla z."
+        ],
+        "think": [],
+        "ask": [],
+        "chart": null
+       },
+       {
+        "picture": "LOW_WATER",
+        "title": "Falta el límite de agua",
+        "line": "El médico todavía no lo ha dicho.",
+        "tone": "PLAIN",
+        "text": "Mientras tanto se anota lo que toma, sin compararlo con nada.",
+        "items": [],
+        "known": [],
+        "think": [],
+        "ask": [
+         "¿Cuánta agua puede tomar al día?"
+        ],
+        "chart": null
+       },
+       {
+        "picture": "PLATE",
+        "title": "Qué puede comer",
+        "line": "La lista del médico dice qué sí y qué no.",
+        "tone": "PLAIN",
+        "text": null,
+        "items": [
+         {
+          "picture": "FOOD",
+          "label": "Alimento a",
+          "text": "Permitido"
+         },
+         {
+          "picture": "FOOD",
+          "label": "Alimento b",
+          "text": "Poco"
+         },
+         {
+          "picture": "FOOD",
+          "label": "Alimento c",
+          "text": "Evitar"
+         }
+        ],
+        "known": [],
+        "think": [],
+        "ask": [],
+        "chart": null
+       },
+       {
+        "picture": "BREATH",
+        "title": "Cuándo pedir ayuda",
+        "line": "Si le falta el aire, llamen ya.",
+        "tone": "URGENT",
+        "text": null,
+        "items": [
+         {
+          "picture": "BREATH",
+          "label": "Falta de aire",
+          "text": null
+         },
+         {
+          "picture": "CHEST_PAIN",
+          "label": "Dolor en el pecho",
+          "text": null
+         },
+         {
+          "picture": "FAINT",
+          "label": "Desmayo",
+          "text": null
+         }
+        ],
+        "known": [],
+        "think": [],
+        "ask": [],
+        "chart": null
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "questions": {
+   "records": [
+    {
+     "key": "00000000-0000-4000-8000-00000000000c",
+     "version": 2,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-15T17:30:00.000000+00:00",
+     "source": "APP_FORM",
+     "asked_at": "2027-01-09T23:00:00.000000+00:00",
+     "payload": {
+      "text": "¿Puede comer el Alimento b?",
+      "asks": "Persona a",
+      "answer": "Sí, una porción pequeña.",
+      "answered_on": "2027-01-12",
+      "withdrawn": false
+     }
+    },
+    {
+     "key": "00000000-0000-4000-8000-00000000000b",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-12T23:00:00.000000+00:00",
+     "source": "APP_FORM",
+     "asked_at": "2027-01-12T23:00:00.000000+00:00",
+     "payload": {
+      "text": "¿Cuánta agua puede tomar al día?",
+      "asks": null,
+      "answer": null,
+      "answered_on": null,
+      "withdrawn": false
+     }
+    },
+    {
+     "key": "00000000-0000-4000-8000-000000000009",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-13T23:00:00.000000+00:00",
+     "source": "APP_FORM",
+     "asked_at": "2027-01-13T23:00:00.000000+00:00",
+     "payload": {
+      "text": "¿Hay que repetir el examen de potasio?",
+      "asks": "Luz",
+      "answer": null,
+      "answered_on": null,
+      "withdrawn": false
+     }
+    },
+    {
+     "key": "00000000-0000-4000-8000-00000000000a",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-14T23:00:00.000000+00:00",
+     "source": "APP_FORM",
+     "asked_at": "2027-01-14T23:00:00.000000+00:00",
+     "payload": {
+      "text": "Una pregunta repetida.",
+      "asks": null,
+      "answer": null,
+      "answered_on": null,
+      "withdrawn": true
+     }
+    }
+   ]
+  },
+  "emergency": {
+   "records": [
+    {
+     "key": "current",
+     "version": 2,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-15T17:30:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "payload": {
+      "set_by": "Dr X",
+      "set_on": "2027-01-12",
+      "conditions": [
+       "Una condición de ejemplo",
+       "Otra condición de ejemplo"
+      ],
+      "allergies": "Ninguna conocida",
+      "protected_arm": "LEFT",
+      "ask_before": [
+       "Medicina de ejemplo a",
+       "Medicina de ejemplo b"
+      ],
+      "sick_day": "Llamar al médico ese mismo día y decirle qué pastillas toma.",
+      "hospital": "Hospital de ejemplo"
+     }
+    }
+   ]
+  },
+  "emergency_unknown": {
+   "records": [
+    {
+     "key": "current",
+     "version": 1,
+     "plan_version": null,
+     "saved_by": "PSN-00002",
+     "saved_by_name": "Luz",
+     "saved_at": "2027-01-15T17:30:00.000000+00:00",
+     "source": "AGENT_CHAT",
+     "payload": {
+      "set_by": "Dr X",
+      "set_on": "2027-01-12",
+      "conditions": null,
+      "allergies": null,
+      "protected_arm": null,
+      "ask_before": null,
+      "sick_day": null,
+      "hospital": null
+     }
+    }
+   ]
+  }
+ },
+ "added": {
+  "yesterday": {
+   "date": "2027-01-14",
+   "version": 1,
+   "saved_by": "PSN-00002",
+   "saved_by_name": "Luz",
+   "saved_at": "2027-01-15T02:00:00.000000+00:00",
+   "payload": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": null
+     },
+     "b": {
+      "state": "TAKEN",
+      "time": null
+     },
+     "d": {
+      "state": "TAKEN",
+      "time": null
+     },
+     "e": {
+      "state": "TAKEN",
+      "time": null
+     },
+     "f": {
+      "state": "TAKEN",
+      "time": null
+     },
+     "g": {
+      "state": "TAKEN",
+      "time": null
+     },
+     "h": {
+      "state": "TAKEN",
+      "time": null
+     },
+     "i": {
+      "state": "TAKEN",
+      "time": null
+     }
+    },
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 120,
+      "diastolic": 78,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ],
+    "water": {
+     "opening_ml": 2000,
+     "closing_ml": 700,
+     "refills_left_ml": [],
+     "other_ml": null,
+     "other_text": ""
+    },
+    "urine": {
+     "voids": [
+      {
+       "fill": "FULL",
+       "time": null
+      },
+      {
+       "fill": "HALF",
+       "time": null
+      },
+      {
+       "fill": "THREE_QUARTERS",
+       "time": null
+      }
+     ],
+     "elsewhere": null
+    },
+    "meals": {
+     "BREAKFAST": "Pan",
+     "LUNCH": "Arroz",
+     "DINNER": "Sopa"
+    },
+    "symptoms": {
+     "flags": [
+      "SWELLING",
+      "DIZZINESS"
+     ],
+     "text": "Por la tarde"
+    }
+   },
+   "doses": [
+    {
+     "item_id": "a",
+     "name": "Pastilla a",
+     "dose": "1 tableta",
+     "moment": "BREAKFAST",
+     "state": "TAKEN",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "b",
+     "name": "Pastilla b",
+     "dose": "1 tableta",
+     "moment": "BREAKFAST",
+     "state": "TAKEN",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "c",
+     "name": "Pastilla c",
+     "dose": "1 tableta",
+     "moment": "BREAKFAST",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": "Llamar antes de darla tarde.",
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "d",
+     "name": "Pastilla d",
+     "dose": "1 tableta",
+     "moment": "MIDDAY",
+     "state": "TAKEN",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "e",
+     "name": "Pastilla e",
+     "dose": "1 tableta",
+     "moment": "LUNCH",
+     "state": "TAKEN",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "f",
+     "name": "Pastilla f",
+     "dose": "1 tableta",
+     "moment": "EVENING_18",
+     "state": "TAKEN",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "g",
+     "name": "Pastilla g",
+     "dose": "1 tableta",
+     "moment": "DINNER",
+     "state": "TAKEN",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "h",
+     "name": "Pastilla h",
+     "dose": "1 tableta",
+     "moment": "NIGHT",
+     "state": "TAKEN",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "i",
+     "name": "Pastilla i",
+     "dose": "1 tableta",
+     "moment": "NIGHT",
+     "state": "TAKEN",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "x",
+     "name": "Medicina x",
+     "dose": "1 dosis",
+     "moment": "NOT_DAILY",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": "2027-01-08",
+     "in_current_plan": true
+    }
+   ],
+   "other_pills": [
+    {
+     "item_id": "n",
+     "name": "Pastilla n",
+     "dose": "1 tableta",
+     "moment": "NIGHT",
+     "in_current_plan": true
+    }
+   ],
+   "bp": [
+    {
+     "moment": "MORNING",
+     "systolic": 120,
+     "diastolic": 78,
+     "pulse": 70,
+     "time": "08:10"
+    }
+   ],
+   "weight_g": null,
+   "water": {
+    "opening_ml": 2000,
+    "closing_ml": 700,
+    "refills_left_ml": [],
+    "other_ml": null,
+    "other_text": "",
+    "total": {
+     "ml": 1300,
+     "status": "COMPLETE"
+    }
+   },
+   "urine": {
+    "voids": [
+     {
+      "fill": "FULL",
+      "time": null
+     },
+     {
+      "fill": "HALF",
+      "time": null
+     },
+     {
+      "fill": "THREE_QUARTERS",
+      "time": null
+     }
+    ],
+    "elsewhere": null,
+    "total": {
+     "ml": 1125,
+     "count": 3,
+     "status": "COMPLETE"
+    }
+   },
+   "meals": {
+    "BREAKFAST": "Pan",
+    "LUNCH": "Arroz",
+    "DINNER": "Sopa"
+   },
+   "symptoms": {
+    "flags": [
+     "SWELLING",
+     "DIZZINESS"
+    ],
+    "text": "Por la tarde"
+   },
+   "alerts": [],
+   "plan_version": 2,
+   "plan_changed": true
+  },
+  "day": {
+   "date": "2027-01-15",
+   "version": 1,
+   "saved_by": "PSN-00002",
+   "saved_by_name": "Luz",
+   "saved_at": "2027-01-15T17:00:00.000000+00:00",
+   "payload": {
+    "doses": {
+     "a": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "b": {
+      "state": "TAKEN",
+      "time": "08:05"
+     },
+     "d": {
+      "state": "TAKEN",
+      "time": "12:02"
+     }
+    },
+    "bp": [
+     {
+      "moment": "MORNING",
+      "systolic": 121,
+      "diastolic": 79,
+      "pulse": 70,
+      "time": "08:10"
+     }
+    ],
+    "water": {
+     "opening_ml": 2000,
+     "closing_ml": null,
+     "refills_left_ml": [],
+     "other_ml": null,
+     "other_text": ""
+    },
+    "urine": {
+     "voids": [
+      {
+       "fill": "FULL",
+       "time": "07:00"
+      },
+      {
+       "fill": "HALF",
+       "time": null
+      }
+     ],
+     "elsewhere": null
+    },
+    "meals": {
+     "BREAKFAST": "Pan"
+    },
+    "weight_g": 70500
+   },
+   "doses": [
+    {
+     "item_id": "a",
+     "name": "Pastilla a",
+     "dose": "1 tableta",
+     "moment": "BREAKFAST",
+     "state": "TAKEN",
+     "time": "08:05",
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "b",
+     "name": "Pastilla b",
+     "dose": "1 tableta",
+     "moment": "BREAKFAST",
+     "state": "TAKEN",
+     "time": "08:05",
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "c",
+     "name": "Pastilla c",
+     "dose": "1 tableta",
+     "moment": "BREAKFAST",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": "Llamar antes de darla tarde.",
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "d",
+     "name": "Pastilla d",
+     "dose": "1 tableta",
+     "moment": "MIDDAY",
+     "state": "TAKEN",
+     "time": "12:02",
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "e",
+     "name": "Pastilla e",
+     "dose": "1 tableta",
+     "moment": "LUNCH",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "f",
+     "name": "Pastilla f",
+     "dose": "1 tableta",
+     "moment": "EVENING_18",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "g",
+     "name": "Pastilla g",
+     "dose": "1 tableta",
+     "moment": "DINNER",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "h",
+     "name": "Pastilla h",
+     "dose": "1 tableta",
+     "moment": "NIGHT",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "i",
+     "name": "Pastilla i",
+     "dose": "1 tableta",
+     "moment": "NIGHT",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    },
+    {
+     "item_id": "x",
+     "name": "Medicina x",
+     "dose": "1 dosis",
+     "moment": "NOT_DAILY",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": "2027-01-08",
+     "in_current_plan": true
+    },
+    {
+     "item_id": "n",
+     "name": "Pastilla n",
+     "dose": "1 tableta",
+     "moment": "NIGHT",
+     "state": "UNMARKED",
+     "time": null,
+     "missed_instruction": null,
+     "stopped": false,
+     "last_taken_on": null,
+     "in_current_plan": true
+    }
+   ],
+   "other_pills": [],
+   "bp": [
+    {
+     "moment": "MORNING",
+     "systolic": 121,
+     "diastolic": 79,
+     "pulse": 70,
+     "time": "08:10"
+    }
+   ],
+   "weight_g": 70500,
+   "water": {
+    "opening_ml": 2000,
+    "closing_ml": null,
+    "refills_left_ml": [],
+    "other_ml": null,
+    "other_text": "",
+    "total": {
+     "ml": null,
+     "status": "INCOMPLETE"
+    }
+   },
+   "urine": {
+    "voids": [
+     {
+      "fill": "FULL",
+      "time": "07:00"
+     },
+     {
+      "fill": "HALF",
+      "time": null
+     }
+    ],
+    "elsewhere": null,
+    "total": {
+     "ml": 750,
+     "count": 2,
+     "status": "COMPLETE"
+    }
+   },
+   "meals": {
+    "BREAKFAST": "Pan"
+   },
+   "symptoms": null,
+   "alerts": [],
+   "plan_version": 3,
+   "plan_changed": false
+  }
+ },
+ "pictures": [
+  "KIDNEYS",
+  "GAUGE_HIGH",
+  "GAUGE_OK",
+  "SUN",
+  "PLATE",
+  "HEART",
+  "PILLS",
+  "DOSE_UP",
+  "LOW_WATER",
+  "BOTTLE",
+  "PRESSURE",
+  "FOOD",
+  "CHEST_PAIN",
+  "BREATH",
+  "FAINT",
+  "SCALE",
+  "ARM",
+  "ASK_FIRST",
+  "SICK_DAY",
+  "DOCTOR"
+ ]
+}

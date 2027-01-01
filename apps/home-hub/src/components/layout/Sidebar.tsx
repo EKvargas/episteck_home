@@ -29,13 +29,15 @@ export function Sidebar({ isCollapsed, showFinance }: { isCollapsed?: boolean; s
       {links.map((link) => {
         const isNutrition = link.path === '/nutrition';
         const path = isNutrition && context?.environment === 'LIVE' ? '/nutrition/hoy' : link.path;
-        const isActive = route === link.path || (isNutrition && route.startsWith('/nutrition/'));
+        // Areas with live pages below them: active on each of those.
+        const isArea = isNutrition || link.path === '/health';
+        const isActive = route === link.path || (isArea && route.startsWith(`${link.path}/`));
         return (
           <li key={link.path}>
             <Link 
               href={context ? `${path}?person=${encodeURIComponent(context.activeContext.personId)}` : path}
               // These read private data when they are rendered, so only opening them may do it.
-              prefetch={isNutrition || path === '/' || path === '/finance' ? false : undefined}
+              prefetch={isArea || path === '/' || path === '/finance' ? false : undefined}
               aria-label={isCollapsed ? link.label : undefined}
               aria-current={route === path ? 'page' : isActive ? 'location' : undefined}
               className={`${styles.navItem} ${isActive ? styles.navItemActive : ''}`}

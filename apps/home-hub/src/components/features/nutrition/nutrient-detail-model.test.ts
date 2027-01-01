@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parsePeriodWire, type PeriodSummary } from '../../../integration/nutrition/period-contract.ts';
 import { EnvelopeFactory, type DataEnvelope } from '../../../integration/state/DataEnvelope.ts';
-import { PERIOD_THREE, PERIOD_WEEK_PREGNANCY } from '../../../../test-support/nutrition-fixtures.mjs';
+import { PERIOD_DOCTOR, PERIOD_THREE, PERIOD_WEEK_PREGNANCY } from '../../../../test-support/nutrition-fixtures.mjs';
 import {
   DETAIL_CODES, detailCode, nutrientDetailOutcome, toNutrientDetailModel, type NutrientDetailModel,
 } from './nutrient-detail-model.ts';
@@ -133,4 +133,25 @@ test('a closed day with no target is never an empty row: the value or sin dato, 
   assert.equal(m.days[1].value, 'sin dato');
   assert.equal(m.days[1].note, 'sin objetivo');
   for (const d of m.days) assert.ok(d.word !== null || d.note !== null, d.day);
+});
+
+test('a doctor sets the goals: an old day keeps its own, and none is shown as the goal of now', () => {
+  const doctor = parsePeriodWire(PERIOD_DOCTOR);
+  for (const code of ['protein_g', 'iron_mg', 'free_sugars_g'] as const) {
+    const m = detail(toNutrientDetailModel(ready(doctor), code, true, null));
+    assert.equal(m.target, null, code);
+    assert.equal(m.state.word, null, code);
+    assert.equal(m.targetLine, 'Las metas las pone el médico. Los días anteriores se comparan con los objetivos que tenían entonces.');
+    assert.notEqual(m.days[0].bar, null, `${code}: the first day is compared as it was then`);
+    assert.equal(m.profileLink.text, 'Ver tu perfil');
+  }
+  assert.equal(detail(toNutrientDetailModel(ready(doctor), 'iron_mg', false, null)).profileLink.text, 'Ver su perfil');
+});
+
+test('a closed day on which the doctor set the goals shows its amount alone', () => {
+  const doctor = parsePeriodWire(PERIOD_DOCTOR);
+  const days = doctor.days.map((d) => ({ ...d, dayStatus: 'COMPLETE' as const }));
+  const m = detail(toNutrientDetailModel(ready({ ...doctor, days }), 'energy_kcal', true, null));
+  assert.deepEqual([m.days[6].value, m.days[6].bar, m.days[6].word, m.days[6].note], ['1.640 kcal', null, null, null]);
+  assert.equal(m.days[5].value, 'sin dato', 'an unknown amount is said');
 });

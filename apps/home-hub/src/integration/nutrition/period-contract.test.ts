@@ -90,3 +90,11 @@ test('rejects malformed decimals, dates and a non-boolean has_profile', () => {
   })), TypeError);
   assert.throws(() => parsePeriodWire(null), TypeError);
 });
+
+test('mode_now is there only when the doctor sets the goals today; without it nothing is known about today', () => {
+  assert.equal(parsePeriodWire(wire()).modeNow, null);
+  const p = parsePeriodWire(wire({ mode_now: 'DOCTOR', days: [day('2026-11-20'), day('2026-11-21', { mode: 'DOCTOR', trimester: null })] }));
+  assert.equal(p.modeNow, 'DOCTOR');
+  assert.deepEqual(p.days.map((d) => d.mode), ['PREGNANCY', 'DOCTOR']);
+  assert.throws(() => parsePeriodWire(wire({ mode_now: 'NURSE' })), TypeError);
+});

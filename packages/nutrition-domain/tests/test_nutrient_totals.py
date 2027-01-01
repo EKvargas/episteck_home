@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal as D
 
@@ -115,6 +116,19 @@ def test_free_sugar_average_uses_complete_known_days_against_each_days_limit():
 def test_free_sugar_percent_without_a_limit_is_unknown():
     a = average_free_sugars([_sugar_row("2026-11-20", COMPLETE, "25.0", 1, 0, limit=None)])
     assert a.average_known == D("25.0") and a.average_percent is None
+
+
+def test_a_day_with_doctor_goals_counts_its_amount_and_no_percent():
+    of_the_doctor = TargetSet("episteck-targets-1", date(2026, 11, 21), {}, {}, by_doctor=True)
+    rows = [replace(_row("2026-11-20", COMPLETE, energy="2510", target="2800"),
+                    free_sugars=NutrientTotal("free_sugars_g", D("25.0"), 1, 0),
+                    free_sugar_limit_g=D("50")),
+            replace(_row("2026-11-21", COMPLETE, energy="2000"), targets=of_the_doctor,
+                    free_sugars=NutrientTotal("free_sugars_g", D("35.0"), 1, 0))]
+    a = average_period(rows)["energy_kcal"]
+    assert (a.average_known, a.average_percent, a.days_used) == (D("2255.0"), D("90"), 2)
+    s = average_free_sugars(rows)
+    assert (s.average_known, s.average_percent, s.days_used) == (D("30.0"), D("50"), 2)
 
 
 def test_total_status_property():

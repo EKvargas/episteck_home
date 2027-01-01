@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, type ReactElement } from 'react';
-import { useRouter } from 'next/navigation';
 import { useAppContext } from '@/components/providers/AppProvider';
+import { usePageRead } from '@/components/providers/PageReadProvider';
 import { FinanceState } from './FinanceStates';
 
 /** An answer older than this is asked for again when the page comes back. */
@@ -22,7 +22,7 @@ export function FinanceAnswer({ viewerId, children }: {
   viewerId: string;
   children: ReactElement;
 }) {
-  const router = useRouter();
+  const { read } = usePageRead();
   const { viewer } = useAppContext();
   const isTheirs = viewer.id === viewerId;
   const askedFor = useRef<string | null>(null);
@@ -40,8 +40,8 @@ export function FinanceAnswer({ viewerId, children }: {
       if (askedFor.current === pair) return;
       askedFor.current = pair;
     }
-    router.refresh();
-  }, [children, isTheirs, router, viewer.id, viewerId]);
+    read();
+  }, [children, isTheirs, read, viewer.id, viewerId]);
 
   return isTheirs ? children : <FinanceState kind="LOADING" signInHref="" />;
 }

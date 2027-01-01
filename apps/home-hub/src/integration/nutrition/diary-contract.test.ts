@@ -129,3 +129,9 @@ for (const [name, body] of bad) {
     assert.throws(() => parseDayWire(body), TypeError);
   });
 }
+
+test('a day on which the doctor sets the goals has amounts and no limit', () => {
+  const d = parseDayWire(day({ mode: 'DOCTOR', mode_now: 'DOCTOR', trimester: null, limit: null }));
+  assert.equal(d.mode, 'DOCTOR');
+  assert.equal(d.limit, null);
+});

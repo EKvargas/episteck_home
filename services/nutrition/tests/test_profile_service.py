@@ -180,13 +180,14 @@ def test_same_day_mode_switch_after_onboarding_reaches_back(env):
     assert svc.version_on("PSN-A", date(2026, 11, 22)) == 2
 
 
-def test_has_onboarded_needs_a_profile_origin_version(env):
+def test_standing_needs_a_profile_origin_version_to_be_onboarded(env):
     svc, *_ = env
-    assert not svc.has_onboarded("PSN-A")
+    today = date(2026, 11, 23)
+    assert svc.standing_on("PSN-A", today) == (False, "GENERAL")
     svc.record_mode("PSN-A", "GENERAL", None)
-    assert not svc.has_onboarded("PSN-A")
+    assert svc.standing_on("PSN-A", today) == (False, "GENERAL")
     _onboard(env, "PSN-B")
-    assert svc.has_onboarded("PSN-B")
+    assert svc.standing_on("PSN-B", today) == (True, "GENERAL")
 
 
 def test_view_says_whether_the_person_is_onboarded(env):
@@ -210,6 +211,26 @@ def test_record_mode_pregnancy_clears_goal_and_general_clears_due_date(env):
     v = svc.view_of("PSN-A")
     assert v["mode"] == "GENERAL" and v["due_date"] is None and v["trimester"] is None
     assert [h["origin"] for h in v["history"]] == ["PROFILE", "MODE", "MODE"]
+
+
+def test_record_mode_keeps_a_weight_confirmed_just_before_it_writes(env, monkeypatch):
+    svc, auth, clock, store = env
+    _onboard(env, "PSN-A", ANA_WIRE)
+    weight = {"weight_kg": "61.5", "weight_measured_on": "2026-11-23"}
+    draft = svc.propose_profile(S, "PSN-A", weight)["draft_id"]
+    chat = ProfileService(SqliteProfileStore(store._path), authorizer=auth, clock=clock)
+    begin = store._tx
+
+    def confirmed_in_the_chat_first():
+        monkeypatch.undo()
+        chat.confirm_profile(S, "PSN-A", draft)
+        return begin()
+
+    monkeypatch.setattr(store, "_tx", confirmed_in_the_chat_first)
+    row = svc.record_mode("PSN-A", "DOCTOR", None)
+    assert row["version"] == 3
+    assert row["doc"]["inputs"]["mode"] == "DOCTOR"
+    assert row["doc"]["inputs"]["weight_kg"] == "61.5"
 
 
 def test_view_keeps_the_keys_the_deployed_hub_reads(env):

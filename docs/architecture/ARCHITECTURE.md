@@ -22,7 +22,7 @@ data access. Authorization is explicit and consent-driven.
 | --- | --- | --- |
 | **Home Control Plane** — `episteck_home` Frappe app on **home.episteck.com** | Ashburn VPS | Canonical identity, family/care relationships, consent, coordination. `[LIVE]` |
 | **Episteck company ERP** — `erp.episteck.com` | Ashburn VPS | Company-internal ERP. **Separate** from Home. Not part of this product. |
-| **Domain services** | Nuremberg node | Independent specialized services (Nutrition, Mealie, Finance `[I1 LIVE]`, future FHIR/Device Gateway/Mind/Knowledge) |
+| **Domain services** | Nuremberg node | Independent specialized services (Nutrition, Mealie, Finance `[I1 LIVE]`, Health `[built, not deployed]`, future FHIR/Device Gateway/Mind/Knowledge) |
 | **Agents** | Nuremberg node | Two independent Hermes instances: `infra-agent` (privileged ops) and `home-agent` (unprivileged, user-facing) |
 | **Home BFF** — confidential OAuth client + session boundary | **Nuremberg node (EU)** | Holds the client secret and user tokens server-side; browser gets an opaque cookie. Mints short-lived delegations. `[G1.6]` |
 

@@ -413,3 +413,50 @@ def test_session_id_never_reaches_logs_or_stage_codes(hook):
     module.establish_delegated_context()
     assert "sess-1" not in repr(logged)
     assert "sess-1" not in fake.local.episteck_delegation_stage
+
+
+HEALTH_CALLER = "health@example.invalid"
+
+
+def _configure_health_caller(fake):
+    fake.conf["home_health_machine_user"] = HEALTH_CALLER
+
+
+def test_health_audience_binds_only_for_the_health_machine_user(hook):
+    module, fake = hook
+    _configure_health_caller(fake)
+    _configure_finance_caller(fake)
+    _configure_nutrition_caller(fake)
+    others = (fake.session.user, NUTRITION_CALLER, FINANCE_CALLER)
+    for number, caller in enumerate(others):
+        fake.session.user = caller
+        fake.headers["X-Episteck-Delegation"] = _token(aud="svc-health", jti=f"tok-h{number}")
+        module.establish_delegated_context()
+        assert fake.local.episteck_delegated_user is None, caller
+
+    fake.session.user = HEALTH_CALLER
+    fake.headers["X-Episteck-Delegation"] = _token(aud="svc-health", jti="tok-h-own")
+    module.establish_delegated_context()
+    assert fake.local.episteck_delegated_user == "person@example.invalid"
+    assert fake.local.episteck_delegation_audience == "svc-health"
+
+    # With the key unset the audience binds for nobody.
+    del fake.conf["home_health_machine_user"]
+    fake.headers["X-Episteck-Delegation"] = _token(aud="svc-health", jti="tok-h-unset")
+    module.establish_delegated_context()
+    assert fake.local.episteck_delegated_user is None
+
+
+@pytest.mark.parametrize(
+    "audience", ["home-control-plane", "svc-nutrition", "svc-finance"]
+)
+def test_health_machine_user_may_present_nothing_else(hook, audience):
+    module, fake = hook
+    _configure_health_caller(fake)
+    _configure_finance_caller(fake)
+    _configure_nutrition_caller(fake)
+    fake.session.user = HEALTH_CALLER
+    fake.headers["X-Episteck-Delegation"] = _token(aud=audience, jti="tok-h-other")
+    module.establish_delegated_context()
+    assert fake.local.episteck_delegated_user is None
+    assert fake.local.episteck_delegation_audience is None

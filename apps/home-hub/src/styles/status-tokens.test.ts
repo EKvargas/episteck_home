@@ -85,6 +85,14 @@ test('status fills keep 3:1 against the bar track and the card', () => {
   }
 });
 
+test('the line of a chart keeps 3:1 on the card, in every theme', () => {
+  for (const theme of THEMES) {
+    const { card } = surfaces(theme);
+    const line = contrast(token(theme, '--olin-accent'), card);
+    assert.ok(line >= 3, `${theme} accent on card is ${fmt(line)}:1`);
+  }
+});
+
 test('the four status colours differ within each theme, in hue and in lightness', () => {
   for (const theme of THEMES) {
     const colours = STATUS.map((name) => ({ name, rgb: token(theme, name) }));
@@ -114,6 +122,24 @@ test('person chips: badge-text on badge-bg and text-muted on the card read at 4.
     const inactive = contrast(token(theme, '--olin-text-muted'), card);
     assert.ok(active >= 4.5, `${theme} badge-text on badge-bg is ${fmt(active)}:1`);
     assert.ok(inactive >= 4.5, `${theme} text-muted on card is ${fmt(inactive)}:1`);
+  }
+});
+
+test('the Salud warning: red on the card and the canvas colour on red read at 4.5:1', () => {
+  for (const theme of THEMES) {
+    const { canvas, card } = surfaces(theme);
+    const red = token(theme, '--olin-status-error');
+    const words = contrast(red, card);
+    const button = contrast(canvas, red);
+    assert.ok(words >= 4.5, `${theme} status-error on card is ${fmt(words)}:1`);
+    assert.ok(button >= 4.5, `${theme} bg-canvas on status-error is ${fmt(button)}:1`);
+  }
+});
+
+test('the main button of Salud: bg-canvas on badge-text reads at 4.5:1', () => {
+  for (const theme of THEMES) {
+    const ratio = contrast(surfaces(theme).canvas, token(theme, '--olin-badge-text'));
+    assert.ok(ratio >= 4.5, `${theme} bg-canvas on badge-text is ${fmt(ratio)}:1`);
   }
 });
 

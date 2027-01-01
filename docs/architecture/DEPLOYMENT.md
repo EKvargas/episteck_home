@@ -19,6 +19,7 @@
 | Finance API `[I1, not deployed]` | svc-finance (uid assigned at creation) | 127.0.0.1:9935 | FastAPI, read-only overview; mounts only the pepper from `secrets/` |
 | Finance MCP `[I1, not deployed]` | svc-finance | 127.0.0.1:9936 | FastMCP `finance_overview`; reachable by Hermes only through the gateway (Phase B) |
 | Finance sync `[I1, not deployed]` | svc-finance | none | `finance-sync.timer` twice a day runs `python -m app.sync`; only unit that reads provider credentials |
+| Health API and MCP `[built, not deployed]` | svc-health (uid assigned at creation) | 127.0.0.1:9938 (API), 127.0.0.1:9939 (MCP) | FastAPI and FastMCP over one SQLite store; the MCP is reachable only through the gateway. Steps before the first start: `deploy/gateway/README.md` (ADR-0018) |
 | infra-agent gateway | infra-agent (1002) | none public | system-scope systemd |
 | home-agent gateway | home-agent (1003) | none public | user-scope systemd |
 | home-agent-ana gateway `[Nutrition R1, not deployed]` | home-agent-ana | none public; reaches only gateway `127.0.0.1:9937` | user-scope systemd, `MemoryMax=900M`; Ana's Telegram agent. See `AGENTS.md` and `docs/runbooks/nutrition-r1-rollout.md` |

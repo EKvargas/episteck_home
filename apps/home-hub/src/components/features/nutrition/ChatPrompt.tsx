@@ -19,10 +19,16 @@ export function useCopyResult() {
 }
 
 /**
- * A copy-ready message (with an optional lead sentence addressed to the subject) for the viewer's own Nutrition chat. It renders only when the viewer is the
+ * A copy-ready message (with an optional lead sentence addressed to the subject) for the viewer's own chat. It renders only when the viewer is the
  * subject: a prompt shown while looking at someone else's data would go to the viewer's own bot.
  */
-export function ChatPrompt({ label, prompt, lead }: { label: string; prompt: string; lead?: string }) {
+export function ChatPrompt({ label, prompt, lead, chat = 'tu chat de Nutrición' }: {
+  label: string;
+  prompt: string;
+  lead?: string;
+  /** Where the message goes, as the reader calls it. */
+  chat?: string;
+}) {
   const { activeContext, viewer } = useAppContext();
   const { result, copy } = useCopyResult();
   if (activeContext.personId !== viewer.id) return null;
@@ -35,7 +41,7 @@ export function ChatPrompt({ label, prompt, lead }: { label: string; prompt: str
       </button>
       {result && (
         <p className={styles.status} role="status">
-          {result.copied ? 'Mensaje copiado. Pégalo en tu chat de Nutrición.' : 'Selecciona el texto para copiarlo.'}
+          {result.copied ? `Mensaje copiado. Pégalo en ${chat}.` : 'Selecciona el texto para copiarlo.'}
         </p>
       )}
       {result && !result.copied && <p className={styles.selectable}>{prompt}</p>}

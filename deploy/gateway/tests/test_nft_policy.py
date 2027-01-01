@@ -17,7 +17,7 @@ def test_policy_uses_numeric_sender_uid_controls_in_output():
     assert "meta skuid $HERMES_UID accept" in POLICY
     assert "meta skuid $GATEWAY_UID accept" in POLICY
     assert "tcp dport 9934 drop" in POLICY
-    assert "tcp dport { 9931, 9932, 9936 } drop" in POLICY
+    assert "tcp dport { 9931, 9932, 9936, 9939 } drop" in POLICY
     assert "flush ruleset" not in POLICY
 
 
@@ -61,8 +61,8 @@ def test_boot_unit_loads_only_the_dedicated_table_before_the_gateway():
 
 
 def test_finance_mcp_port_is_reachable_only_by_the_gateway_uid():
-    accept = "ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936 } meta skuid $GATEWAY_UID accept"
-    drop = "ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936 } drop"
+    accept = "ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936, 9939 } meta skuid $GATEWAY_UID accept"
+    drop = "ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936, 9939 } drop"
     assert POLICY.index(accept) < POLICY.index(drop)
 
 
@@ -101,6 +101,14 @@ def test_render_step_refuses_an_ana_uid_that_collides_with_a_reserved_uid():
     assert numeric < collision < RENDER.index("sed ")
 
 
+def test_health_mcp_port_is_reachable_only_by_the_gateway_uid():
+    rules = [line.strip() for line in POLICY.splitlines() if "9939" in line]
+    assert len(rules) == 2
+    accept, drop = rules
+    assert accept.endswith("meta skuid $GATEWAY_UID accept")
+    assert drop.endswith("drop") and "skuid" not in drop
+
+
 # Every statement of the table, in order. nftables takes the first verdict in the chain, so
 # an added, removed or reordered line can open a port while each expected rule is still there.
 EXPECTED_TABLE = [
@@ -111,8 +119,8 @@ EXPECTED_TABLE = [
     "ip daddr 127.0.0.1 tcp dport 9934 drop",
     "ip daddr 127.0.0.1 tcp dport 9937 meta skuid $ANA_UID accept",
     "ip daddr 127.0.0.1 tcp dport 9937 drop",
-    "ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936 } meta skuid $GATEWAY_UID accept",
-    "ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936 } drop",
+    "ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936, 9939 } meta skuid $GATEWAY_UID accept",
+    "ip daddr 127.0.0.1 tcp dport { 9931, 9932, 9936, 9939 } drop",
     "ip daddr 127.0.0.1 tcp dport 9935 meta skuid $WWW_DATA_UID accept",
     "ip daddr 127.0.0.1 tcp dport 9935 drop",
     "ip daddr 127.0.0.1 tcp dport 9941 meta skuid $HOME_HUB_UID accept",

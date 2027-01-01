@@ -149,4 +149,41 @@ def create_internal_app(
             },
         )
 
+    @app.post("/internal/mint_health", status_code=204)
+    def mint_health_delegation(
+        store: SessionStore = Depends(get_store),
+        runtime_id: str | None = Header(default=None, alias=RUNTIME_HEADER),
+    ) -> Response:
+        # Health is a separate audience on a separate gateway location. It is minted
+        # ONLY from a runtime grant that names svc-health: the legacy browser binding
+        # carries no audience scope, so it never authorizes Health.
+        # Only the owner's runtime may ever hold a Health delegation.
+        if runtime_id != PRIMARY_RUNTIME_ID:
+            logger.warning("mint refused: unknown runtime")
+            raise HTTPException(401, "no active runtime grant")
+        if not limiters[PRIMARY_RUNTIME_ID].allow():
+            logger.warning("mint rate limit exceeded")
+            raise HTTPException(429, "delegation mint rate limited")
+        try:
+            grant = store.resolve_runtime_grant(PRIMARY_RUNTIME_ID)
+            if grant is None or sessions.AUDIENCE_HEALTH not in grant.allowed_audiences:
+                raise HTTPException(401, "no active runtime grant")
+            home_session_id = grant.home_session_id
+            store.touch_runtime_grant(PRIMARY_RUNTIME_ID)
+        except StoreUnavailableError:
+            raise HTTPException(503, "delegation mint unavailable") from None
+
+        minted = sessions.mint_delegation(
+            home_session_id,
+            sessions.AUDIENCE_HEALTH,
+            settings.delegation_secret,
+        )
+        return Response(
+            status_code=204,
+            headers={
+                DELEGATION_HEADER: minted.token,
+                "Cache-Control": "no-store",
+            },
+        )
+
     return app

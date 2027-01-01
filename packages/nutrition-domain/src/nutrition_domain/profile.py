@@ -36,7 +36,8 @@ CHANGEABLE_FIELDS: tuple[str, ...] = (
 _DATE_FIELDS = frozenset({"birth_date", "weight_measured_on"})
 _DECIMAL_FIELDS = frozenset({"height_cm", "weight_kg", "activity_pal", "pre_pregnancy_weight_kg"})
 _TEXT_LIMITS = {"training_note": 120, "preferences": 500, "dislikes": 500, "intolerances": 500}
-_MODES = ("GENERAL", "PREGNANCY")
+# DOCTOR: the person's doctor sets the goals, so nothing here may calculate one.
+_MODES = ("GENERAL", "PREGNANCY", "DOCTOR")
 
 
 @dataclass(frozen=True)
@@ -229,6 +230,8 @@ def validate_inputs(inputs: ProfileInputs, today: date) -> None:
             raise ProfileInvalid("due_date", reason=_MODE)
         if inputs.pre_pregnancy_weight_kg is not None:
             raise ProfileInvalid("pre_pregnancy_weight_kg", reason=_MODE)
+        if inputs.mode == "DOCTOR" and inputs.goal is not None:
+            raise ProfileInvalid("goal", reason=_MODE)
 
 
 def inputs_to_doc(inputs: ProfileInputs) -> dict:

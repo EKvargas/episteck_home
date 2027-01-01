@@ -20,6 +20,12 @@ export default defineConfig({
       timeout: 30_000,
     },
     {
+      command: 'node test-support/fake-health.mjs',
+      url: 'http://127.0.0.1:9938/health',
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+    {
       command: 'node test-support/fake-finance.mjs',
       url: 'http://127.0.0.1:9941/health',
       reuseExistingServer: false,
@@ -34,6 +40,7 @@ export default defineConfig({
         HOME_HUB_DATA_MODE: 'LIVE',
         HOME_HUB_BFF_BASE_URL: 'http://127.0.0.1:3323',
         HOME_HUB_NUTRITION_BASE_URL: 'http://127.0.0.1:9930',
+        HOME_HUB_HEALTH_BASE_URL: 'http://127.0.0.1:9938',
         HOME_HUB_FINANCE_BASE_URL: 'http://127.0.0.1:9941',
         HOME_HUB_FINANCE_PERSON_IDS: 'PSN-00001',
         HOME_HUB_PUBLIC_ORIGIN: 'http://127.0.0.1:3322',

@@ -77,6 +77,12 @@ export const LONG_TEXT = {
   },
 };
 
+// The doctor sets the goals: a mode and nothing to calculate from, so no target and none missing.
+export const DOCTOR_PROFILE = {
+  ...MODE_ONLY, mode: 'DOCTOR', due_date: null, trimester: null, context: 'DOCTOR', target_source: 'PROFESSIONAL_PROVIDED',
+  history: [{ version: 1, valid_from: '2026-11-24', origin: 'MODE', changed: ['mode', 'due_date'] }],
+};
+
 // -------------------------------------------------------------------- days
 const block = (known, target, over = {}) => ({
   known, items_total: known === null ? 0 : 2, items_uncounted: 0, status: known === null ? 'NONE' : 'KNOWN',
@@ -128,6 +134,17 @@ export const NO_PROFILE_DAY = {
     energy_kcal: block('436.0', null), protein_g: block('12.4', null), fiber_g: block('3.0', null),
   }),
   entries: PARTIAL_DAY.entries, free_sugars_known_g: '17.0', sugar_status: 'PARTIAL', items_total: 2, items_uncounted: 1,
+};
+
+// ---- the doctor sets the goals: the same amounts, and nothing to compare them with
+const withoutGoals = (blocks) =>
+  Object.fromEntries(Object.entries(blocks).map(([code, b]) => [code, { ...b, target: null, percent: null }]));
+export const DOCTOR_DAY = {
+  ...PARTIAL_DAY, mode: 'DOCTOR', mode_now: 'DOCTOR', profile_version: 1, limit: null, nutrients: withoutGoals(PARTIAL_DAY.nutrients),
+};
+/** What somebody has who notes their meals in Salud only. */
+export const DOCTOR_DAY_EMPTY = {
+  ...EMPTY_DAY, mode: 'DOCTOR', mode_now: 'DOCTOR', profile_version: 1, limit: null, nutrients: withoutGoals(EMPTY_DAY.nutrients),
 };
 
 // ---- pregnancy day: second trimester, targets for all but carbohydrate
@@ -331,6 +348,19 @@ const WEEK_AVERAGES = fullAverages({
 
 export const PERIOD_WEEK_PREGNANCY = {
   start: '2026-11-18', end: '2026-11-24', has_profile: true, days: WEEK_DAYS, averages: WEEK_AVERAGES,
+};
+
+// ---- a week in which the doctor took over on the sixth day: the days before keep their own goals
+const DOCTOR_FROM = '2026-11-23';
+export const PERIOD_DOCTOR = {
+  ...PERIOD_WEEK_PREGNANCY, mode_now: 'DOCTOR', has_profile: false,
+  days: WEEK_DAYS.map((d) => ({
+    ...d, trimester: null, mode: d.date < DOCTOR_FROM ? 'GENERAL' : 'DOCTOR',
+    ...(d.date < DOCTOR_FROM ? {} : {
+      nutrients: withoutGoals(d.nutrients), free_sugars: { ...d.free_sugars, limit_g: null, percent: null },
+    }),
+  })),
+  averages: Object.fromEntries(Object.entries(WEEK_AVERAGES).map(([code, a]) => [code, { ...a, average_percent: null }])),
 };
 
 const shiftDate = (iso, days) => {

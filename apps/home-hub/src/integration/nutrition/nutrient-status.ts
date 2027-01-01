@@ -176,14 +176,15 @@ function groupOf(tone: Tone): GroupKey {
   return 'missing';
 }
 
-export function groupWeekly<T extends { code: string; state: NutrientState }>(items: T[]): WeeklyGroup<T>[] {
+/** `isDoctor`: the doctor sets the goals, so that an amount has none is nothing to say. */
+export function groupWeekly<T extends { code: string; state: NutrientState }>(items: T[], isDoctor = false): WeeklyGroup<T>[] {
   return GROUP_ORDER.flatMap((key) => {
     const inGroup = items.filter((i) => groupOf(i.state.tone) === key);
     if (inGroup.length === 0) return [];
     const summary = key === 'short' ? `Corto: ${inGroup.map((i) => nutrientName(i.code)).join(', ')}`
       : key === 'fine' ? `Bien: ${inGroup.length}`
       : key === 'missing' ? `Faltan datos: ${inGroup.length}`
-      : `Sin objetivo: ${inGroup.length}`;
+      : `${isDoctor ? 'Solo cantidades' : 'Sin objetivo'}: ${inGroup.length}`;
     return [{ key, summary, items: inGroup }];
   });
 }

@@ -1,6 +1,6 @@
 import 'server-only';
-import { getBootstrapForRequest } from '../home/bootstrap.server';
-import type { F3ActiveContext } from '../home/active-context';
+import { getBootstrapForRequest } from './bootstrap.server';
+import type { F3ActiveContext } from './active-context';
 import { pickSubject, type SearchParamsRecord } from './live-subject';
 
 export type LiveSubject =
@@ -9,7 +9,7 @@ export type LiveSubject =
   | { status: 'UNAVAILABLE' };
 
 /**
- * The only producer of the context handed to readNutritionProfile on a page request.
+ * The only producer of the context handed to the Nutrition and Health reads on a page request.
  * Uses this request's session-bound bootstrap (shared with the layout through React
  * cache()); nothing the browser sends is trusted beyond the `person` selector, which
  * resolveRequestedPerson validates.

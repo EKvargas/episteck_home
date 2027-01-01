@@ -5,6 +5,7 @@ export interface HomeHubServerConfiguration {
   mode: EnvironmentMode;
   bffBaseUrl?: string;
   nutritionBaseUrl?: string;
+  healthBaseUrl?: string;
   /** Absent: the finance page answers NOT_CONFIGURED. */
   financeBaseUrl?: string;
   /** The people who have a finance page. */
@@ -60,6 +61,9 @@ export function getHomeHubServerConfiguration(
   const nutritionBaseUrl = mode === 'LIVE'
     ? configuredOrigin(env.HOME_HUB_NUTRITION_BASE_URL, 'HOME_HUB_NUTRITION_BASE_URL', production, true, true)
     : undefined;
+  const healthBaseUrl = mode === 'LIVE'
+    ? configuredOrigin(env.HOME_HUB_HEALTH_BASE_URL, 'HOME_HUB_HEALTH_BASE_URL', production, true, true)
+    : undefined;
   const financeBaseUrl = mode === 'LIVE' && env.HOME_HUB_FINANCE_BASE_URL
     ? configuredOrigin(env.HOME_HUB_FINANCE_BASE_URL, 'HOME_HUB_FINANCE_BASE_URL', production, true, true)
     : undefined;
@@ -74,5 +78,5 @@ export function getHomeHubServerConfiguration(
     throw new Error('FATAL: HOME_HUB_DATA_MODE must be LIVE in production environment.');
   }
 
-  return { mode, bffBaseUrl, nutritionBaseUrl, financeBaseUrl, financePersonIds, publicOrigin };
+  return { mode, bffBaseUrl, nutritionBaseUrl, healthBaseUrl, financeBaseUrl, financePersonIds, publicOrigin };
 }

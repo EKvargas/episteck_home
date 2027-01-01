@@ -1,11 +1,40 @@
 import { createServer } from 'node:http';
 
 import {
-  EMPTY_DAY, LONG_TEXT, MODE_ONLY, NO_PROFILE_DAY, PARTIAL_DAY, PERIOD_FOURTEEN, PERIOD_NO_PROFILE, PERIOD_THREE,
-  PERIOD_WEEK_PREGNANCY, PREGNANCY_DAY, PREGNANCY_DAY_LUNCH, PRESENT,
+  DOCTOR_DAY, DOCTOR_DAY_EMPTY, DOCTOR_PROFILE, EMPTY_DAY, LONG_TEXT, MODE_ONLY, NO_PROFILE_DAY, PARTIAL_DAY,
+  PERIOD_DOCTOR, PERIOD_FOURTEEN, PERIOD_NO_PROFILE, PERIOD_THREE, PERIOD_WEEK_PREGNANCY, PREGNANCY_DAY, PREGNANCY_DAY_LUNCH, PRESENT,
 } from './nutrition-fixtures.mjs';
 
 const calls = new Map();
+/** The profile that each run of a test saved, for each person. */
+const saved = new Map();
+/** What there is before a run saves anything. */
+const PROFILES = {
+  present: PRESENT, 'mode-only': MODE_ONLY, doctor: DOCTOR_PROFILE, 'doctor-diary': DOCTOR_PROFILE, 'long-text': LONG_TEXT,
+};
+const REFUSALS = { 401: 'SESSION_INVALID', 403: 'ACCESS_DENIED', 503: 'SERVICE_UNAVAILABLE' };
+
+/**
+ * PUT /profile/{id}/mode: a new version of the profile. Any scenario can save but these: mode-401, mode-403, mode-422 and mode-503 refuse, mode-hang
+ * never answers, mode-lost saves the first one and never answers, mode-once refuses the first one with 503.
+ */
+async function saveMode(request, scenario, key) {
+  let text = '';
+  for await (const chunk of request.setEncoding('utf8')) text += chunk;
+  const refusals = { ...REFUSALS, 422: 'due_date is not valid for this person' };
+  const what = /^mode-(.+)$/.exec(scenario)?.[1];
+  if (what === 'hang') return null;
+  if (what in refusals) return [Number(what), { detail: refusals[what] }];
+  const isFirst = !saved.has(key);
+  if (what === 'once' && isFirst) {
+    saved.set(key, null);
+    return [503, { detail: refusals[503] }];
+  }
+  const before = saved.get(key) ?? PROFILES[scenario];
+  const { mode, due_date } = JSON.parse(text);
+  saved.set(key, { ...(before ?? MODE_ONLY), version: (before?.version ?? 0) + 1, mode, due_date, trimester: mode === 'PREGNANCY' ? 2 : null });
+  return what === 'lost' && isFirst ? null : [200, saved.get(key)];
+}
 
 createServer((request, response) => {
   const url = new URL(request.url ?? '/', 'http://127.0.0.1:9930');
@@ -18,19 +47,25 @@ createServer((request, response) => {
     response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ calls: calls.get(run) ?? [] }));
     return;
   }
-  const match = /^\/profile\/([A-Za-z0-9-]+)$/.exec(url.pathname) ?? /^\/diary\/([A-Za-z0-9-]+)\/days\/today$/.exec(url.pathname)
+  const isMode = request.method === 'PUT';
+  const match = (isMode ? /^\/profile\/([A-Za-z0-9-]+)\/mode$/ : /^\/profile\/([A-Za-z0-9-]+)$/).exec(url.pathname) ?? /^\/diary\/([A-Za-z0-9-]+)\/days\/today$/.exec(url.pathname)
     ?? /^\/diary\/([A-Za-z0-9-]+)\/period$/.exec(url.pathname);
-  if (!match || request.method !== 'GET') {
+  if (!match || (request.method !== 'GET' && !isMode)) {
     response.writeHead(404).end();
     return;
   }
   const token = request.headers['x-episteck-delegation'];
   const [, scenario = 'absent', run = 'none'] = typeof token === 'string' ? token.split('.') : [];
   const list = calls.get(run) ?? [];
-  list.push({ path: url.pathname + url.search, hasCookie: 'cookie' in request.headers });
+  list.push({ ...(isMode && { method: 'PUT' }), path: url.pathname + url.search, hasCookie: 'cookie' in request.headers });
   calls.set(run, list);
 
   const json = (status, body) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+  const key = `${run}/${match[1]}`;
+  if (isMode) {
+    saveMode(request, scenario, key).then((answer) => answer && json(...answer), () => json(503, { detail: 'SERVICE_UNAVAILABLE' }));
+    return undefined;
+  }
   if (url.pathname.endsWith('/period')) {
     switch (scenario) {
       case 'days-three': return json(200, PERIOD_THREE);
@@ -38,6 +73,8 @@ createServer((request, response) => {
       case 'days-pregnancy':
       case 'today-pregnancy': return json(200, PERIOD_WEEK_PREGNANCY);
       case 'days-fourteen': return json(200, PERIOD_FOURTEEN);
+      case 'doctor': // the doctor sets the goals; -diary: and the meals are also logged by chat
+      case 'doctor-diary': return json(200, PERIOD_DOCTOR);
       case 'days-denied':
       case 'today-denied': return json(403, { detail: 'ACCESS_DENIED' });
       case 'days-error':
@@ -55,6 +92,8 @@ createServer((request, response) => {
       case 'today-updated': // count day reads only: the weekly panel reads the period for the same run
         return json(200, list.filter((call) => call.path.includes('/days/today')).length === 1 ? EMPTY_DAY : PARTIAL_DAY);
       case 'today-no-profile': return json(200, NO_PROFILE_DAY);
+      case 'doctor': return json(200, DOCTOR_DAY_EMPTY);
+      case 'doctor-diary': return json(200, DOCTOR_DAY);
       case 'today-partial':
       case 'today-week-error': return json(200, PARTIAL_DAY);
       case 'today-pregnancy': return json(200, PREGNANCY_DAY);
@@ -66,15 +105,9 @@ createServer((request, response) => {
       default: return json(200, EMPTY_DAY);
     }
   }
-  switch (scenario) {
-    case 'present': return json(200, PRESENT);
-    case 'mode-only': return json(200, MODE_ONLY);
-    case 'long-text': return json(200, LONG_TEXT);
-    case '403': return json(403, { detail: 'ACCESS_DENIED' });
-    case '401': return json(401, { detail: 'SESSION_INVALID' });
-    case '503': return json(503, { detail: 'SERVICE_UNAVAILABLE' });
-    case 'badbody': return json(200, { context: 'general' });
-    case 'hang': return undefined; // never answer; the Hub must time out
-    default: return json(404, { detail: 'no profile' });
-  }
+  if (scenario in REFUSALS) return json(Number(scenario), { detail: REFUSALS[scenario] });
+  if (scenario === 'badbody') return json(200, { context: 'general' });
+  if (scenario === 'hang') return undefined; // never answer; the Hub must time out
+  const profile = saved.get(key) ?? PROFILES[scenario];
+  return profile ? json(200, profile) : json(404, { detail: 'no profile' });
 }).listen(9930, '127.0.0.1');

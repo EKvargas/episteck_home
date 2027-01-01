@@ -91,9 +91,12 @@ class SqliteProfileStore:
             r = self._latest(c, person_id)
             return self._row(r) if r else None
 
-    def append_version(self, person_id: str, doc: dict, valid_from: str, origin: str,
-                       method: str) -> dict:
+    def append_version(self, person_id: str, build: Callable[[dict | None], dict],
+                       valid_from: str, origin: str, method: str) -> dict:
+        """`build` gets the last version inside the write, so nothing can be saved in between."""
         with self._tx() as c:
+            latest = self._latest(c, person_id)
+            doc = build(json.loads(latest["doc"]) if latest else None)
             return self._append(c, person_id, doc, valid_from, origin, method)
 
     # ---- drafts

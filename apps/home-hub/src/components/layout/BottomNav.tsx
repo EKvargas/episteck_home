@@ -24,14 +24,16 @@ export function BottomNav({ showFinance }: { showFinance: boolean }) {
       {navLinks.filter((link) => showFinance || link.href !== '/finance').map(link => {
         const isNutrition = link.href === '/nutrition';
         const path = isNutrition && context?.environment === 'LIVE' ? '/nutrition/hoy' : link.href;
-        const isActive = route === link.href || (isNutrition && route.startsWith('/nutrition/'));
+        // Areas with live pages below them: active on each of those.
+        const isArea = isNutrition || link.href === '/health';
+        const isActive = route === link.href || (isArea && route.startsWith(`${link.href}/`));
         
         return (
           <Link 
             key={link.href}
             href={context ? `${path}?person=${encodeURIComponent(context.activeContext.personId)}` : path}
             // These read private data when they are rendered, so only opening them may do it.
-            prefetch={isNutrition || path === '/' || path === '/finance' ? false : undefined}
+            prefetch={isArea || path === '/' || path === '/finance' ? false : undefined}
             className={`${styles.mobileNavItem} ${isActive ? styles.mobileNavItemActive : ''}`}
             aria-current={route === path ? 'page' : isActive ? 'location' : undefined}
           >

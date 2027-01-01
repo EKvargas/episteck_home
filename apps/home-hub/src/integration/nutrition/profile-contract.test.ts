@@ -192,3 +192,14 @@ test('ProfileContractError carries its own name', () => {
     assert.equal((error as Error).name, 'ProfileContractError');
   }
 });
+
+test('a doctor sets the goals: the mode is read, and no target is made up', () => {
+  const body = wire();
+  Object.assign(body, {
+    mode: 'DOCTOR', due_date: null, trimester: null, onboarded: false, target_source: 'PROFESSIONAL_PROVIDED', targets: {},
+    target_set: { method: 'episteck-targets-1', on: '2026-11-24', items: [], missing: [] },
+  });
+  const p = present(parseProfileWire(body));
+  assert.equal(p.mode, 'DOCTOR');
+  assert.deepEqual([p.targets.items, p.targets.missing, p.dueDate, p.trimester], [[], [], null, null]);
+});

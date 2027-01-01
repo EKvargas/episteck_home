@@ -51,7 +51,8 @@
   justify-content: center;
   gap: 4px;
   font-family: var(--olin-font-body);
-  font-size: 0.75rem;
+  /* Larger text grows until the names fill the bar, five or six, so that none is cut off. */
+  font-size: min(0.75rem, 3.75vw);
   color: var(--olin-text-muted);
 }
 

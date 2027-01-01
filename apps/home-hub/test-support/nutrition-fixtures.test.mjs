@@ -4,12 +4,13 @@ import { parseDayWire } from '../src/integration/nutrition/diary-contract.ts';
 import { parsePeriodWire } from '../src/integration/nutrition/period-contract.ts';
 import { parseProfileWire } from '../src/integration/nutrition/profile-contract.ts';
 import {
-  EMPTY_DAY, LONG_TEXT, MODE_ONLY, NO_PROFILE_DAY, PARTIAL_DAY, PERIOD_FOURTEEN, PERIOD_NO_PROFILE, PERIOD_THREE,
-  PERIOD_WEEK_PREGNANCY, PREGNANCY_DAY, PREGNANCY_DAY_LUNCH, PRESENT, AVERAGE_CODES, DAY_CODES,
+  DOCTOR_DAY, DOCTOR_DAY_EMPTY, DOCTOR_PROFILE, EMPTY_DAY, LONG_TEXT, MODE_ONLY, NO_PROFILE_DAY, PARTIAL_DAY,
+  PERIOD_DOCTOR, PERIOD_FOURTEEN, PERIOD_NO_PROFILE, PERIOD_THREE, PERIOD_WEEK_PREGNANCY,
+  PREGNANCY_DAY, PREGNANCY_DAY_LUNCH, PRESENT, AVERAGE_CODES, DAY_CODES,
 } from './nutrition-fixtures.mjs';
 
-const DAYS = [EMPTY_DAY, PARTIAL_DAY, NO_PROFILE_DAY, PREGNANCY_DAY, PREGNANCY_DAY_LUNCH];
-const PERIODS = [PERIOD_THREE, PERIOD_NO_PROFILE, PERIOD_WEEK_PREGNANCY, PERIOD_FOURTEEN];
+const DAYS = [EMPTY_DAY, PARTIAL_DAY, NO_PROFILE_DAY, PREGNANCY_DAY, PREGNANCY_DAY_LUNCH, DOCTOR_DAY, DOCTOR_DAY_EMPTY];
+const PERIODS = [PERIOD_THREE, PERIOD_NO_PROFILE, PERIOD_WEEK_PREGNANCY, PERIOD_FOURTEEN, PERIOD_DOCTOR];
 
 test('every day fixture parses with the real day mapper', () => {
   for (const day of DAYS) assert.doesNotThrow(() => parseDayWire(day));
@@ -25,7 +26,7 @@ test('every period fixture parses, and the pregnancy week ends today with 7 days
 });
 
 test('every profile fixture parses', () => {
-  for (const p of [PRESENT, MODE_ONLY, LONG_TEXT]) assert.doesNotThrow(() => parseProfileWire(p));
+  for (const p of [PRESENT, MODE_ONLY, LONG_TEXT, DOCTOR_PROFILE]) assert.doesNotThrow(() => parseProfileWire(p));
 });
 
 test('every day carries fifteen blocks and every period sixteen averages', () => {

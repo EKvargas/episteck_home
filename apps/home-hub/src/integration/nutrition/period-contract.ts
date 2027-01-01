@@ -2,11 +2,13 @@ import {
   arr, count, DAY_NUTRIENTS, decimalOrNull, obj, parseNutrientBlock,
   type DayNutrient, type NutrientBlock,
 } from './diary-contract.ts';
+import { MODES, type Mode } from './profile-contract.ts';
 
 export interface PeriodDay {
   date: string;
   dayStatus: 'NO_ENTRIES' | 'OPEN' | 'COMPLETE';
-  mode: 'GENERAL' | 'PREGNANCY';
+  /** Of that day, whose targets are the ones of then. */
+  mode: Mode;
   trimester: 1 | 2 | 3 | null;
   nutrients: Record<DayNutrient, NutrientBlock>;
   freeSugars: {
@@ -23,12 +25,13 @@ export interface PeriodAverage {
 export type AveragedNutrient = DayNutrient | 'free_sugars_g';
 export interface PeriodSummary {
   start: string; end: string; hasProfile: boolean; days: PeriodDay[];
+  /** On the wire only when the doctor sets the goals today: then a target of an earlier day is no goal of now. */
+  modeNow: Mode | null;
   averages: Record<AveragedNutrient, PeriodAverage>;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_STATUSES: readonly string[] = ['NO_ENTRIES', 'OPEN', 'COMPLETE'];
-const MODES: readonly string[] = ['GENERAL', 'PREGNANCY'];
 const STATUSES: readonly string[] = ['NONE', 'KNOWN', 'PARTIAL'];
 const AVERAGED: readonly AveragedNutrient[] = [...DAY_NUTRIENTS, 'free_sugars_g'];
 const MAX_DAYS = 31;
@@ -103,6 +106,7 @@ export function parsePeriodWire(body: unknown): PeriodSummary {
     start: isoDate(period.start, 'start'),
     end: isoDate(period.end, 'end'),
     hasProfile: period.has_profile,
+    modeNow: period.mode_now === undefined ? null : oneOf(period.mode_now, MODES, 'mode_now') as Mode,
     days: days.map(parseDay),
     averages,
   };

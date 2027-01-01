@@ -134,3 +134,23 @@ def test_spanish_explanations_use_a_decimal_comma():
 def test_unknown_method_is_refused():
     with pytest.raises(ValueError):
         targets_for_day(ERICK, date(2026, 11, 23), "episteck-targets-0")
+
+
+@pytest.mark.parametrize("inputs", [
+    ProfileInputs(),
+    ERICK,
+    replace(ERICK, goal=None),
+    replace(ERICK, goal=None, sex=None, activity_pal=None),
+    replace(ANA, due_date=None),
+    ANA,
+], ids=["nothing", "all with a goal", "all", "some", "left from a pregnancy", "due date"])
+@pytest.mark.parametrize("day", [date(2026, 6, 1), date(2026, 11, 23), date(2027, 2, 20)])
+def test_doctor_mode_calculates_no_target_and_misses_nothing(inputs, day):
+    s = targets_for_day(replace(inputs, mode="DOCTOR"), day)
+    assert (s.method, s.day, s.targets, s.missing) == (METHOD_V1, day, {}, {})
+    assert s.by_doctor and not targets_for_day(ProfileInputs(), day).by_doctor
+
+
+def test_doctor_mode_still_refuses_an_unknown_method():
+    with pytest.raises(ValueError):
+        targets_for_day(ProfileInputs(mode="DOCTOR"), date(2026, 11, 23), "episteck-targets-0")

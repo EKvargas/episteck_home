@@ -18,7 +18,7 @@ from home_bff.store import SessionStore
 from tests.test_app import DELEGATION_SECRET, FakeClient, make_settings
 
 ORIGIN = "https://bff.invalid"
-EXPECTED_AUDIENCES = {"home-control-plane", "svc-nutrition", "svc-finance"}
+EXPECTED_AUDIENCES = {"home-control-plane", "svc-nutrition", "svc-finance", "svc-health"}
 
 
 class GrantClient(FakeClient):

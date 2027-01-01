@@ -6,6 +6,7 @@ import { UNKNOWN_CHIP } from '@/integration/nutrition/profile-chip';
 import { SERVER_CONFIGURATION } from '@/integration/state/Environment.server';
 import { NutritionHeader } from '../NutritionHeader';
 import styles from '../page.module.css';
+import { LiveDoctorPanel } from './LiveDoctorPanel';
 import { LiveTodayPanel } from './LiveTodayPanel';
 import { LiveWeeklyPanel } from './LiveWeeklyPanel';
 
@@ -42,6 +43,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               <LiveWeeklyPanel searchParams={params} />
             </Suspense>
           )}
+          records={<Suspense fallback={null}><LiveDoctorPanel searchParams={params} /></Suspense>}
         />
       </Suspense>
     </div>

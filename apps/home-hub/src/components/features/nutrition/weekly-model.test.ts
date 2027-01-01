@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parsePeriodWire } from '../../../integration/nutrition/period-contract.ts';
 import { EnvelopeFactory, type DataEnvelope } from '../../../integration/state/DataEnvelope.ts';
-import { PERIOD_THREE, PERIOD_WEEK_PREGNANCY } from '../../../../test-support/nutrition-fixtures.mjs';
+import { PERIOD_DOCTOR, PERIOD_THREE, PERIOD_WEEK_PREGNANCY } from '../../../../test-support/nutrition-fixtures.mjs';
 import { microGroups, toWeeklyPanelModel, weeklyOutcome, WEEKLY_TITLE } from './weekly-model.ts';
 import type { PeriodSummary } from '../../../integration/nutrition/period-contract.ts';
 
@@ -54,4 +54,11 @@ test('a ready LIVE envelope becomes a WEEK; MOCK is not configured', () => {
 test('the Hoy title keeps "·" off a line start with a no-break space', () => {
   assert.equal(WEEKLY_TITLE, 'Vitaminas y minerales\u00a0· últimos 7 días');
   assert.equal(WEEKLY_TITLE.replace(/\s+/g, ' '), 'Vitaminas y minerales · últimos 7 días');
+});
+
+test('when the doctor sets the goals now, no goal of an earlier day is shown as the goal of now', () => {
+  const g = microGroups(parsePeriodWire(PERIOD_DOCTOR), 7, null);
+  assert.deepEqual(g.map((x) => x.summary), ['Solo cantidades: 10']);
+  const iron = g[0].items.find((r) => r.code === 'iron_mg');
+  assert.deepEqual([iron?.average, iron?.target, iron?.state.word], ['8,4 mg', null, null], 'the amount stands alone');
 });
