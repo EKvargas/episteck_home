@@ -83,6 +83,23 @@ def test_alias_and_description_keys():
     assert description_key("123 4/5 99") == ""
 
 
+def test_description_key_keeps_the_ending_of_the_account_a_transfer_came_from():
+    """A bank names the sending account only by its ending: without it, every account is one."""
+    text = "Online Banking transfer from {} Confirmation# XXXXX00001"
+    assert description_key(text.format("CHK 1111")) == (
+        "ONLINE BANKING TRANSFER FROM CHK 1111 CONFIRMATION#")
+    assert description_key(text.format("SAV 2222")) == (
+        "ONLINE BANKING TRANSFER FROM SAV 2222 CONFIRMATION#")
+    assert description_key(text.format("CHK 1111")) != description_key(text.format("CHK 2222"))
+
+
+def test_description_key_drops_every_other_number_near_an_account():
+    assert description_key("TRANSFER FROM CHK 11112222") == "TRANSFER FROM CHK"
+    assert description_key("TRANSFER FROM CHK 1111 2222") == "TRANSFER FROM CHK 1111"
+    assert description_key("TRANSFER FROM FAMILIAR 1111") == "TRANSFER FROM FAMILIAR"
+    assert description_key("CONF# CHK 1111") == "CONF#"
+
+
 def test_band_and_resurface_constants():
     assert NOTICE_BAND == Fraction(3, 100)
     assert LINK_BAND == Fraction(8, 100)

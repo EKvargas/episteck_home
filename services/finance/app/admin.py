@@ -11,6 +11,7 @@ Secrets are only ever read from, or written to, mode-600 files; nothing secret i
     python -m app.admin link-account --id acc-1 --connection conn-1 --provider-ref ... ...
     python -m app.admin list
     python -m app.admin watch-account acc-1 on        # I2: ask about credits on this account
+    python -m app.admin ask-payment acc-1 2026-11-10 123.40  # one that came before the watch
     python -m app.admin own-iban acc-1                 # I2: reads the IBAN, stores its hash
 """
 from __future__ import annotations
@@ -23,6 +24,7 @@ import sqlite3
 import sys
 import uuid
 from collections.abc import Mapping, Sequence
+from datetime import date, datetime, timezone
 
 import httpx
 
@@ -30,6 +32,10 @@ from . import domain
 from .config import SecretFileError, Settings, read_secret_file
 from .connectors.base import ConnectorError
 from .connectors.simplefin import SimpleFinConnector, TokenAlreadyClaimed, claim
+from .money import parse_amount
+from .receivables.explain import ask_explain_incoming, is_unsettled
+from .receivables.funding import is_history
+from .receivables.pending import PendingQueue
 from .store.receivables_repo import ReceivablesRepository
 from .store.repo import FinanceRepository, IdempotencyConflict
 from .wiring import load_eb_credentials, secret_path
@@ -87,6 +93,11 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("watch-account")
     p.add_argument("account_id")
     p.add_argument("state", choices=("on", "off"))
+
+    p = sub.add_parser("ask-payment")
+    p.add_argument("account_id")
+    p.add_argument("booked_on", type=date.fromisoformat)
+    p.add_argument("amount")
 
     p = sub.add_parser("own-iban")
     p.add_argument("account_id")
@@ -228,6 +239,36 @@ def _watch_account(repo, settings, args) -> None:
              {"account": args.account_id, "watch": args.state}, effect)
 
 
+def _ask_payment(repo, settings, args, out) -> None:
+    """Asks the owner who sent one posted payment that the matcher passed because its account
+    was not watched yet. The usual question: only the owner's answer records anything. A payment
+    from before go-live is never asked about: the starting balances already count it (R59)."""
+    account = _account(repo, settings, args.account_id)
+    amount = parse_amount(args.amount, account.currency)
+    receivables = ReceivablesRepository(repo)
+    queue = PendingQueue(receivables, lambda: datetime.now(timezone.utc))
+
+    def effect(conn):
+        ws = settings.workspace_id
+        found = receivables.posted_credits(conn, ws, account.id, args.booked_on, amount)
+        if not found:
+            raise AdminError("no such payment")
+        if len(found) > 1:
+            raise AdminError("several payments match")
+        root = receivables.movement_root(conn, found[0].id)
+        state = receivables.cursor_state(conn, ws)
+        if state is None or is_history(receivables, conn, ws, root, state[1]):
+            raise AdminError("the payment is from before go-live")
+        if not is_unsettled(receivables, conn, ws, root, state[1]):
+            raise AdminError("the payment is already explained")
+        return {"code": ask_explain_incoming(receivables, conn, ws, found[0], queue).code}
+
+    # A fresh key each time: an open question is returned as it is, never asked twice.
+    result = _audited(repo, settings.workspace_id, f"admin:ask-payment:{uuid.uuid4().hex}",
+                      "ask-payment", {"account": account.id}, effect)
+    out(f"asked {result['code']}")
+
+
 def _read_iban(stdin) -> str:
     """One IBAN: without echo from a terminal, else one line of stdin. Never printed."""
     raw = getpass.getpass("IBAN: ") if stdin.isatty() else stdin.readline()
@@ -275,6 +316,8 @@ def run(argv: Sequence[str], env: Mapping[str, str] | None = None, *,
             _provider_accounts(repo, settings, args, transport, out)
         elif args.command == "watch-account":
             _watch_account(repo, settings, args)
+        elif args.command == "ask-payment":
+            _ask_payment(repo, settings, args, out)
         elif args.command == "own-iban":
             _own_iban(repo, settings, args, stdin or sys.stdin)
         else:

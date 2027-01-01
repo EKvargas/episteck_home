@@ -39,8 +39,9 @@ def incoming_key(repo: ReceivablesRepository, mv: domain.Movement,
 
 def sender_text(counterparty_name: str, remittance: str) -> str:
     """Who sent it, for the owner: the counterparty name, else the description, upper case,
-    without digit-bearing tokens (``description_key``: so never an IBAN), a leading payment
-    rail ("ZELLE FROM") or reference markers ("CONF#"); at most 40 characters."""
+    without digit-bearing tokens (``description_key``: so never an IBAN; only the ending of the
+    account it came from stays), a leading payment rail ("ZELLE FROM") or reference markers
+    ("CONF#"); at most 40 characters."""
     text = description_key(counterparty_name or remittance or "")
     for rail in _RAILS:
         if text.startswith(rail):

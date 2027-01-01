@@ -16,17 +16,29 @@ def normalize_alias(text: str) -> str:
     return folded[start:end].strip()
 
 
+# A bank names the account a transfer came from only by its ending ("CHK 1234"): the one number
+# that says who sent it. Without it every account, the owner's own included, is one sender.
+_ACCOUNT_WORDS = ("CHK", "SAV")
+
+
+def _is_ending(token: str) -> bool:
+    return len(token) == 4 and token.isascii() and token.isdigit()
+
+
 def description_key(text: str) -> str:
-    """Upper case; drop digit-bearing tokens and the token right after one ending in ``#``."""
+    """Upper case; drop digit-bearing tokens (but an account's ending, right after ``CHK`` or
+    ``SAV``, stays) and the token right after one ending in ``#``."""
     kept: list[str] = []
-    skip_next = False
+    skip_next, previous = False, ""
     for token in text.upper().split():
+        before, previous = previous, token
         if skip_next:
-            skip_next = False
+            skip_next, previous = False, ""
             continue
         if token.endswith("#"):
             skip_next = True
-        if any(c.isdigit() for c in token):
+        if (any(c.isdigit() for c in token)
+                and not (before in _ACCOUNT_WORDS and _is_ending(token))):
             continue
         kept.append(token)
     return " ".join(kept)
