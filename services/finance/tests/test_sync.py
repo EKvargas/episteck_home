@@ -272,7 +272,8 @@ def test_the_histories_are_read_after_the_banks_and_the_matcher(repo, tmp_path, 
     class Ecb:
         def fetch(self):
             calls.append("ecb daily")
-            return date(2026, 10, 9), {"USD": Decimal("1.08")}
+            # ``main`` reads the real clock, and old enough rates need no history.
+            return datetime.now(timezone.utc).date(), {"USD": Decimal("1.08")}
 
         def fetch_history(self):
             calls.append("ecb history")
