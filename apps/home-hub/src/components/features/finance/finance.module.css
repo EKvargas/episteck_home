@@ -77,7 +77,7 @@
 .top > :first-child { min-width: 0; }
 /* A title beside sums that may stack: on the line of the first one. */
 .titleLine { align-items: baseline; }
-/* What the owner wrote: the chat sets no limit to its length. */
+/* What the owner wrote. The chat takes up to 60 characters, and without a space they are wider than a phone. */
 .ownWords { overflow-wrap: anywhere; }
 
 /* Closer inside than the other cards: with all their warnings the three leave room for the first open item on a phone. */

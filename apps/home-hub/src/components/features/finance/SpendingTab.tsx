@@ -1,5 +1,4 @@
 'use client';
-import { useState } from 'react';
 import type { FinanceDashboard, SpendingMonth } from '@/integration/finance/finance-contract';
 import { paceText } from '@/integration/finance/finance-copy';
 import { approx, monthName, shortDay } from '@/integration/finance/finance-format';
@@ -115,19 +114,17 @@ function Months({ spending, today, period, onPeriod }: {
 }
 
 /** One card at a time, so that there is little to scroll. */
-export function SpendingTab({ spending, trips, helpYear, today, chosen, onChoose }: {
+export function SpendingTab({ spending, trips, helpYear, today, chosen, onChoose, period, onPeriod }: {
   spending: FinanceDashboard['spending']; trips: FinanceDashboard['trips']; helpYear: FinanceDashboard['helpYear']; today: string;
-  chosen: SpendingCard; onChoose: (card: SpendingCard) => void;
+  chosen: SpendingCard; onChoose: (card: SpendingCard) => void; period: Period; onPeriod: (period: Period) => void;
 }) {
-  // Here and not in the card, which goes away while another one is open.
-  const [period, setPeriod] = useState<Period>('this');
   const cards = spendingCards({ trips, helpYear });
   // A newer answer may no longer have the chosen card.
   const open = cards.some(({ id }) => id === chosen) ? chosen : 'months';
   return (
     <>
       {cards.length > 1 && <Pills name="Qué ver" options={cards} chosen={open} onChoose={onChoose} />}
-      {open === 'months' && <Months spending={spending} today={today} period={period} onPeriod={setPeriod} />}
+      {open === 'months' && <Months spending={spending} today={today} period={period} onPeriod={onPeriod} />}
       {open === 'trips' && <Trips trips={trips} />}
       {open === 'family' && <HelpThisYear {...helpYear} />}
     </>

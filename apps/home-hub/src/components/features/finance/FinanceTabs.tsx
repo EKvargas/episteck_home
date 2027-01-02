@@ -9,7 +9,7 @@ import { FinanceHeader } from './FinanceStates';
 import { PotsTab } from './PotsTab';
 import { SpendingTab } from './SpendingTab';
 import { SummaryTab } from './SummaryTab';
-import { FINANCE_TABS, hasModifier, parseTab, updatedText, type FinanceTab, type SpendingCard } from './finance-view';
+import { FINANCE_TABS, hasModifier, parseTab, updatedText, type FinanceTab, type Period, type SpendingCard } from './finance-view';
 import styles from './finance.module.css';
 
 const neverChanges = () => () => {};
@@ -40,6 +40,7 @@ export function FinanceTabs({ data, initialTab, updatedAt }: {
   const timeZone = useSyncExternalStore(neverChanges, readerTimeZone, () => null);
   const buttons = useRef(new Map<FinanceTab, HTMLButtonElement>());
   const [spendingCard, setSpendingCard] = useState<SpendingCard>('months');
+  const [spendingPeriod, setSpendingPeriod] = useState<Period>('this');
 
   const openTab = (tab: FinanceTab) => {
     if (tab !== open) {
@@ -52,8 +53,11 @@ export function FinanceTabs({ data, initialTab, updatedAt }: {
   };
 
   const openFromSummary = (tab: FinanceTab) => {
-    // The summary speaks of the month, and another card may have been left open there.
-    if (tab === 'gastos') setSpendingCard('months');
+    // The summary speaks of this month, and another card or period may have been left open there.
+    if (tab === 'gastos') {
+      setSpendingCard('months');
+      setSpendingPeriod('this');
+    }
     openTab(tab);
   };
 
@@ -74,7 +78,7 @@ export function FinanceTabs({ data, initialTab, updatedAt }: {
     gastos: (
       <SpendingTab
         spending={data.spending} trips={data.trips} helpYear={data.helpYear} today={data.today}
-        chosen={spendingCard} onChoose={setSpendingCard}
+        chosen={spendingCard} onChoose={setSpendingCard} period={spendingPeriod} onPeriod={setSpendingPeriod}
       />
     ),
     cuentas: <AccountsTab have={data.have} history={data.history} today={data.today} />,

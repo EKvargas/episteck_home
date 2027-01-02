@@ -550,16 +550,28 @@ test('Resumen says what its figures leave out: a share to fix, an incomplete mon
   await expect(panel(page, 'Resumen')).not.toContainText(/Falta fijar|Faltan datos/);
 });
 
-test('Este mes in Resumen opens the months, where the reason is, whatever card was left open', async ({ page }) => {
+test('Este mes in Resumen opens this month, where the reason is, whatever card and period were left open', async ({ page }) => {
   await open(page, 'fin-full', '/app/finance?tab=gastos');
-  for (const name of ['Viajes', 'Familia']) {
+  const spending = panel(page, 'Gastos');
+  const period = spending.getByRole('group', { name: 'Período' });
+  const reason = 'Falta saber de qué cambio es un pago a tu socio.'; // only this month has it
+  for (const name of ['Meses', 'Viajes', 'Familia']) {
+    await period.getByRole('button', { name: 'Mes pasado' }).click();
+    await expect(spending).not.toContainText(reason);
     await choice(page, name).click();
     await tab(page, 'Resumen').click();
     await expect(card(page, 'Resumen', 'Este mes')).toContainText('Faltan datos: el motivo está en Gastos.');
     await card(page, 'Resumen', 'Este mes').getByRole('button').click();
     await expect(cardTitles(page)).toHaveText(['Lo que gastaste']);
-    await expect(panel(page, 'Gastos')).toContainText('Faltan movimientos de una cuenta sin conexión.');
+    await expect(period.locator('[aria-pressed="true"]')).toHaveText(['Este mes']);
+    await expect(spending).toContainText(reason);
   }
+
+  // The bar of tabs changes neither.
+  await period.getByRole('button', { name: 'Mes pasado' }).click();
+  await tab(page, 'Resumen').click();
+  await tab(page, 'Gastos').click();
+  await expect(period.locator('[aria-pressed="true"]')).toHaveText(['Mes pasado']);
 });
 
 test('an account told apart by its type has a Spanish name on every tab', async ({ page }) => {

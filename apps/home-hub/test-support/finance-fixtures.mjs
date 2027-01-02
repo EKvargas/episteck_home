@@ -56,7 +56,10 @@ export function tripsDashboard() {
   return body;
 }
 
-/** The full one with a trip of seven words. The chat sets no limit to a name or a word, so some are very long. */
+/**
+ * The full one with a trip of seven words. Some are longer than the chat takes (60 characters for a name, 40 for a
+ * word) and have no space: the contract has no such limit, so the card has to hold without it.
+ */
 export function longTripsDashboard() {
   const body = fullDashboard();
   const endless = 'Viajelarguísimo'.repeat(8);
