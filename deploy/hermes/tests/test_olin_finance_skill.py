@@ -36,9 +36,11 @@ REQUIRED_TOOLS = ("finance_overview", "finance_receivables", "finance_record_exc
                   "finance_record_receipt", "finance_resolve_pending", "finance_pending",
                   "finance_movements", "finance_summary", "finance_keep_in_pot",
                   "finance_pay_from_pot", "finance_set_pot_place", "finance_record_debt",
-                  "finance_debt_entry")
-HOUSEHOLD_TOOLS = REQUIRED_TOOLS[-5:]
+                  "finance_debt_entry", "finance_mark_trip", "finance_trips")
+HOUSEHOLD_TOOLS, TRIP_TOOLS = REQUIRED_TOOLS[-7:-2], REQUIRED_TOOLS[-2:]
 RUNBOOK_HOUSEHOLD = ROOT / "docs" / "runbooks" / "finance-household.md"
+RUNBOOK_TRIPS = ROOT / "docs" / "runbooks" / "finance-trips.md"
+RUNBOOK_HUB = ROOT / "docs" / "runbooks" / "finance-hub.md"
 MONEY = re.compile(r"(?:[€$£]\s?\d|\d[\d.,]*\s?(?:€|EUR|USD|VES)\b)")
 
 
@@ -70,6 +72,11 @@ def _hermes_mcp_name(server: str, tool: str) -> str:
 
 def _mcp_tools(path: Path) -> list[str]:
     return re.findall(r"@mcp\.tool\s+def (\w+)\(", path.read_text(encoding="utf-8"))
+
+
+def _all_tools() -> list[str]:
+    return (_mcp_tools(MCP_SERVER) + _mcp_tools(RECEIVABLES_TOOLS)
+            + _mcp_tools(MOVEMENTS_TOOLS))
 
 
 def _receivables_source() -> str:
@@ -114,8 +121,7 @@ def test_requires_tools_lists_the_overview_receivables_and_answer_tools():
 def test_the_required_tools_exist_in_the_finance_mcp_server():
     server = MCP_SERVER.read_text(encoding="utf-8")
     assert re.search(r"@mcp\.tool\s+def finance_overview\(valuation_currency", server)
-    tools = (_mcp_tools(MCP_SERVER) + _mcp_tools(RECEIVABLES_TOOLS)
-             + _mcp_tools(MOVEMENTS_TOOLS))
+    tools = _all_tools()
     assert set(REQUIRED_TOOLS) <= set(tools)
     body = _body()
     for tool in tools:  # a new Finance tool must be taught to the skill before it ships
@@ -134,7 +140,7 @@ def test_skill_covers_every_refusal_code_the_mcp_server_returns():
 
 def test_skill_covers_every_receivables_tool_and_error_code():
     tools = _mcp_tools(RECEIVABLES_TOOLS)
-    assert len(tools) == 19
+    assert len(tools) == 20
     body = _body()
     for tool in tools:
         assert _hermes_mcp_name("finance", tool) in body, tool
@@ -524,7 +530,7 @@ def test_memory_scan_counts_cron_output_files_and_verify_counts_tools():
     assert not re.search(r"\b(cat|less|head|tail)\b[^\n]*cron/output", text)  # counts only
     verify = _case(text, "verify")
     assert "tail -n 20" not in verify
-    assert "(expect 22)" in verify
+    assert f"(expect {len(_all_tools())})" in verify
 
 
 # --- fix round 1: the I2 runbook -----------------------------------------------------------
@@ -686,9 +692,9 @@ def test_skill_shows_the_partner_option():
     assert "`PARTNER`" in body and "Es del socio (un favor)" in body
 
 
-def test_skill_version_is_2_3_0():
+def test_skill_version_is_2_4_0():
     front, _ = _split()
-    assert re.search(r"^version: 2\.3\.0$", front, re.M)
+    assert re.search(r"^version: 2\.4\.0$", front, re.M)
 
 
 def test_skill_explains_the_two_page_figures_and_never_recalculates_them():
@@ -809,7 +815,7 @@ def test_household_runbook_covers_backup_setting_checks_and_rollback():
     text = RUNBOOK_HOUSEHOLD.read_text(encoding="utf-8")
     for needle in ("finance-movements.md", "episteck-backup.service",
                    "FINANCE_DEFAULT_HELP_PERSON", "finance.env", "[OWN TERMINAL]",
-                   "22 (expect 22)", "PREV_SHA", "owner's permission"):
+                   "24 (expect 24)", "PREV_SHA", "owner's permission"):
         assert needle in text, needle
     rollback = _flat(_section(text, "## 6. Rollback"))
     assert "owed again" in rollback and "Tell the owner first" in rollback
@@ -931,3 +937,181 @@ def test_movements_runbook_asks_for_the_skill_that_is_released():
     assert "2.1.0" not in text and "2.2.0" in text
     rollback = _flat(_section(RUNBOOK_HOUSEHOLD.read_text(encoding="utf-8"), "## 6. Rollback"))
     assert "still sits in the pot's balance" in rollback
+
+
+# --- trips (skill 2.4.0) ----------------------------------------------------------------------
+
+TRIPS = "## Trips"
+
+
+def _parameters(path: Path, tool: str) -> list[str]:
+    source = path.read_text(encoding="utf-8")
+    signature = re.search(rf"def {tool}\((.*?)\) -> dict", source, re.S).group(1)
+    return re.findall(r"(\w+): ", signature)
+
+
+def test_skill_leads_to_the_trip_tools():
+    front, body = _split()
+    section = _flat(_section(body, TRIPS))
+    for tool in TRIP_TOOLS:
+        name = _hermes_mcp_name("finance", tool)
+        assert name in front and name in section, tool
+    description = re.search(r'^description: "(.*)"$', front, re.M).group(1)
+    assert "trips" in description  # Hermes picks the skill by this line
+    when = _flat(_section(body, "## When to Use"))
+    rows = {line.split("|")[1].strip(): line.split("|")[2]
+            for line in _section(body, TRIPS).splitlines() if line.startswith("| \"")}
+    for said, tool in (("son del viaje a", "finance_mark_trip"),
+                       ("y mis bolívares de <mes> también", "finance_mark_trip"),
+                       ("¿cuánto me costó el viaje?", "finance_trips"),
+                       ("quita el hotel del viaje", "finance_reverse"),
+                       ("borra ese viaje", "finance_reverse")):
+        [answer] = [cell for key, cell in rows.items() if said in key]
+        assert _hermes_mcp_name("finance", tool) in answer, said
+    assert "¿cuánto me costó el viaje?" in when and "son del viaje" in when
+
+
+def test_skill_names_the_arguments_of_the_trip_tools():
+    section = _flat(_section(_body(), TRIPS))
+    for path, tool in ((RECEIVABLES_TOOLS, "finance_mark_trip"),
+                       (MOVEMENTS_TOOLS, "finance_trips")):
+        taught = re.search(rf"`{tool}\(([^)]*)\)`", section).group(1)
+        assert taught.split(", ") == _parameters(path, tool), tool
+    source = RECEIVABLES_TOOLS.read_text(encoding="utf-8")
+    keys = [key for name in ("Payment", "TripPayment") for key in re.findall(
+        r"^    (\w+): ", re.search(rf"class {name}\(.*?\n\n\n", source, re.S).group(0), re.M)]
+    assert sorted(keys) == ["account", "amount", "date", "text", "word"]
+    payment = section[section.index("`payments`:"):section.index("`exchanges`:")]
+    for key in keys:
+        assert f"`{key}`" in payment, key
+
+
+def test_skill_answers_every_refusal_of_a_trip():
+    section = _section(_body(), TRIPS)
+    source = (FINANCE / "receivables" / "trip_proposals.py").read_text(encoding="utf-8")
+    links = (FINANCE / "receivables" / "links.py").read_text(encoding="utf-8")
+    reasons = set(re.findall(r'"reason": "(\w+)"', source))
+    assert reasons == {"unknown", "exists", "reserved", "too_long", "pending", "not_own",
+                       "no_own_part", "in_trip", "repeated", "not_found"}
+    assert '"reason": "already_used"' in links  # find_payment refuses before the trip does
+    for reason in reasons | {"already_used"}:
+        row = _row(section, reason)
+        assert re.search(r'"[¿A-Z][^"]+"', row), f"{reason} has no Spanish answer"
+    assert "`<ref>`" not in section  # a reference is shown as Finance gives it
+    for phrase in ("`changed`", "`clarification_needed`", "`candidates`", "`trips`", "`is`"):
+        assert phrase in section, phrase
+    limits = re.search(r"MAX_NAME_CHARS, MAX_WORD_CHARS = (\d+), (\d+)", source)
+    for limit in limits.groups():
+        assert limit in _row(section, "too_long")
+    assert "`unknown_trip`" in _section(_body(), "\n## Refusals\n")
+    assert '"unknown_trip"' in (FINANCE / "movements" / "service.py").read_text(encoding="utf-8")
+
+
+def test_skill_has_no_dead_end_for_a_refused_trip_cost():
+    body = _body()
+    section = _section(body, TRIPS)
+    flat = _flat(section)
+    not_own, used = _row(section, "not_own"), _row(section, "already_used")
+    assert '"Ese pago no puede ir en un viaje: es <what>."' in not_own
+    assert "gasto tuyo" not in flat  # family help, refused too, is the owner's spending
+    # where the C<n> of a payment to the partner comes from, and when there is none
+    views = (FINANCE / "receivables" / "views.py").read_text(encoding="utf-8")
+    assert '"funding_ref"' in views and '"exchange_ref"' in views
+    assert "`funding_ref`" in used and "`mcp__finance__finance_exchanges`" in used
+    assert "ask which exchange it was" in not_own and "cannot be marked" in not_own
+    assert "Avísame cuando lo cobre y lo marcamos." in _row(section, "pending")
+    # a refused yes leaves the code open, and only the owner closes it
+    refused = flat[flat.index("- After the yes, one of these"):]
+    for phrase in ("nothing was written", "`changed`", "`in_trip`", "`exists`",
+                   "the scheduled message sends it again",
+                   "On the owner's answer, first close it with `cancel`, then propose again"):
+        assert phrase in refused, phrase
+    assert "An echo stays open until it is answered" in _flat(_section(body, "## Confirmations"))
+
+
+def test_skill_says_what_a_trip_cannot_hold_or_lost():
+    section = _flat(_section(_body(), TRIPS))
+    intro = section[:section.index("### Which tool")]
+    for phrase in ("What was paid in cash cannot be marked", "money that came back",
+                   "is not subtracted from the trip", "never pass its date and amount"):
+        assert phrase in intro, phrase
+    reading = section[section.index("### Reading and undoing"):section.index("### Refusals")]
+    gone = reading[reading.index("- `gone`:"):reading.index("- `no_rate`:")]
+    assert '"«<word>» no está sumado."' in gone and "nothing was undone" in gone
+    assert '"El cambio <exchange_ref> se deshizo y ya no se suma."' in gone
+    assert "offer to mark the new one" in reading
+
+
+def test_skill_proposes_the_costs_of_a_trip_together_and_guesses_nothing():
+    section = _flat(_section(_body(), TRIPS))
+    for phrase in ("one call with all of them, one echo", "never one message for each",
+                   "Never guess a date or an amount", "`mcp__finance__finance_movements`",
+                   "`mcp__finance__finance_exchanges`",
+                   "`new_trip` true only when the owner asks for a new trip",
+                   "Never ask a word for an exchange", "never add them up"):
+        assert phrase in section, phrase
+    source = (FINANCE / "receivables" / "trip_proposals.py").read_text(encoding="utf-8")
+    most = re.search(r"^MAX_COSTS = (\d+)", source, re.M).group(1)
+    assert f"at most {most} costs" in section
+
+
+def test_skill_reads_a_trip_without_making_it_sound_owed():
+    section = _section(_body(), TRIPS)
+    trips = (FINANCE / "movements" / "trips.py").read_text(encoding="utf-8")
+    views = "".join((FINANCE / "movements" / name).read_text(encoding="utf-8")
+                    for name in ("views.py", "service.py"))
+    for reason in ("unpaid", "not_own", "gone", "no_rate"):
+        assert f'"{reason}"' in trips and f"- `{reason}`:" in section, reason
+    for field in ("total_eur", "missing", "costs", "word", "exchange_ref", "counts"):
+        assert f'"{field}"' in views and f"`{field}`" in section, field
+    flat = _flat(section)
+    # also while the bank has not posted a payment that is linked already: the exchange reads PAID
+    assert flat.count("se suma cuando el pago salga de tu cuenta") == 2  # the echo and `unpaid`
+    assert "lo pagues" not in flat
+    # the owner reads the word as money that they owe: only the rule itself names it
+    assert re.findall(r"\bfalta\w*", flat, re.I) == ["falta"] and 'Never say "falta"' in flat
+    assert "does not change any month" in flat
+    rule3 = _flat(_body())
+    rule3 = rule3[rule3.index("3. Copy each `amount`"):rule3.index("## Balances: what to pass")]
+    assert "`total_eur`" in rule3
+
+
+def test_skill_undoes_a_trip_or_one_of_its_costs():
+    body = _body()
+    section = _flat(_section(body, TRIPS))
+    for phrase in ("`T<n>`", "`T<n>-<k>`", "`frees_costs`", "no payment or exchange changes"):
+        assert phrase in section, phrase
+    undone = next(line for line in body.splitlines() if line.startswith("| wants something undone"))
+    assert "`T<n>`" in undone and "`T<n>-<k>`" in undone
+    assert "`mark_trip`" in _flat(_section(body, "## Confirmations"))
+    page = _flat(_section(body, "## The Finance page"))
+    assert '"Meses", "Viajes" and "Familia"' in page
+    assert not MONEY.search(section)
+
+
+def test_trips_runbook_releases_finance_first_and_the_hub_last():
+    text = RUNBOOK_TRIPS.read_text(encoding="utf-8")
+    steps = re.findall(r"^## (\d)\. (.*)$", text, re.M)
+    assert [number for number, _ in steps] == [str(n) for n in range(1, len(steps) + 1)]
+    order = [next(i for i, (_, title) in enumerate(steps) if word in title)
+             for word in ("Back up", "Finance image", "skill", "Hub image")]
+    assert order == sorted(order) and len(set(order)) == 4
+    for needle in ("finance-movements.md", "finance-household.md", "finance-hub.md",
+                   f"{len(_all_tools())} (expect {len(_all_tools())})", "2.4.0", "6 of 6",
+                   "GET /dashboard", "PREV_SHA", "[! OK]", "[CLAUDE]", "[TELEGRAM]"):
+        assert needle in text, needle
+    for number, title in steps[:-1]:
+        section = _section(text, f"## {number}. ")
+        assert "**Verify" in section and "**Rollback:**" in section, title
+    assert not MONEY.search(text)
+    assert "internal_error" not in text  # the previous image refuses a trip, by either command
+    assert "proves nothing about" in _section(text, "## 4. ")  # an empty list is accepted
+    hub = RUNBOOK_HUB.read_text(encoding="utf-8")
+    assert "finance-trips.md" in hub
+
+
+def test_runbooks_count_the_tools_of_this_commit():
+    count = len(_all_tools())
+    for path in (RUNBOOK_MOVEMENTS, RUNBOOK_HOUSEHOLD, RUNBOOK_TRIPS):
+        found = re.findall(r"(\d+) \(expect (\d+)\)", path.read_text(encoding="utf-8"))
+        assert found and set(found) == {(str(count), str(count))}, path.name

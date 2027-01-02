@@ -14,8 +14,11 @@ from datetime import date, datetime, timedelta, timezone
 
 from .. import domain
 from ..authz import Authorizer
+from ..dashboard.convert import rate_book
 from ..money import parse_amount
+from ..receivables.trips import find_trip
 from ..service import AccessDenied, ViewGrant, authorize_view
+from ..store.household_repo import HouseholdRepository
 from ..store.receivables_repo import ReceivablesRepository
 from ..store.repo import FinanceRepository
 from .accounts import account_rows
@@ -27,7 +30,8 @@ from .model import (
 )
 from .summary import summarize
 from .text import matches
-from .views import movement_line
+from .trips import trip_views
+from .views import movement_line, trip_cost_line, trip_line
 
 logger = logging.getLogger("finance.movements")
 
@@ -174,6 +178,25 @@ class MovementsService:
                 "to": span.end.isoformat(), "complete": not reasons,
                 "incomplete_reasons": reasons, "currencies": result["currencies"],
                 "accounts": listed, "hidden_accounts": hidden}
+
+    def trips(self, delegation: str | None, trip: str | None = None) -> dict:
+        """Every trip with its total, or the one named (a name or ``T<n>``) with its costs."""
+        grant = authorize_view(self._repo, self._authorizer, self._ws, delegation)
+        with self._rx.read() as conn:
+            require_owner(self._rx, conn, self._ws, grant)
+            one = find_trip(self._rx, conn, self._ws, trip) if isinstance(trip, str) else None
+            if trip is not None and one is None:
+                live = HouseholdRepository(self._rx).live_trips(conn, self._ws)
+                return {"ok": False, "error": "unknown_trip", "trips": [t.name for t in live]}
+            visible, _hidden = grant.visible(self._repo.list_accounts(self._ws))
+            views = trip_views(self._rx, conn, self._ws, visible, self._clock().date(),
+                               rate_book(self._repo.fx_rates), description_rules=self._rules,
+                               default_help=self._default_help)
+        if one is None:
+            return {"ok": True, "trips": [trip_line(view) for view in views]}
+        return {"ok": True, "trips": [
+            {**trip_line(view), "costs": [trip_cost_line(cost) for cost in view.costs]}
+            for view in views if view.trip.id == one.id]}
 
     # ---- helpers -----------------------------------------------------------------
 

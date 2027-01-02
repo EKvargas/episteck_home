@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from bisect import bisect_right
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
 
@@ -32,3 +32,8 @@ class RateBook:
             return None
         eur = Decimal(minor).scaleb(-EXPONENTS[currency]) / rate
         return int(eur.quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN).scaleb(2))
+
+
+def rate_book(rates: Callable[[str], Sequence[tuple[date, Decimal]]]) -> RateBook:
+    """Every currency that can be valued; ``rates`` gives the stored days of one."""
+    return RateBook({c: rates(c) for c in EXPONENTS if c != "EUR" and c not in NEVER_VALUED})

@@ -951,5 +951,61 @@
       "unvalued": []
     }
   ],
-  "today": "2026-11-20"
+  "today": "2026-11-20",
+  "trips": [
+    {
+      "groups": [
+        {
+          "count": 1,
+          "day": "2026-11-12",
+          "eur_minor": 12500,
+          "exchange": false,
+          "word": "Vuelos"
+        },
+        {
+          "count": 1,
+          "day": "2026-11-14",
+          "eur_minor": 4140,
+          "exchange": false,
+          "word": "Comida"
+        },
+        {
+          "count": 1,
+          "day": null,
+          "eur_minor": 933,
+          "exchange": true,
+          "word": "Bolívares"
+        }
+      ],
+      "missing": [
+        {
+          "amount_minor": 0,
+          "currency": "USD",
+          "exchange_ref": "C3",
+          "reason": "not_own",
+          "word": "Bolívares"
+        }
+      ],
+      "name": "Viaje A",
+      "ref": "T2",
+      "total_eur_minor": 17573,
+      "unvalued": []
+    },
+    {
+      "groups": [
+        {
+          "count": 1,
+          "day": "2026-10-12",
+          "eur_minor": 12500,
+          "exchange": false,
+          "word": "Hotel"
+        }
+      ],
+      "missing": [],
+      "name": "Viaje B",
+      "ref": "T1",
+      "total_eur_minor": 12500,
+      "unvalued": []
+    }
+  ]
 }

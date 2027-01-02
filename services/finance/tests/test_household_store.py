@@ -58,7 +58,8 @@ def seed_debt(hh, c):
 
 def test_schema_is_additive_and_facts_are_immutable(tmp_path):
     base = make_repo(tmp_path)
-    assert set(HOUSEHOLD_TABLES) == {"pot_move", "other_debt", "other_debt_entry", "movement_link"}
+    assert set(HOUSEHOLD_TABLES) == {"pot_move", "other_debt", "other_debt_entry",
+                                     "movement_link", "trip", "trip_cost"}
     assert set(HOUSEHOLD_TABLES) <= set(table_names(base))
     make_repo(tmp_path)  # opening an existing database again is a no-op
 
@@ -70,6 +71,8 @@ SAMPLES = {
     "other_debt_entry": "INSERT INTO other_debt_entry VALUES('e',?,'d',1,'PAYMENT',-1,"
                         "'2026-10-09','')",
     "movement_link": "INSERT INTO movement_link VALUES('l',?,'m','W1','t')",
+    "trip": "INSERT INTO trip VALUES('t',?,1,'Viaje A','t')",
+    "trip_cost": "INSERT INTO trip_cost VALUES('k',?,'t',1,'PAYMENT','m','Vuelos','t')",
 }
 
 

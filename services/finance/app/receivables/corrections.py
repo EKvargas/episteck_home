@@ -35,10 +35,11 @@ from .pots import undo_pot_move
 from .receipts import (
     consume_credits, release_charges, release_opening, reverse_receipt_adjustments,
 )
+from .trips import undo_trip
 
 Touched = list[tuple[str, str]]  # (payer id, currency) whose credits are applied again
 
-_FACT_REF = re.compile(r"[CFREW]\d{1,9}|D\d{1,9}(-\d{1,9})?", re.IGNORECASE | re.ASCII)
+_FACT_REF = re.compile(r"[CFREW]\d{1,9}|[DT]\d{1,9}(-\d{1,9})?", re.IGNORECASE | re.ASCII)
 _EXCHANGE_TARGET = re.compile(r"\s*(C\d{1,9})\s*:\s*(.+?)\s*", re.IGNORECASE | re.ASCII)
 _DEBTORS = (CounterpartyKind.PERSON, CounterpartyKind.FUND)
 
@@ -335,13 +336,15 @@ def reverse(repo: ReceivablesRepository, conn, ws: str, ref: str, reason: str,
             queue: PendingQueue, now: datetime) -> dict:
     """Undoes one fact by its human ref: ``F<n>`` a funding, ``R<n>`` a receipt, ``E<n>`` an
     OPENING/ADJUSTMENT/FORGIVE, ``C<n>`` an exchange neither paid nor kept in a pot, ``W<n>``
-    a pot move, ``D<n>`` a debt outside the exchanges, ``D<n>-<k>`` one entry of it, and
-    ``<label> rule`` (or ``rule:<label>``) the payer rules that send money to that counterparty.
+    a pot move, ``D<n>`` a debt outside the exchanges, ``D<n>-<k>`` one entry of it, ``T<n>`` a
+    trip, ``T<n>-<k>`` one cost of it, and ``<label> rule`` (or ``rule:<label>``) the payer
+    rules that send money to that counterparty.
     """
     text = ref.strip()
     if _FACT_REF.fullmatch(text):
         handler = {"F": _reverse_funding, "R": _reverse_receipt, "E": _reverse_entry,
-                   "C": _reverse_exchange, "W": undo_pot_move, "D": undo_debt}[text[0].upper()]
+                   "C": _reverse_exchange, "W": undo_pot_move, "D": undo_debt,
+                   "T": undo_trip}[text[0].upper()]
         return handler(repo, conn, ws, text, reason, queue, now)
     low = text.lower()
     label = text[5:] if low.startswith("rule:") else text[:-5] if low.endswith(" rule") else ""

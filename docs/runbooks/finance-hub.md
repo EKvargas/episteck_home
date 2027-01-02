@@ -6,6 +6,8 @@
 
 One-sentence summary: lock port 9941 to the Hub, put nginx's one-route listener behind that lock, switch the Hub image, and only then name on the node who has a Finance page.
 
+**A later release that changes both Finance and the page:** Finance goes first and the Hub last, because the page reads what Finance answers. Trips are released like that: [finance-trips.md](finance-trips.md).
+
 > **Every stage that changes the node needs the owner's OK at that moment.** An OK covers one stage. The approval of the plan, of the merge or of the stage before is not an OK. A check that does not give the expected output stops the rollout there: run that stage's rollback and send the output to the developer.
 
 ## What changes
@@ -304,7 +306,7 @@ dst.close()
 src.close()
 PY
 as svc-finance tee "$WORK/payload.py" >/dev/null <<'PY'
-import json, sys
+import json, sys, time
 
 sys.path.insert(0, "/srv/services/finance")  # python -I drops the working directory from the path
 try:
@@ -329,7 +331,10 @@ try:
     service = DashboardService(repo, AllowAll(row["person_id"]), settings.workspace_id,
                                description_rules=settings.description_rules,
                                default_help=settings.default_help_person)
-    sys.stdout.write(json.dumps(service.dashboard("stub")))
+    start = time.perf_counter()
+    answer = service.dashboard("stub")
+    print(f"dashboard elapsed={time.perf_counter() - start:.3f}", file=sys.stderr)  # the pipe takes only stdout
+    sys.stdout.write(json.dumps(answer))
 except Exception as error:  # the type only: a message can hold a value
     sys.exit(f"payload failed: {type(error).__name__}")
 PY
@@ -354,7 +359,7 @@ SH
 
 (`--user 0` is `svc-home-hub` itself outside the container, so it can read its own file whatever the file's mode.)
 
-**Verify:** one line, `accepted`.
+**Verify:** two lines, `dashboard elapsed=<seconds>` (the read on its own, without the network) and `accepted`.
 
 - `refused <path>`: the field of the contract that does not match, with `N` for a position in a list. Send the path to the developer and stop: nothing is live.
 - `payload failed: <type>` and `refused no-payload`: Finance could not write the answer. Stop.

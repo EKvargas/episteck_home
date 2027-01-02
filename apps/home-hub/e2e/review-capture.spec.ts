@@ -17,7 +17,10 @@ const OTHER_THEMES = ['ambient-future', 'editorial-ledger'];
 
 async function shoot(
   page: Page,
-  o: { scenario: string; path: string; file: string; viewport: { width: number; height: number }; full?: boolean; tall?: boolean; theme?: string; ready?: string },
+  o: {
+    scenario: string; path: string; file: string; viewport: { width: number; height: number };
+    full?: boolean; tall?: boolean; theme?: string; ready?: string; press?: string;
+  },
 ) {
   mkdirSync(OUT, { recursive: true });
   await page.setViewportSize(o.viewport);
@@ -28,6 +31,7 @@ async function shoot(
   await page.goto(o.path);
   if (o.ready) await expect(page.getByTestId(o.ready)).toBeVisible();
   await page.waitForLoadState('networkidle');
+  if (o.press) await page.getByRole('button', { name: o.press, exact: true }).click();
   await expect(page.getByRole('note', { name: 'Demo mock data' })).toHaveCount(0);
   if (o.tall) {
     // A screen as tall as the page: in a full-page picture the fixed menu would cover the middle of it.
@@ -86,6 +90,13 @@ for (const theme of ALL_THEMES) {
       const file = `finanzas-${tab}-${theme}-${viewport.width}.png`;
       test(file, async ({ page }) => {
         await shoot(page, { scenario: 'fin-full', path: `/app/finance?tab=${tab}`, file, viewport, tall: true, theme, ready: 'finance-tabs' });
+      });
+    }
+    // Gastos opens on "Meses"; these are its other two cards.
+    for (const press of ['Viajes', 'Familia']) {
+      const file = `finanzas-gastos-${press.toLowerCase()}-${theme}-${viewport.width}.png`;
+      test(file, async ({ page }) => {
+        await shoot(page, { scenario: 'fin-full', path: '/app/finance?tab=gastos', file, viewport, tall: true, theme, ready: 'finance-tabs', press });
       });
     }
   }

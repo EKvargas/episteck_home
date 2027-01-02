@@ -82,19 +82,31 @@ def _kept_parts(rx, conn, ws: str, facts: InterpretationFacts,
     return out
 
 
-def _item(facts: InterpretationFacts, default: Counterparty | None, line: ExchangeLine,
-          currency: str, amount: int, day: date, ref: str) -> HelpItem:
-    """Whom one of the owner's lines was for, by its note."""
+def _about(facts: InterpretationFacts, default: Counterparty | None,
+           line: ExchangeLine) -> str | None:
+    """Whom one of the owner's lines was for, by its note; ``None``: the owner."""
     note = (line.beneficiary_note or "").strip()
     if normalize_alias(note) in OWNER_WORDS:
-        about = None
-    elif not note:
-        about = default.label if default else None
-    else:
-        person = person_named(facts, note)
-        about = person.label if person else note
+        return None
+    if not note:
+        return default.label if default else None
+    person = person_named(facts, note)
+    return person.label if person else note
+
+
+def _item(facts: InterpretationFacts, default: Counterparty | None, line: ExchangeLine,
+          currency: str, amount: int, day: date, ref: str) -> HelpItem:
+    about = _about(facts, default, line)
     source = "exchange_own" if about is None else "exchange_help"
-    return HelpItem(source, currency, amount, day, about, ref)
+    return HelpItem(source, currency, amount, day, about, ref, line.exchange_id)
+
+
+def own_usd(rx: ReceivablesRepository, conn, facts: InterpretationFacts, exchange_id: str,
+            default_help: str | None = None) -> int:
+    """USD cents of the lines ``help_items`` calls ``exchange_own``, paid or not yet."""
+    default = person_named(facts, default_help) if default_help else None
+    return sum(ln.usd_minor for ln in rx.current_lines(conn, exchange_id)
+               if ln.payer_id == OWNER and _about(facts, default, ln) is None)
 
 
 def _forgiven(rx, conn, ws: str, facts: InterpretationFacts) -> list[HelpItem]:

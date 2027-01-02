@@ -16,8 +16,9 @@ from fastapi.testclient import TestClient
 
 from app.api import create_app
 from app.mcp.server import create_mcp
+from app.movements.service import MovementsService
 from tests.support import FakeAuthorizer, count_rows, raw_execute, seeded_service
-from tests.test_receivables_service import DELEG, E1, EVIDENCE, Env
+from tests.test_receivables_service import DELEG, E1, EVIDENCE, NOW, WS, Env
 
 HEADER = "X-Episteck-Delegation"
 FORBIDDEN = {"actor", "workspace", "workspace_id", "account", "token", "sql", "delegation"}
@@ -43,6 +44,7 @@ TOOLS = {
     "finance_record_debt": {"who", "direction", "amount", "currency", "started_on",
                             "monthly_amount", "ends_on", "note", "payments"},
     "finance_debt_entry": {"debt_ref", "kind", "amount", "on", "note", "payment"},
+    "finance_mark_trip": {"trip", "new_trip", "payments", "exchanges"},
 }
 
 
@@ -114,6 +116,16 @@ def test_every_tool_is_registered_with_no_forbidden_parameter(tmp_path):
         assert "owner" in asyncio.run(mcp.get_tool(name)).description
 
 
+def test_the_server_offers_24_tools(tmp_path):
+    """The installer of the agent's skill expects this count."""
+    env = Env(tmp_path)
+    mcp = create_mcp(_overview(tmp_path), env.svc, MovementsService(env.base, env.authz, WS))
+    names = {tool.name for tool in asyncio.run(mcp.list_tools())}
+    assert names == {*TOOLS, "finance_overview", "finance_movements", "finance_summary",
+                     "finance_trips"}
+    assert len(names) == 24
+
+
 def test_mcp_and_rest_return_identical_receivables(tmp_path):
     env = _env_with_debts(tmp_path)
     url = _serve(_mcp(env, tmp_path))
@@ -182,6 +194,7 @@ ARGS = {
     "finance_record_debt": {"who": "Familiar A", "direction": "owed_to_me", "amount": "5",
                             "currency": "USD"},
     "finance_debt_entry": {"debt_ref": "D1", "kind": "payment", "amount": "5"},
+    "finance_mark_trip": {"trip": "Viaje A", "exchanges": ["C1"]},
 }
 SCENARIOS = {
     "no_header": (lambda: FakeAuthorizer(), False, False),
@@ -527,7 +540,41 @@ def test_rest_commands_map_pots_and_other_debts(tmp_path):
         _check_recorded(tool, read)
 
 
-@pytest.mark.parametrize("kind, args", [(kind, args) for _, kind, args, _ in HOUSEHOLD])
+TRIP = {"trip": "Viaje A", "new_trip": True, "exchanges": ["C1"],
+        "payments": [{"date": "2026-11-14", "amount": "25", "account": "Banco Uno",
+                      "text": "transfer", "word": "Comida"}]}
+
+
+def test_trips_round_trip_over_mcp_and_rest(tmp_path):
+    env = Env(tmp_path)
+    env.yes(env.svc.propose_exchange(DELEG, "300", E1, EVIDENCE))  # 40.00 USD the owner's
+    with env.repo.tx() as c:
+        env.move(c, "m1", -2500, date(2026, 11, 14), iban=None)
+    movements = MovementsService(env.base, env.authz, WS, clock=lambda: NOW)
+    url = _serve(create_mcp(_overview(tmp_path), env.svc, movements))
+    client = TestClient(create_app(_overview(tmp_path), receivables=env.svc, movements=movements))
+    h = {HEADER: DELEG}
+    unnamed = {**TRIP, "payments": [{"date": "2026-11-14", "amount": "25"}]}
+    out = _call(url, h, "finance_mark_trip", unnamed)
+    assert (out["error"], out["field"]) == ("validation_error", "payments[0].word")
+
+    out = _call(url, h, "finance_mark_trip", TRIP)
+    assert client.post("/commands/trip_costs", json=TRIP, headers=h).json() == out
+    assert (out["echo"]["trip"], out["echo"]["new_trip"]) == ("Viaje A", True)
+    assert [(k["word"], k["amount"], k["currency"]) for k in out["echo"]["costs"]] == [
+        ("Comida", "25.00", "EUR"), ("Bolívares", "40.00", "USD")]
+    done = _call(url, h, "finance_resolve_pending", {"code": out["code"], "choice": "yes"})
+    assert (done["ok"], done["ref"], done["total_eur"]) == (True, "T1", "25.00")
+    for args, costs in (({}, None), ({"trip": "viaje a"}, ["T1-1", "T1-2"])):
+        read = _call(url, h, "finance_trips", args)
+        assert client.get("/trips", params=args, headers=h).json() == read
+        [trip] = read["trips"]
+        assert (trip["ref"], trip["total_eur"]) == ("T1", "25.00")
+        assert [k["ref"] for k in trip["costs"]] == costs if costs else "costs" not in trip
+
+
+@pytest.mark.parametrize("kind, args", [*((kind, args) for _, kind, args, _ in HOUSEHOLD),
+                                        ("trip_costs", TRIP)])
 def test_rest_shape_errors_of_pot_and_debt_commands_are_named(tmp_path, kind, args):
     env = Env(tmp_path)
     client = _rest(tmp_path, env)
@@ -551,6 +598,10 @@ def test_rest_shape_errors_of_pot_and_debt_commands_are_named(tmp_path, kind, ar
     ("other_debt", {**DEBT, "payments": {}}, "payments"),
     ("other_debt", {**DEBT, "payments": ["x"]}, "payments[0]"),
     ("other_debt_entry", {**ENTRY, "debt_ref": 1}, "debt_ref"),
+    ("trip_costs", {**TRIP, "trip": 1}, "trip"),
+    ("trip_costs", {**TRIP, "new_trip": "yes"}, "new_trip"),
+    ("trip_costs", {**TRIP, "payments": {}}, "payments"),
+    ("trip_costs", {**TRIP, "exchanges": "C1"}, "exchanges"),
 ])
 def test_rest_wrong_types_of_pot_and_debt_commands_are_named(tmp_path, kind, args, field):
     env = _env_with_debts(tmp_path)
@@ -565,6 +616,8 @@ def test_rest_wrong_types_of_pot_and_debt_commands_are_named(tmp_path, kind, arg
     ("finance_pay_from_pot", {**PAY, "pot": "Fondo F", "payment": {"dat": "x"}}, "payment.dat"),
     ("finance_record_debt", {**DEBT, "payments": [{"dat": "x"}]}, "payments[0].dat"),
     ("finance_debt_entry", {**ENTRY, "payment": {"dat": "x"}}, "payment.dat"),
+    ("finance_mark_trip", {**TRIP, "payments": [{"dat": "x", "word": "Hotel"}]},
+     "payments[0].dat"),
 ])
 def test_unknown_payment_key_is_refused_by_name(tmp_path, tool, args, field):
     env = Env(tmp_path)
@@ -577,7 +630,7 @@ def test_unknown_payment_key_is_refused_by_name(tmp_path, tool, args, field):
     assert env.facts() == before
 
 
-def test_docstrings_tell_what_pots_and_other_debts_changed(tmp_path):
+def test_docstrings_tell_what_pots_debts_and_trips_changed(tmp_path):
     env = Env(tmp_path)
     mcp = _mcp(env, tmp_path)
     tools = {name: asyncio.run(mcp.get_tool(name)) for name in TOOLS}
@@ -586,7 +639,7 @@ def test_docstrings_tell_what_pots_and_other_debts_changed(tmp_path):
             "finance_receivables": ("other_debts", "D<n>"),
             "finance_exchanges": ("POT", "pot_ref"),
             "finance_explain": ("W<n>", "D<n>", "D<n>-<k>"),
-            "finance_reverse": ("W<n>", "D<n>", "D<n>-<k>", "questions"),
+            "finance_reverse": ("W<n>", "D<n>", "D<n>-<k>", "T<n>", "T<n>-<k>", "questions"),
             "finance_resolve_pending": ("'other'", "'same'", "possible_duplicate",
                                         "duplicate_of"),
             "finance_record_receipt": ("finance_debt_entry",),
@@ -595,13 +648,18 @@ def test_docstrings_tell_what_pots_and_other_debts_changed(tmp_path):
             "finance_pay_from_pot": ("Not ", "today", "bank payment"),
             "finance_set_pot_place": ("Not ",),
             "finance_record_debt": ("Never for an exchange", "today", "bank payment"),
-            "finance_debt_entry": ("Not ", "today", "bank payment")}.items():
+            "finance_debt_entry": ("Not ", "today", "bank payment"),
+            "finance_mark_trip": ("Not ", "new_trip only if the owner", "T<n>", "C<n>",
+                                  "finance_trips", "finance_reverse", "Show the echo; then "
+                                  "finance_resolve_pending with the owner's answer.")}.items():
         for word in words:
             assert word in doc[name], (name, word)
-    for name in ("finance_pay_from_pot", "finance_record_debt", "finance_debt_entry"):
+    for name in ("finance_pay_from_pot", "finance_record_debt", "finance_debt_entry",
+                 "finance_mark_trip"):
         blob = str(tools[name].parameters)
         for key in ("date", "amount", "account", "text"):
             assert f"'{key}'" in blob, (name, key)
+    assert "'word'" in str(tools["finance_mark_trip"].parameters)
     assert tools["finance_keep_in_pot"].parameters["properties"]["new_pot"]["default"] is False
     # an exchange debt and a debt D<n> are written off by different tools, and a loan whose
     # bank payment left the owner's spending goes back to it when nothing was paid back
@@ -615,7 +673,8 @@ def test_docstrings_tell_what_pots_and_other_debts_changed(tmp_path):
         assert "money that came in, only once posted" in doc[name], name
     assert all(len(text) < 600 for text in doc.values()), {n: len(t) for n, t in doc.items()}
     # the comments of Payment do not reach the schema: the text says what it takes
-    for name in ("finance_pay_from_pot", "finance_record_debt", "finance_debt_entry"):
+    for name in ("finance_pay_from_pot", "finance_record_debt", "finance_debt_entry",
+                 "finance_mark_trip"):
         assert "date and amount (required, no sign)" in doc[name], name
         assert "account and text only narrow the search" in doc[name], name
     assert "lines[].payer in finance_record_exchange" in doc["finance_pay_from_pot"]

@@ -2,10 +2,11 @@
  * Finance's GET /dashboard, checked and in camelCase. Amounts are integers in the minor units of their
  * currency; rates and percents stay decimal strings. The server's formatted text is not kept.
  *
- * A missing or wrong structural field refuses the whole payload. Extra fields, and those of Finance that the
- * page does not use (`debts.totals`, `market_on`, `diff_pct`), are ignored. A newer Finance
- * may add values to the enums typed here with `'OTHER'` or `'other'`, and new kinds of open item: the page
- * keeps working with the generic one. A fact of an open item that is missing or wrong is `null`.
+ * A missing or wrong structural field refuses the whole payload. Only `trips` may be missing: a Finance older
+ * than this Hub does not send it. Extra fields, and those of Finance that the page does not use (`debts.totals`,
+ * `market_on`, `diff_pct`), are ignored. A newer Finance may add values to the enums typed here with `'OTHER'`
+ * or `'other'`, and new kinds of open item: the page keeps working with the generic one. A fact of an open item
+ * that is missing or wrong is `null`.
  */
 
 export type AccountStatus = 'FRESH' | 'STALE' | 'REAUTH_DUE' | 'REAUTH_REQUIRED' | 'NO_DATA' | 'OTHER';
@@ -13,6 +14,8 @@ export type HeldReason = 'unknown_balance' | 'unknown_place' | 'cash_abroad' | '
 export type ConnectionStatus = 'REAUTH_REQUIRED' | 'FAILING' | 'REAUTH_DUE' | 'STALE' | 'OTHER';
 export type IncompleteReason =
   | 'in_progress' | 'history_starts_late' | 'account_stale' | 'hidden_accounts' | 'exchanges_without_split' | 'other';
+/** Why a cost is not in the total of its trip. */
+export type TripMissingReason = 'unpaid' | 'not_own' | 'no_rate' | 'other';
 /** `'OTHER'`: a move whose direction is not known, so it gets no sign. */
 export type PotMoveKind = 'IN' | 'OUT' | 'START' | 'OTHER';
 
@@ -95,6 +98,36 @@ export interface HelpPerson {
   byCurrency: { currency: string; amountMinor: number }[];
 }
 
+/** The costs of a trip under one word of the owner: payments, or the owner's part of exchanges. */
+export interface TripGroup {
+  word: string;
+  eurMinor: number;
+  count: number;
+  exchange: boolean;
+  /** Only of a single payment. */
+  day: string | null;
+}
+
+export interface TripMissing {
+  word: string;
+  reason: TripMissingReason;
+  /** `null` for a payment. */
+  exchangeRef: string | null;
+  currency: string | null;
+  amountMinor: number | null;
+}
+
+export interface Trip {
+  ref: string;
+  name: string;
+  totalEurMinor: number;
+  /** The largest first. */
+  groups: TripGroup[];
+  missing: TripMissing[];
+  /** The currencies without a rate. Read for completeness: the sentences of `missing` already say it. */
+  unvalued: string[];
+}
+
 export type OpenItem = { code: string | null } & (
   | { kind: 'EXPLAIN_INCOMING'; facts: { on: string | null; currency: string | null; amountMinor: number | null; sender: string | null } }
   /** `amountMinor` is in EUR. */
@@ -129,6 +162,8 @@ export interface FinanceDashboard {
   rates: { source: string; month: string; averageDiffPct: string | null; exchanges: RatedExchange[] };
   spending: SpendingMonth[];
   helpYear: { year: number; from: string; totalEurMinor: number; people: HelpPerson[] };
+  /** The newest first. */
+  trips: Trip[];
   openItems: OpenItem[];
 }
 
@@ -198,6 +233,7 @@ const connectionStatus = growing(['REAUTH_REQUIRED', 'FAILING', 'REAUTH_DUE', 'S
 const incompleteReason = growing(
   ['in_progress', 'history_starts_late', 'account_stale', 'hidden_accounts', 'exchanges_without_split'], 'other');
 const potMoveKind = growing(['IN', 'OUT', 'START'], 'OTHER');
+const tripMissingReason = growing(['unpaid', 'not_own', 'no_rate'], 'other');
 const heldKind: Read<'POT' | 'PREPAYMENT'> = (v) => (v === 'POT' || v === 'PREPAYMENT' ? v : refuse());
 
 /** Currencies whose minor unit is not a hundredth, as in Finance's money module. */
@@ -360,6 +396,27 @@ const helpPerson = record((o): HelpPerson => ({
   })))),
 }));
 
+const trip = record((o): Trip => ({
+  ref: field(o, 'ref', text),
+  name: field(o, 'name', text),
+  totalEurMinor: field(o, 'total_eur_minor', int),
+  groups: field(o, 'groups', listOf(record((g) => ({
+    word: field(g, 'word', text),
+    eurMinor: field(g, 'eur_minor', int),
+    count: field(g, 'count', count),
+    exchange: field(g, 'exchange', bool),
+    day: field(g, 'day', nullable(day)),
+  })))),
+  missing: field(o, 'missing', listOf(record((m) => ({
+    word: field(m, 'word', text),
+    reason: field(m, 'reason', tripMissingReason),
+    exchangeRef: field(m, 'exchange_ref', nullable(text)),
+    currency: field(m, 'currency', nullable(currency)),
+    amountMinor: field(m, 'amount_minor', nullable(int)),
+  })))),
+  unvalued: field(o, 'unvalued', listOf(currency)),
+}));
+
 /** A fact that is missing or wrong is left out of its sentence; it never refuses the page. */
 function fact<T>(value: unknown, read: Read<T>): T | null {
   try {
@@ -457,6 +514,7 @@ const dashboard = record((o): FinanceDashboard => {
       totalEurMinor: field(helpYear, 'total_eur_minor', int),
       people: field(helpYear, 'people', listOf(helpPerson)),
     }))),
+    trips: o.trips === undefined ? [] : field(o, 'trips', listOf(trip)),
     openItems: field(o, 'open_items', listOf(openItem)),
   };
 });

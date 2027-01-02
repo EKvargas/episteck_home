@@ -366,6 +366,177 @@ test('Resumen: the three cards and the first open item fit in 390 x 844', async 
 const card = (page: Page, name: string, title: string) =>
   panel(page, name).locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
+/** The row that chooses the card of Gastos, and the titles of the cards that are there. */
+const cardRow = (page: Page) => panel(page, 'Gastos').getByRole('group', { name: 'Qué ver', exact: true });
+const choice = (page: Page, name: string) => cardRow(page).getByRole('button', { name, exact: true });
+const cardTitles = (page: Page) => panel(page, 'Gastos').getByRole('heading');
+const SPENDING_CARDS = [['Viajes', 'Viajes'], ['Familia', 'Ayuda a la familia este año'], ['Meses', 'Lo que gastaste']];
+
+test('Gastos shows one card at a time, and the months keep their period', async ({ page, request }) => {
+  const { run } = await open(page, 'fin-full', '/app/finance?tab=gastos');
+  const requests = requestsFromNow(page);
+  await expect(cardRow(page).getByRole('button')).toHaveText(['Meses', 'Viajes', 'Familia']);
+  await expect(choice(page, 'Meses')).toHaveAttribute('aria-pressed', 'true');
+  await expect(cardTitles(page)).toHaveText(['Lo que gastaste']);
+  const period = panel(page, 'Gastos').getByRole('group', { name: 'Período' });
+  await period.getByRole('button', { name: '3 meses' }).click();
+
+  for (const [name, title] of SPENDING_CARDS) {
+    await choice(page, name).click();
+    await expect(cardTitles(page)).toHaveText([title]);
+    await expect(cardRow(page).locator('[aria-pressed="true"]')).toHaveText([name]);
+  }
+  await expect(period.locator('[aria-pressed="true"]')).toHaveText(['3 meses']);
+
+  // Another tab does not lose the card. It is not in the address, and nothing was asked.
+  await choice(page, 'Familia').click();
+  await tab(page, 'Cuentas').click();
+  await tab(page, 'Gastos').click();
+  await expect(cardTitles(page)).toHaveText(['Ayuda a la familia este año']);
+  await expect(page).toHaveURL(/\/app\/finance\?tab=gastos$/);
+  expect(requests).toEqual([]);
+  expect(await asked(request, run)).toEqual(reads(1));
+});
+
+test('Gastos has a button only for a card with something to show, and none for the months alone', async ({ page }) => {
+  await open(page, 'fin-no-trips', '/app/finance?tab=gastos');
+  await expect(cardRow(page).getByRole('button')).toHaveText(['Meses', 'Familia']);
+  await open(page, 'fin-no-help', '/app/finance?tab=gastos');
+  await expect(cardRow(page).getByRole('button')).toHaveText(['Meses', 'Viajes']);
+  await open(page, 'fin-empty', '/app/finance?tab=gastos');
+  await expect(cardTitles(page)).toHaveText(['Lo que gastaste']);
+  await expect(panel(page, 'Gastos').getByRole('group')).toHaveCount(1);
+  await expect(panel(page, 'Gastos').getByRole('group', { name: 'Período' })).toBeVisible();
+});
+
+for (const [next, buttons, title, chosen] of [
+  ['fin-full', ['Meses', 'Viajes', 'Familia'], 'Viajes', 'Viajes'],
+  ['fin-no-trips', ['Meses', 'Familia'], 'Lo que gastaste', 'Meses'],
+] as const) {
+  test(`with Viajes open, a new answer (${next}) leaves ${chosen}`, async ({ page }) => {
+    const start = Date.now();
+    await page.clock.setSystemTime(start);
+    const { run } = await open(page, 'fin-trips', '/app/finance?tab=gastos');
+    await signIn(page, next, run);
+    const answer = await hold(page, '/app/finance');
+    await page.clock.setSystemTime(start + 6 * 60_000);
+    await comeBack(page);
+    await expect.poll(() => answer.held.length).toBe(1);
+    await choice(page, 'Viajes').click();
+    await expect(panel(page, 'Gastos')).toContainText('≈ 620 €');
+    answer.release();
+    await expect(panel(page, 'Gastos')).not.toContainText('≈ 620 €');
+    await expect(cardTitles(page)).toHaveText([title]);
+    await expect(cardRow(page).getByRole('button')).toHaveText([...buttons]);
+    await expect(cardRow(page).locator('[aria-pressed="true"]')).toHaveText([chosen]);
+  });
+}
+
+test('the cards of Gastos change from the keyboard', async ({ page }) => {
+  await open(page, 'fin-full', '/app/finance?tab=gastos');
+  await choice(page, 'Meses').focus();
+  for (const [key, name, title] of [['Enter', 'Viajes', 'Viajes'], ['Space', 'Familia', 'Ayuda a la familia este año']]) {
+    await page.keyboard.press('Tab');
+    await expect(choice(page, name)).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(cardTitles(page)).toHaveText([title]);
+    await expect(choice(page, name)).toBeFocused();
+  }
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(cardTitles(page)).toHaveText(['Lo que gastaste']);
+});
+
+test('Gastos on a phone: the whole of Viajes and of Familia over the menu, and nothing wider than the screen', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, 'fin-full', '/app/finance?tab=gastos');
+  const nav = await bottomNav(page).boundingBox();
+  for (const [name, title] of SPENDING_CARDS) {
+    await choice(page, name).click();
+    const [row, shown] = await Promise.all([cardRow(page).boundingBox(), card(page, 'Gastos', title).boundingBox()]);
+    // On the page and not in the card, where the months have a row of their own.
+    expect(row!.y + row!.height, name).toBeLessThanOrEqual(shown!.y);
+    if (name !== 'Meses') expect(shown!.y + shown!.height, name).toBeLessThanOrEqual(nav!.y);
+    expect(await page.evaluate(() => window.scrollY), name).toBe(0);
+  }
+  for (const width of [PHONE.width, 360]) {
+    await page.setViewportSize({ width, height: PHONE.height });
+    for (const [name] of SPENDING_CARDS) {
+      await choice(page, name).click();
+      expect(await scrollsSideways(page), `${name} at ${width}`).toBe(false);
+    }
+    const boxes = await Promise.all(['Meses', 'Viajes', 'Familia'].map((name) => choice(page, name).boundingBox()));
+    for (const box of boxes) {
+      expectTouchTarget(box);
+      expect(box!.y, `one line at ${width}`).toBe(boxes[0]!.y);
+    }
+  }
+});
+
+test('Viajes: the newest trip by word, what is not in it yet, and one line per older trip', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, 'fin-trips', '/app/finance?tab=gastos');
+  await choice(page, 'Viajes').click();
+  const trips = card(page, 'Gastos', 'Viajes');
+  await expect(trips).toHaveText([
+    'Viajes', 'Viaje A', '≈ 620 €', 'Vuelos', '400 €', '10 nov', 'Bolívares', '220 €', 'Tu parte de 3 cambios',
+    'El cambio C9 (150 $) se suma cuando el pago salga de tu cuenta.', '«Comida» ya no cuenta: ahora es otra cosa.',
+    '«Regalos» no se puede pasar a euros.', 'Viaje B', '≈ 310 €',
+  ].join(''));
+  // Each sentence reads on its own.
+  const sentences = await trips.locator('p').filter({ hasText: /\.$/ }).evaluateAll((all) => all.map((one) => {
+    const { top, bottom } = one.getBoundingClientRect();
+    return { top, bottom };
+  }));
+  expect(sentences).toHaveLength(3);
+  for (const [i, { top }] of sentences.slice(1).entries()) expect(top - sentences[i].bottom).toBeGreaterThanOrEqual(6);
+  await expect(trips).not.toContainText(/falta/i);
+
+  const bars = trips.locator('[aria-hidden="true"]');
+  await expect(bars).toHaveCount(2);
+  const [longest, shorter] = await bars.locator('i').evaluateAll((all) => all.map((bar) => bar.getBoundingClientRect().width));
+  expect(shorter / longest).toBeCloseTo(0.55, 2);
+
+  // Nothing to press, and nothing that scrolls on its own.
+  await expect(trips.locator('button, a, summary, [tabindex]')).toHaveCount(0);
+  expect(await trips.evaluate((el) => [el, ...el.querySelectorAll('*')].filter((one) => /auto|scroll/.test(getComputedStyle(one).overflow)).length)).toBe(0);
+  expect(await scrollsSideways(page)).toBe(false);
+});
+
+test('Viajes: five rows at most, and a long name or word pushes no amount off the screen', async ({ page }) => {
+  await open(page, 'fin-trips-long', '/app/finance?tab=gastos');
+  await choice(page, 'Viajes').click();
+  const trips = card(page, 'Gastos', 'Viajes');
+  const rows = trips.getByRole('list').first().getByRole('listitem');
+  await expect(rows).toHaveCount(5);
+  await expect(rows.last()).toHaveText('Lo demás600 €5 pagos y 2 cambios');
+  for (const width of [PHONE.width, 360]) {
+    await page.setViewportSize({ width, height: PHONE.height });
+    expect(await scrollsSideways(page), `${width}`).toBe(false);
+    // Every text ends inside the padding of the card, and no amount is broken or under a name.
+    const { outside, amounts } = await trips.evaluate((el) => {
+      const limit = el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight) + 0.5;
+      const texts = [...el.querySelectorAll('h2, p, b, small')].map((one) => {
+        const range = document.createRange();
+        range.selectNodeContents(one);
+        return { text: one.textContent ?? '', box: range.getBoundingClientRect(), before: one.previousElementSibling?.getBoundingClientRect() };
+      });
+      return {
+        outside: texts.filter(({ box }) => box.right > limit).map(({ text }) => text),
+        amounts: texts.filter(({ text }) => /^(≈\s)?[\d.]+\s€$/.test(text))
+          .map(({ box, before }) => ({ height: box.height, clear: before !== undefined && before.right <= box.left })),
+      };
+    });
+    expect(outside, `${width}`).toEqual([]);
+    expect(amounts, `${width}`).toHaveLength(7);
+    for (const { height, clear } of amounts) {
+      expect(clear, `${width}`).toBe(true);
+      expect(height, `${width}`).toBeLessThan(40);
+    }
+  }
+});
+
 test('Resumen says what its figures leave out: a share to fix, an incomplete month, a bank that stopped', async ({ page }) => {
   await open(page, 'fin-full');
   await expect(card(page, 'Resumen', 'Deudas').locator('p').filter({ hasText: '2 personas' }).locator('+ p')).toHaveText('Falta fijar una parte');
@@ -377,6 +548,30 @@ test('Resumen says what its figures leave out: a share to fix, an incomplete mon
   // Without anything to fix or to miss there is no such line.
   await open(page, 'fin-empty');
   await expect(panel(page, 'Resumen')).not.toContainText(/Falta fijar|Faltan datos/);
+});
+
+test('Este mes in Resumen opens this month, where the reason is, whatever card and period were left open', async ({ page }) => {
+  await open(page, 'fin-full', '/app/finance?tab=gastos');
+  const spending = panel(page, 'Gastos');
+  const period = spending.getByRole('group', { name: 'Período' });
+  const reason = 'Falta saber de qué cambio es un pago a tu socio.'; // only this month has it
+  for (const name of ['Meses', 'Viajes', 'Familia']) {
+    await period.getByRole('button', { name: 'Mes pasado' }).click();
+    await expect(spending).not.toContainText(reason);
+    await choice(page, name).click();
+    await tab(page, 'Resumen').click();
+    await expect(card(page, 'Resumen', 'Este mes')).toContainText('Faltan datos: el motivo está en Gastos.');
+    await card(page, 'Resumen', 'Este mes').getByRole('button').click();
+    await expect(cardTitles(page)).toHaveText(['Lo que gastaste']);
+    await expect(period.locator('[aria-pressed="true"]')).toHaveText(['Este mes']);
+    await expect(spending).toContainText(reason);
+  }
+
+  // The bar of tabs changes neither.
+  await period.getByRole('button', { name: 'Mes pasado' }).click();
+  await tab(page, 'Resumen').click();
+  await tab(page, 'Gastos').click();
+  await expect(period.locator('[aria-pressed="true"]')).toHaveText(['Mes pasado']);
 });
 
 test('an account told apart by its type has a Spanish name on every tab', async ({ page }) => {

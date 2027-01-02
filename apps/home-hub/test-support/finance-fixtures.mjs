@@ -30,8 +30,49 @@ export const emptyDashboard = () => ({
   rates: { source: 'dolarapi:paralelo', month: '2026-11', average_diff_pct: null, exchanges: [] },
   spending: [emptyMonth('2026-11', '30'), emptyMonth('2026-10', '31'), emptyMonth('2026-09', '30')],
   help_year: { year: 2026, from: '2026-01-01', total_eur_minor: 0, people: [] },
+  trips: [],
   open_items: [],
 });
+
+const tripGroup = (word, eur_minor, over = {}) => ({ word, eur_minor, count: 1, exchange: false, day: '2026-11-10', ...over });
+const trip = (number, name, groups, missing = []) => ({
+  ref: `T${number}`, name, total_eur_minor: groups.reduce((sum, { eur_minor }) => sum + eur_minor, 0), groups, missing,
+  unvalued: [...new Set(missing.filter(({ reason }) => reason === 'no_rate').map(({ currency }) => currency))],
+});
+
+/** The full one with two trips. Three costs are not in the newer one, each for its own reason, and one is not in the older one. */
+export function tripsDashboard() {
+  const body = fullDashboard();
+  body.trips = [
+    trip(2, 'Viaje A', [tripGroup('Vuelos', 40000), tripGroup('Bolívares', 22000, { count: 3, exchange: true, day: null })],
+      [
+        { word: 'Bolívares', reason: 'unpaid', exchange_ref: 'C9', currency: 'USD', amount_minor: 15000 },
+        { word: 'Comida', reason: 'not_own', exchange_ref: null, currency: 'EUR', amount_minor: 3000 },
+        { word: 'Regalos', reason: 'no_rate', exchange_ref: null, currency: 'VES', amount_minor: 500000 },
+      ]),
+    trip(1, 'Viaje B', [tripGroup('Hotel', 31000)],
+      [{ word: 'Taxi', reason: 'not_own', exchange_ref: null, currency: 'EUR', amount_minor: 2000 }]),
+  ];
+  return body;
+}
+
+/**
+ * The full one with a trip of seven words. Some are longer than the chat takes (60 characters for a name, 40 for a
+ * word) and have no space: the contract has no such limit, so the card has to hold without it.
+ */
+export function longTripsDashboard() {
+  const body = fullDashboard();
+  const endless = 'Viajelarguísimo'.repeat(8);
+  body.trips = [
+    trip(2, `${endless} con toda la familia`, [
+      tripGroup(endless, 123456700), tripGroup('Boletos de avión, maletas y asientos de toda la familia', 9876500, { count: 12, day: null }),
+      tripGroup('Comida', 50000), tripGroup('Hotel', 40000), tripGroup('Taxi', 30000, { count: 4, day: null }),
+      tripGroup('Bolívares', 20000, { count: 2, exchange: true, day: null }), tripGroup('Regalos', 10000),
+    ], [{ word: endless, reason: 'gone', exchange_ref: null, currency: null, amount_minor: null }]),
+    trip(1, endless, [tripGroup('Hotel', 123456700)]),
+  ];
+  return body;
+}
 
 /** The full one with Pote P kept in the savings account, which Finance names by its type. */
 export function savingsPotDashboard() {

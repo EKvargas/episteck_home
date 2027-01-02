@@ -17,14 +17,17 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from .. import domain
+from ..dashboard.convert import rate_book
 from ..money import format_minor
+from ..movements.views import trip_line
 from ..store.household_repo import HouseholdRepository
 from ..store.receivables_repo import DuplicateAlias, ReceivablesRepository
 from .corrections import correct_exchange, forgive_all, record_opening, reverse
 from .explain import answer_rule_target, ask_explain_incoming, incoming_key
 from .funding import ask_link_funding, try_link
-from .household_model import DebtDirection, DebtEntryKind, OtherDebt
+from .household_model import DebtDirection, DebtEntryKind, OtherDebt, TripCostKind
 from .ledger import Evidence, LineInput, ValidationError, record_exchange
+from .links import own_accounts
 from .matcher import close_settled_questions, reopen_explain, unhide
 from .model import (
     Counterparty, CounterpartyKind, EntryKind, MovementRoleKind, Opening, Receipt, ReceiptKind,
@@ -34,6 +37,7 @@ from .other_debts import add_entry, live_entries, record_debt
 from .pending import PendingQueue
 from .pots import check_keep, keep_exchange, pay_out, pot_holds
 from .receipts import held_cash_shown, mark_held_cash, reallocate, record_receipt
+from .trips import add_costs, live_costs
 
 IGNORED_LOOKBACK = timedelta(days=60)
 
@@ -57,7 +61,9 @@ class Ctx:
     ws: str
     queue: PendingQueue
     now: datetime
+    actor: str  # who asks, proposes or says "yes": without it no account is their own
     description_rules: bool = False
+    default_help: str | None = None
 
 
 # --- refs instead of ids -------------------------------------------------------------
@@ -229,6 +235,8 @@ def _reverse(ctx: Ctx, conn, p: dict) -> dict:
         return _reverse_rules(ctx, conn, p["counterparty_id"], p["rule_ids"], reason)
     if "entries" in p and live_entries(repo, conn, ctx.ws, p["ref"]) != p["entries"]:
         raise changed()  # the echo showed what is left of that debt and what goes with it
+    if "costs" in p and live_costs(repo, conn, ctx.ws, p["ref"]) != p["costs"]:
+        raise changed()  # the echo said how many costs of that trip it frees
     key = receipt_rule(repo, conn, ctx.ws, p["ref"])
     if "rule" in p and bool(key) != p["rule"]:  # the echo said whether a rule goes too
         raise changed()
@@ -393,6 +401,36 @@ def _other_debt_entry(ctx: Ctx, conn, p: dict) -> dict:
             "left": format_minor(household.debt_left(conn, debt), debt.currency)}
 
 
+def _trip_costs(ctx: Ctx, conn, p: dict) -> dict:
+    # lazy: both import ``proposals``, which imports this module
+    from ..movements.trips import trip_views
+    from .trip_proposals import free_name, own_part, own_payment
+
+    repo = ctx.repo
+    if p["trip_id"] is None:
+        free_name(ctx, conn, p["name"])
+    elif HouseholdRepository(repo).trip_by_id(conn, ctx.ws, p["trip_id"]) is None:
+        raise changed()  # undone since the echo
+    for root, minor, _word in p["payments"]:
+        _as_shown(ctx, conn, root, minor)
+        own_payment(ctx, conn, root)
+    for exchange_id, usd in p["exchanges"]:
+        if own_part(ctx, conn, exchange_id) != usd:
+            raise changed()
+    trip, costs = add_costs(repo, conn, ctx.ws, p["trip_id"], p["name"], [
+        *((TripCostKind.PAYMENT, root, word) for root, _minor, word in p["payments"]),
+        *((TripCostKind.EXCHANGE, exchange_id, "") for exchange_id, _usd in p["exchanges"])],
+        ctx.now)
+    views = trip_views(repo, conn, ctx.ws,
+                       own_accounts(repo.base.list_accounts(ctx.ws), ctx.actor), ctx.now.date(),
+                       rate_book(repo.base.fx_rates), description_rules=ctx.description_rules,
+                       default_help=ctx.default_help)
+    line = next(trip_line(view) for view in views if view.trip.id == trip.id)
+    return {"ok": True, "status": "recorded", "ref": line["ref"], "trip": line["name"],
+            "costs": [f"{line['ref']}-{cost.number}" for cost in costs],
+            "total_eur": line["total_eur"], "missing": line["missing"]}
+
+
 def _pot_place(ctx: Ctx, conn, p: dict) -> dict:
     pot = ctx.repo.get_counterparty(conn, ctx.ws, p["pot_id"])
     if pot is None or pot.settles_to != p["replaces"]:  # the echo said where it was
@@ -417,7 +455,7 @@ EFFECTS: dict[str, Callable[[Ctx, object, dict], dict]] = {
     "forgive": _forgive, "opening": _opening, "counterparty": _counterparty,
     "reverse": _reverse, "reallocate": _reallocate, "held_cash": _held_cash,
     "keep_in_pot": _keep_in_pot, "pay_from_pot": _pay_from_pot, "pot_place": _pot_place,
-    "other_debt": _other_debt, "other_debt_entry": _other_debt_entry,
+    "other_debt": _other_debt, "other_debt_entry": _other_debt_entry, "trip_costs": _trip_costs,
 }
 
 

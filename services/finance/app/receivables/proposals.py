@@ -36,6 +36,7 @@ from .model import (
 from .other_debts import undo_preview
 from .pots import pot_after, pot_holds
 from .text import normalize_alias
+from .trips import live_costs, named_trip
 
 PAYERS = (CounterpartyKind.PERSON, CounterpartyKind.FUND)
 ANY_KIND = tuple(CounterpartyKind)
@@ -45,7 +46,7 @@ MAX_MINOR = 10 ** 12  # minor units; anything larger is a typo, and SQLite holds
 LOCAL_TODAY_SLACK = timedelta(days=1)
 EARLIEST_DAY = date(2000, 1, 1)  # an older day is a typo
 _EXCHANGE_TARGET = re.compile(r"\s*(C\d{1,9})\s*:\s*(.+?)\s*", re.IGNORECASE | re.ASCII)
-_FACT = re.compile(r"[CFREW]\d{1,9}|D\d{1,9}(-\d{1,9})?", re.IGNORECASE | re.ASCII)
+_FACT = re.compile(r"[CFREW]\d{1,9}|[DT]\d{1,9}(-\d{1,9})?", re.IGNORECASE | re.ASCII)
 _PENDING = re.compile(r"P\d{1,9}", re.IGNORECASE | re.ASCII)
 _UNDO = re.compile(r"U[0-9a-f]{10}", re.IGNORECASE | re.ASCII)
 
@@ -566,6 +567,14 @@ def _fact(ctx: Ctx, conn, ref: str, why: str) -> Proposal:
         shown, payload["entries"] = undo_preview(repo, conn, ctx.ws, ref)
         echo.update(shown)
         high = True
+    elif ref[0] == "T":  # only marks: nothing else changes, so never a high value
+        trip, cost = named_trip(repo, conn, ctx.ws, ref)
+        echo.update(what="trip_cost" if cost else "trip", trip=trip.name)
+        if cost is not None:
+            echo["word"] = cost.word
+        else:
+            payload["costs"] = live_costs(repo, conn, ctx.ws, ref)
+            echo["frees_costs"] = len(payload["costs"])
     else:
         entry = repo.entry_by_ref(conn, ctx.ws, ref)
         if entry is None or entry.kind not in (EntryKind.OPENING, EntryKind.ADJUSTMENT,

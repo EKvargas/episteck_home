@@ -45,7 +45,7 @@ IGNORE: Literal["IGNORE"] = "IGNORE"
 REVOCABLE_TABLES = frozenset({
     "exchange", "funding", "funding_share", "ledger_entry", "receipt", "allocation",
     "payer_rule", "movement_role", "partner_identifier",
-    "pot_move", "other_debt", "other_debt_entry", "movement_link",
+    "pot_move", "other_debt", "other_debt_entry", "movement_link", "trip", "trip_cost",
 })
 
 

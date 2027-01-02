@@ -1,9 +1,11 @@
-"""Household ledger facts: pot moves and debts outside the exchanges."""
+"""Household ledger facts: pot moves, debts outside the exchanges and trips."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import Enum
+
+EXCHANGE_WORD = "Bolívares"  # the word of every exchange in a trip
 
 
 class PotMoveKind(str, Enum):
@@ -20,6 +22,11 @@ class DebtEntryKind(str, Enum):
     PAYMENT = "PAYMENT"
     INCREASE = "INCREASE"
     CORRECTION = "CORRECTION"
+
+
+class TripCostKind(str, Enum):
+    PAYMENT = "PAYMENT"
+    EXCHANGE = "EXCHANGE"
 
 
 @dataclass(frozen=True)
@@ -63,3 +70,24 @@ class OtherDebtEntry:
     amount_minor: int  # signed change in what is left
     effective_on: date
     note: str
+
+
+@dataclass(frozen=True)
+class Trip:
+    id: str
+    workspace_id: str
+    number: int
+    name: str
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class TripCost:
+    id: str
+    workspace_id: str
+    trip_id: str
+    number: int
+    kind: TripCostKind
+    target_id: str  # the ROOT movement or the exchange
+    word: str  # what it was, in the owner's words
+    created_at: datetime

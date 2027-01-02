@@ -13,25 +13,26 @@ from datetime import date, datetime
 
 from ..authz import Authorizer
 from ..connectors.dolarapi import CURRENCY, SOURCE
-from ..money import EXPONENTS
 from ..movements.accounts import account_rows
 from ..movements.load import incomplete_reasons, load_movements, period_rows
 from ..movements.service import _period, _utc_now, require_owner
 from ..movements.summary import exchanges_without_split
-from ..overview import NEVER_VALUED, observation_kind
+from ..movements.trips import trip_views
+from ..overview import observation_kind
 from ..receivables.ledger import receivables_view
 from ..receivables.other_debts import other_debts_view
 from ..service import authorize_view, read_overview
 from ..store.household_repo import HouseholdRepository
 from ..store.receivables_repo import ReceivablesRepository
 from ..store.repo import FinanceRepository
-from .convert import RateBook
+from .convert import rate_book
 from .debts import debts_block, open_items_block, partner_rows, pots_block
 from .have import (
     account_names, have_block, held_flows, held_rows, history_block, trend_rows,
 )
 from .rates import rates_block
 from .spending import help_year_block, month_block, month_spans, spend_items
+from .trips import trips_block
 
 
 class DashboardService:
@@ -60,8 +61,7 @@ class DashboardService:
             overview = read_overview(repo, ws, visible, now, "EUR")
             balances = {a.id: repo.balance_days(ws, a.id, kind)
                         for a in visible if (kind := observation_kind(a))}
-            book = RateBook({c: repo.fx_rates(c) for c in EXPONENTS
-                             if c != "EUR" and c not in NEVER_VALUED})
+            book = rate_book(repo.fx_rates)
 
             held = held_rows(rx, conn, ws)
             have = have_block(overview, held, book, today)
@@ -83,6 +83,9 @@ class DashboardService:
                 rx, conn, ws, visible, span.start, span.end, today,
                 description_rules=self._rules, default_help=self._default_help)
                 for span in (*months, year)}
+            trips = trips_block(trip_views(
+                rx, conn, ws, visible, today, book, description_rules=self._rules,
+                default_help=self._default_help, loads=loads))
             labels = {cp.label for cp in rx.list_counterparties(conn, ws)}
             history_from = loads[year][3]
             exchanged = [ex.delivered_on for ex in rx.live_exchanges(conn, ws)]
@@ -111,4 +114,4 @@ class DashboardService:
             "spending": spending,
             "help_year": help_year_block(items[year], today.year,
                                          max(new_year, min(started, default=new_year)), book),
-            "open_items": open_items}
+            "trips": trips, "open_items": open_items}

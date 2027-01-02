@@ -40,7 +40,7 @@ from ..store.receivables_repo import (
     AlreadyRevoked, DuplicateAlias, DuplicateReceipt, ReceivablesRepository,
 )
 from ..store.repo import FinanceRepository, IdempotencyConflict
-from . import commands, household_proposals, proposals, views
+from . import commands, household_proposals, proposals, trip_proposals, views
 from .commands import CommandRefused, Ctx, changed
 from .corrections import record_opening
 from .funding import AlreadyLinked, ask_link_funding, link_choice
@@ -59,8 +59,9 @@ SNOOZE = timedelta(days=7)
 CLIENT_KEY_CHARS = 200
 CONFIRM_OPTIONS = ("yes", "correct", "cancel")
 DUPLICATE_OPTIONS = ("other", "same")  # [Es otro] [Es el mismo]
-# commands that say how something is now: told again, it is what the owner wants, not a repeat
-STATES = frozenset({"pot_place"})
+# commands that are never a repeat when told again: one says how something is now, the other
+# refuses by itself a cost that is still marked
+STATES = frozenset({"pot_place", "trip_costs"})
 SUPERSEDED = "superseded"  # an old echo replaced by its re-proposal (R63)
 # answers the data overtook (m3): the item resolves as "stale" and is asked again if relevant
 STALE_LINK = frozenset({"exchange_already_paid", "unknown_exchange", "already_linked",
@@ -193,7 +194,8 @@ def _choose(item: PendingItem, choice: str, token: Callable[[str], str]) -> str:
 class ReceivablesService:
     def __init__(self, repo: FinanceRepository, authorizer: Authorizer, workspace_id: str,
                  clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc), *,
-                 caller: Caller = MCP_CALLER, description_rules: bool = False) -> None:
+                 caller: Caller = MCP_CALLER, description_rules: bool = False,
+                 default_help: str | None = None) -> None:
         self._base = repo
         self._rx = ReceivablesRepository(repo)
         self._authorizer = authorizer
@@ -201,6 +203,7 @@ class ReceivablesService:
         self._clock = clock
         self._caller = caller
         self._rules = description_rules
+        self._default_help = default_help
         self._queue = PendingQueue(self._rx, clock)
 
     # --- authorization ---------------------------------------------------------------
@@ -228,8 +231,9 @@ class ReceivablesService:
             raise FeatureOff()
         return actor
 
-    def _ctx(self) -> Ctx:
-        return Ctx(self._rx, self._ws, self._queue, self._clock(), self._rules)
+    def _ctx(self, actor: str) -> Ctx:
+        return Ctx(self._rx, self._ws, self._queue, self._clock(), actor, self._rules,
+                   self._default_help)
 
     def _token(self, value: str) -> str:
         return views.choice_token(self._rx, value)
@@ -280,10 +284,10 @@ class ReceivablesService:
 
     # --- reads -------------------------------------------------------------------------
     def receivables(self, delegation: str | None, counterparty: str | None = None) -> dict:
-        self._authorize(delegation, "VIEW")
+        actor = self._authorize(delegation, "VIEW")
 
         def read() -> dict:
-            ctx = self._ctx()
+            ctx = self._ctx(actor)
             with self._rx.read() as conn:
                 view = {"ok": True, **receivables_view(self._rx, conn, self._ws, ctx.now),
                         "other_debts": other_debts_view(self._rx, conn, self._ws)}
@@ -296,11 +300,11 @@ class ReceivablesService:
 
     def exchanges(self, delegation: str | None, status: str | None = None,
                   since: str | None = None) -> dict:
-        self._authorize(delegation, "VIEW")
+        actor = self._authorize(delegation, "VIEW")
 
         def read() -> dict:
             with self._rx.read() as conn:
-                return views.exchanges(self._ctx(), conn, status, since)
+                return views.exchanges(self._ctx(actor), conn, status, since)
         return self._guard(read)
 
     def pending(self, delegation: str | None, for_delivery: bool = False) -> dict:
@@ -324,11 +328,11 @@ class ReceivablesService:
         return self._guard(read)
 
     def explain(self, delegation: str | None, ref: str) -> dict:
-        self._authorize(delegation, "VIEW")
+        actor = self._authorize(delegation, "VIEW")
 
         def read() -> dict:
             with self._rx.tx() as conn:  # explaining a P-code shows its options: bind them
-                out = views.explain(self._ctx(), conn, ref)
+                out = views.explain(self._ctx(actor), conn, ref)
                 if out.get("kind") == "pending" and out["resolved_at"] is None:
                     self._rx.bind_shown(conn, self._ws, out["ref"])
                 return out
@@ -429,13 +433,21 @@ class ReceivablesService:
         return self._propose(actor, lambda ctx, conn: household_proposals.debt_entry(
             ctx, conn, actor, debt_ref, kind, amount, on, note, payment), client_key)
 
+    def propose_trip_costs(self, delegation: str | None, trip: str, new_trip: bool = False,
+                           payments: list[dict] | None = None,
+                           exchanges: list[str] | None = None, *,
+                           client_key: str | None = None) -> dict:
+        actor = self._authorize(delegation, "CREATE")
+        return self._propose(actor, lambda ctx, conn: trip_proposals.trip_costs(
+            ctx, conn, trip, new_trip, payments, exchanges), client_key)
+
     def _propose(self, actor: str, prepare: Callable[[Ctx, object], Proposal],
                  client_key: str | None) -> dict:
         """One CONFIRM, or the open one for the same content. With ``client_key`` the answer
         is also stored under that key: the same key with other content is
         ``idempotency_conflict``."""
         def run() -> dict:
-            ctx = self._ctx()
+            ctx = self._ctx(actor)
             if client_key is None:
                 with self._rx.tx() as conn:
                     return self._open_confirm(ctx, conn, prepare(ctx, conn))
@@ -502,7 +514,7 @@ class ReceivablesService:
         actor = self._authorize(delegation, "CREATE")
 
         def run() -> dict:
-            ctx = self._ctx()
+            ctx = self._ctx(actor)
             with self._rx.read() as conn:
                 payload = proposals.held_cash(ctx, conn, counterparty, amount, currency)
             if client_key is None:
@@ -531,7 +543,7 @@ class ReceivablesService:
         remember = (details or {}).get("remember", True)
         if not isinstance(remember, bool):
             raise ValidationError("details", {"remember": "true or false"})
-        ctx = self._ctx()
+        ctx = self._ctx(actor)
         with self._rx.read() as conn:
             item = self._queue.get(conn, self._ws, code_text)
             if item is None:

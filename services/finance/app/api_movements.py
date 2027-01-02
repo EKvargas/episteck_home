@@ -43,4 +43,8 @@ def create_movements_router(service: MovementsService) -> APIRouter:
     def summary(period: str | None = None, delegation: str | None = Depends(human_session)):
         return guarded(lambda: service.summary(delegation, period))
 
+    @router.get("/trips")
+    def trips(trip: str | None = None, delegation: str | None = Depends(human_session)):
+        return guarded(lambda: service.trips(delegation, trip))
+
     return router

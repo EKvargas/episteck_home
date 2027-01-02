@@ -8,7 +8,7 @@ One-sentence summary: released in one image with the movements release ([finance
 ## What changes
 
 - **Four new tables:** `pot_move`, `other_debt`, `other_debt_entry`, `movement_link`. The API and MCP create them at start. No existing table is altered.
-- **Five new chat tools**, each a proposal the owner confirms: `finance_keep_in_pot`, `finance_pay_from_pot`, `finance_set_pot_place`, `finance_record_debt`, `finance_debt_entry`. With the movements tools the MCP server lists 22.
+- **Five new chat tools**, each a proposal the owner confirms: `finance_keep_in_pot`, `finance_pay_from_pot`, `finance_set_pot_place`, `finance_record_debt`, `finance_debt_entry`. With the movements tools the MCP server lists 22; with trips, released later ([finance-trips.md](finance-trips.md)), 24.
 - **Reads:** an exchange kept in a pot has status `POT`; the debts view adds `other_debts`; bank payments tied to a pot or a debt are no longer the owner's own income or spending.
 - **Help:** the owner's share of a kept exchange counts in USD, and `FINANCE_DEFAULT_HELP_PERSON` names whom a line without a note was for.
 - **Olin skill 2.2.0.**
@@ -50,7 +50,7 @@ $SSH "sudo -n grep -c '^FINANCE_DEFAULT_HELP_PERSON=.' /srv/episteck/services/fi
 
 Steps 2, 3 and 4 of [finance-movements.md](finance-movements.md): install the image, reinstall the skill (note the backup path it prints), time the movements tools on a copy.
 
-**Verify:** as written there; `HSTEP verify` prints `finance tools listed: 22 (expect 22)`, and the job `olin-finance-pending` is still listed.
+**Verify:** as written there; `HSTEP verify` prints `finance tools listed: 24 (expect 24)` (22 both times for a commit without trips), and the job `olin-finance-pending` is still listed.
 
 Then check the tables, read-only `[CLAUDE]`:
 
@@ -58,14 +58,14 @@ Then check the tables, read-only `[CLAUDE]`:
 PYRO <<'PY'
 import sqlite3, sys
 db = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
-new = ('pot_move', 'other_debt', 'other_debt_entry', 'movement_link')
+new = ('pot_move', 'other_debt', 'other_debt_entry', 'movement_link', 'trip', 'trip_cost')
 found = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 print("new tables:", len(found & set(new)), "of", len(new))
 print("integrity:", db.execute("PRAGMA integrity_check").fetchone()[0])
 PY
 ```
 
-**Verify:** `new tables: 4 of 4` and `integrity: ok`. Otherwise go to step 6.
+**Verify:** `new tables: 6 of 6` and `integrity: ok` (`trip` and `trip_cost` come with trips: `4 of 6` for a commit without them). Otherwise go to step 6.
 
 ## 4. Checks through the chat `[TELEGRAM]`
 
@@ -118,7 +118,7 @@ Then step 7 of [finance-movements.md](finance-movements.md): its `PARTNER_SIDE` 
 `GET /dashboard`, the one owner-only read for the Hub's Finance page, with Olin skill 2.3.0. The page itself is released later. `SHA` is a `main` commit that contains the read; `PREV_SHA` is the image the units run now (`408ecc8` after the release above). One new table, `market_rate` (additive; no existing table is altered). No new setting and no new chat tool.
 
 1. Step 1 (backup and build) with the new `SHA`, and check that the backup succeeded.
-2. Step 3 (install, skill and timing), without step 2: nothing changes in `finance.env`. `HSTEP verify` still prints `finance tools listed: 22 (expect 22)`.
+2. Step 3 (install, skill and timing), without step 2: nothing changes in `finance.env`. `HSTEP verify` prints the count of step 3.
 3. Smoke check, without a session:
 
 ```bash

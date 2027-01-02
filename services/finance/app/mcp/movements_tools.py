@@ -41,3 +41,8 @@ def register_movements_tools(mcp: FastMCP, service: MovementsService) -> None:
     def finance_summary(period: str | None = None) -> dict:
         """Own income, own spending (family help included and broken down by person) and net per currency for a month (YYYY-MM, default this month) or a year (YYYY), with what was set aside and whether the data is complete. The owner's part of exchanges kept in a pot counts in spending, in USD. Bank payments tied to a pot or to a debt outside the exchanges (D<n>, D<n>-<k>) are set aside (fund, other_debt), not own income or spending. Every figure you state must come from this tool's result."""
         return _call(service.summary, period)
+
+    @mcp.tool
+    def finance_trips(trip: str | None = None) -> dict:
+        """What the owner's trips cost, in EUR: each with its total and what is missing from it. With trip (a name or T<n>), also every cost of that one. A cost with counts false is not in the total and missing says why: unpaid (an exchange whose payment has not posted), not_own (no longer the owner's own spending), gone (undone) or no_rate. Not for marking a cost (finance_mark_trip) or a month's spending (finance_summary): a trip changes no month. Every figure you state must come from this tool's result."""
+        return _call(service.trips, trip)
