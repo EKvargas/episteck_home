@@ -306,7 +306,7 @@ dst.close()
 src.close()
 PY
 as svc-finance tee "$WORK/payload.py" >/dev/null <<'PY'
-import json, sys
+import json, sys, time
 
 sys.path.insert(0, "/srv/services/finance")  # python -I drops the working directory from the path
 try:
@@ -331,7 +331,10 @@ try:
     service = DashboardService(repo, AllowAll(row["person_id"]), settings.workspace_id,
                                description_rules=settings.description_rules,
                                default_help=settings.default_help_person)
-    sys.stdout.write(json.dumps(service.dashboard("stub")))
+    start = time.perf_counter()
+    answer = service.dashboard("stub")
+    print(f"dashboard elapsed={time.perf_counter() - start:.3f}", file=sys.stderr)  # the pipe takes only stdout
+    sys.stdout.write(json.dumps(answer))
 except Exception as error:  # the type only: a message can hold a value
     sys.exit(f"payload failed: {type(error).__name__}")
 PY
@@ -356,7 +359,7 @@ SH
 
 (`--user 0` is `svc-home-hub` itself outside the container, so it can read its own file whatever the file's mode.)
 
-**Verify:** one line, `accepted`.
+**Verify:** two lines, `dashboard elapsed=<seconds>` (the read on its own, without the network) and `accepted`.
 
 - `refused <path>`: the field of the contract that does not match, with `N` for a position in a list. Send the path to the developer and stop: nothing is live.
 - `payload failed: <type>` and `refused no-payload`: Finance could not write the answer. Stop.

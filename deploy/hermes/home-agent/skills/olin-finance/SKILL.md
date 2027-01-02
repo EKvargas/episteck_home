@@ -365,7 +365,9 @@ A `validation_error` names the `field`; `detail` says why. Tell the owner and as
 A trip (`T<n>`) is a name with the costs that the owner marks: bank payments of their own
 spending, and exchanges, of which only the owner's own part counts. It gives one total in EUR.
 Marking does not change any month, debt or payment; when asked: "El viaje no cambia tus gastos
-del mes: cada pago sigue contando en su mes." What was paid in cash cannot be marked.
+del mes: cada pago sigue contando en su mes." What was paid in cash cannot be marked. Nor can
+money that came back (a refund), and it is not subtracted from the trip: say so, and never pass
+its date and amount as a payment, which could mark an outgoing one of the same amount.
 
 ### Which tool
 
@@ -413,12 +415,15 @@ add them up. Then the three buttons, as in Confirmations. After the yes: "Anotad
     cuenta."
   - `not_own`: "«<word>» ya no cuenta: ahora es otra cosa." With an `exchange_ref`: "El cambio
     <exchange_ref> ya no tiene una parte tuya."
-  - `gone`: "«<word>» ya no se suma: lo que marcaste se deshizo."
+  - `gone`: "«<word>» no está sumado." (its account is not visible any more; nothing was
+    undone). With an `exchange_ref`: "El cambio <exchange_ref> se deshizo y ya no se suma."
   - `no_rate`: "«<word>» (<amount> <currency>) no se puede pasar a euros."
 - Undoing: the echo has `what` `trip` with `frees_costs` (how many costs it had), or `trip_cost`
   with its `word`. Say that no payment or exchange changes. Several costs have the word that the
   owner said: ask which; each is undone on its own. To change a name or a word, or to move a cost
   to another trip, undo it and mark it again.
+- When an exchange that is in a trip was undone and recorded again, offer to mark the new one
+  (its new `C<n>`): the page drops the old one without a word.
 
 ### Refusals of a trip
 
@@ -431,9 +436,9 @@ name it by its word, and ask whether to go on without it.
 | `exists` | "Ya tienes un viaje con ese nombre." Ask whether the costs go there, or for another name. |
 | `reserved` | "Ese nombre parece un código. ¿Qué otro le pongo?" |
 | `too_long` | "Es muy largo, ¿me das uno más corto?" A name has at most 60 characters, a word 40. Never cut it yourself. |
-| `pending` | "El banco aún no ha cobrado ese pago; lo marcamos cuando lo cobre." |
-| `not_own` | "Ese pago no es un gasto tuyo: es <what>." `is` is its `kind` in lower case: say it as in Movements. `exchange`: offer to mark the `C<n>` instead. `unclear`: offer to show its question (`ref`). |
-| `already_used` | "Ese pago ya está anotado como <what> (<ref>)." `F<n>` a payment to the partner (offer to mark its `C<n>` instead), `W<n>` from a pot, `D<n>` a debt apart, `R<n>` money received. |
+| `pending` | "El banco aún no ha cobrado ese pago. Avísame cuando lo cobre y lo marcamos." Nothing marks it by itself. |
+| `not_own` | "Ese pago no puede ir en un viaje: es <what>." `is` is its `kind` in lower case: say it as in Movements. `exchange`: no `C<n>` is tied to it, so ask which exchange it was and offer to mark that one; if none fits (it is older than the books), say that it cannot be marked. `unclear`: offer to show its question (`ref`). |
+| `already_used` | "Ese pago ya está anotado como <what> (<ref>)." `F<n>` a payment to the partner (offer to mark its `C<n>` instead: each one in `mcp__finance__finance_exchanges` with that `funding_ref`), `W<n>` from a pot, `D<n>` a debt apart, `R<n>` money received. |
 | `no_own_part` | "En ese cambio no hay una parte tuya." The lines for a relative are family help. |
 | `in_trip` | "Ese gasto ya está en el viaje <name>." (the trip of `ref`). To move it, undo that mark first. |
 | `repeated` | "Me diste ese gasto dos veces y solo encuentro uno." Ask whether to mark it once. |
@@ -442,7 +447,10 @@ name it by its word, and ask whether to go on without it.
 - `clarification_needed`: several payments fit. Show the `candidates`, ask "¿Cuál de estos es?",
   then pass its date, its account and, when the line shows them, its payee and text as `text`.
 - After the yes, one of these or `changed` (something moved since the echo) means that nothing was
-  written: "Algo cambió desde que te lo mostré; no anoté nada." Propose again for a new echo.
+  written: "Algo cambió desde que te lo mostré; no anoté nada." The code stays open and the
+  scheduled message sends it again. Say why and ask how to go on: for `in_trip`, without that
+  cost; for `exists`, under another name or into the trip that has it. On the owner's answer,
+  first close it with `cancel`, then propose again for a new echo.
 
 ## Confirmations: echo, buttons, the owner's answer
 

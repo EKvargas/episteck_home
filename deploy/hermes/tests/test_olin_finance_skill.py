@@ -1007,6 +1007,41 @@ def test_skill_answers_every_refusal_of_a_trip():
     assert '"unknown_trip"' in (FINANCE / "movements" / "service.py").read_text(encoding="utf-8")
 
 
+def test_skill_has_no_dead_end_for_a_refused_trip_cost():
+    body = _body()
+    section = _section(body, TRIPS)
+    flat = _flat(section)
+    not_own, used = _row(section, "not_own"), _row(section, "already_used")
+    assert '"Ese pago no puede ir en un viaje: es <what>."' in not_own
+    assert "gasto tuyo" not in flat  # family help, refused too, is the owner's spending
+    # where the C<n> of a payment to the partner comes from, and when there is none
+    views = (FINANCE / "receivables" / "views.py").read_text(encoding="utf-8")
+    assert '"funding_ref"' in views and '"exchange_ref"' in views
+    assert "`funding_ref`" in used and "`mcp__finance__finance_exchanges`" in used
+    assert "ask which exchange it was" in not_own and "cannot be marked" in not_own
+    assert "Avísame cuando lo cobre y lo marcamos." in _row(section, "pending")
+    # a refused yes leaves the code open, and only the owner closes it
+    refused = flat[flat.index("- After the yes, one of these"):]
+    for phrase in ("nothing was written", "`changed`", "`in_trip`", "`exists`",
+                   "the scheduled message sends it again",
+                   "On the owner's answer, first close it with `cancel`, then propose again"):
+        assert phrase in refused, phrase
+    assert "An echo stays open until it is answered" in _flat(_section(body, "## Confirmations"))
+
+
+def test_skill_says_what_a_trip_cannot_hold_or_lost():
+    section = _flat(_section(_body(), TRIPS))
+    intro = section[:section.index("### Which tool")]
+    for phrase in ("What was paid in cash cannot be marked", "money that came back",
+                   "is not subtracted from the trip", "never pass its date and amount"):
+        assert phrase in intro, phrase
+    reading = section[section.index("### Reading and undoing"):section.index("### Refusals")]
+    gone = reading[reading.index("- `gone`:"):reading.index("- `no_rate`:")]
+    assert '"«<word>» no está sumado."' in gone and "nothing was undone" in gone
+    assert '"El cambio <exchange_ref> se deshizo y ya no se suma."' in gone
+    assert "offer to mark the new one" in reading
+
+
 def test_skill_proposes_the_costs_of_a_trip_together_and_guesses_nothing():
     section = _flat(_section(_body(), TRIPS))
     for phrase in ("one call with all of them, one echo", "never one message for each",
@@ -1069,6 +1104,8 @@ def test_trips_runbook_releases_finance_first_and_the_hub_last():
         section = _section(text, f"## {number}. ")
         assert "**Verify" in section and "**Rollback:**" in section, title
     assert not MONEY.search(text)
+    assert "internal_error" not in text  # the previous image refuses a trip, by either command
+    assert "proves nothing about" in _section(text, "## 4. ")  # an empty list is accepted
     hub = RUNBOOK_HUB.read_text(encoding="utf-8")
     assert "finance-trips.md" in hub
 

@@ -26,8 +26,6 @@ Steps 1 to 3 use the helpers of [finance-movements.md](finance-movements.md), "W
 
 Step 1 of [finance-household.md](finance-household.md): the backup, the build by `SHA`, and the check that the backup succeeded.
 
-Before going on, note how long the page takes to open today (step 5, "How long the page takes").
-
 **Verify:** as written there. Without a backup that says `success`, do not release.
 **Rollback:** nothing to undo: nothing runs on the new image yet.
 
@@ -53,7 +51,7 @@ Four checks read differently this time:
 
 - 0: only its first two blocks, the image and what else would go live. The table of the node describes the first install, before the listener and the rule.
 - 4a: the preview shows only the `Image=` line.
-- 4c: the answer comes from the Finance image of step 2, so `accepted` also covers `trips`.
+- 4c: the answer comes from the Finance image of step 2. With no trip yet it holds an empty list, so `accepted` proves nothing about the trips themselves. What proves it, after the first real trip: 4c again (step 5), or no `refused field=` in 8d once the owner has opened the page.
 - 5: on the owner's phone, `Finanzas` is still in the menu.
 
 **Verify:** as written there, and the tab Gastos opens on "Meses". "Viajes" shows once a trip has a cost.
@@ -69,19 +67,16 @@ Answer each echo with "Cancelar" unless it is a real cost of a real trip.
 4. "¿cuánto gasté en <mes>?", for the month of one of those costs. The same figures as before the yes.
 5. "quita <palabra> del viaje". The echo names that cost and says that no payment changes.
 
-**How long the page takes.** Every opening of the page is one `GET /dashboard`. Since this release it also loads the older months that have a marked payment, so it can take longer. No runbook times that read on the server, and nothing logs its duration. Look at two things, before step 2 and again after the first real trip, best one with an old payment `[CLAUDE]`:
+**How long the page takes.** Opening the page is one `GET /dashboard`, which now also loads the older months that have a marked payment. After the first real trip, run 4c of [finance-hub.md](finance-hub.md) again `[CLAUDE]`: it times one read on a copy of the database. On such a copy, before the release and with a trip marked, one read took 0.04 to 0.07 s. The Hub waits 4 seconds for Finance: a longer read shows in 8d of [finance-hub.md](finance-hub.md) as `outcome=SERVICE_UNAVAILABLE`, and the page says that the finances do not answer.
 
-- the seconds from the tap on `Finanzas` until the page shows, on the owner's phone, twice;
-- the first command of 8d of [finance-hub.md](finance-hub.md). The Hub waits 4 seconds for Finance. Longer shows as `outcome=SERVICE_UNAVAILABLE`, and the page says that the finances do not answer.
-
-**Verify:** each answer as described; the page opens about as fast as before, with `outcome=READY` only. Clearly slower: tell the developer, with the number of trips and how old the oldest marked payment is, never the figures.
+**Verify:** each answer as described; in 4c `accepted`, and well under a second; in 8d `outcome=READY` only, and no `refused field=`. Slower: tell the developer, with the number of trips and how old the oldest marked payment is, never the figures.
 **Rollback:** a wrong mark is undone in the chat ("borra ese viaje"). Anything else: step 6.
 
 ## 6. Rollback `[! OK]`
 
 **Tell the owner first:** the trips disappear from the chat and the page. Nothing is deleted: they show again after rolling forward. No other figure changes.
 
-Close the open confirmations of trips first, while the new image still runs: ask Olin what is pending, and answer or cancel each one. On the previous image a "yes" to one of them answers `internal_error` and nothing is written.
+Close the open confirmations of trips first, while the new image still runs: ask Olin what is pending, and answer or cancel each one. On the previous image a "yes" to one of them is refused and nothing is written.
 
 Then the reverse order, as far as needed:
 
