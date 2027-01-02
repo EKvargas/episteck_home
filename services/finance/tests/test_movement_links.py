@@ -369,7 +369,7 @@ def test_a_movement_already_used_is_refused(env, used_by, ref):
         out = pay(env, payment=payment)
         assert refused(out) == ("payment", detail) and no_ids(out)
         assert out["detail"] == {"reason": "already_used", "ref": ref}
-    ctx = Ctx(env.repo, WS, env.q, NOW)
+    ctx = Ctx(env.repo, WS, env.q, NOW, "PSN-1")
     for write in (lambda c: find_payment(ctx, c, "PSN-1", payment, sign),
                   lambda c: link(env.repo, c, WS, mid, "D1", env.q),
                   lambda c: pay_out(env.repo, c, WS, "f", "USD", 100, D14, "x", mid, env.q, NOW)):

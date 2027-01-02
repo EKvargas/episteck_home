@@ -231,9 +231,9 @@ class ReceivablesService:
             raise FeatureOff()
         return actor
 
-    def _ctx(self, actor: str = "") -> Ctx:
-        return Ctx(self._rx, self._ws, self._queue, self._clock(), self._rules,
-                   self._default_help, actor)
+    def _ctx(self, actor: str) -> Ctx:
+        return Ctx(self._rx, self._ws, self._queue, self._clock(), actor, self._rules,
+                   self._default_help)
 
     def _token(self, value: str) -> str:
         return views.choice_token(self._rx, value)
@@ -284,10 +284,10 @@ class ReceivablesService:
 
     # --- reads -------------------------------------------------------------------------
     def receivables(self, delegation: str | None, counterparty: str | None = None) -> dict:
-        self._authorize(delegation, "VIEW")
+        actor = self._authorize(delegation, "VIEW")
 
         def read() -> dict:
-            ctx = self._ctx()
+            ctx = self._ctx(actor)
             with self._rx.read() as conn:
                 view = {"ok": True, **receivables_view(self._rx, conn, self._ws, ctx.now),
                         "other_debts": other_debts_view(self._rx, conn, self._ws)}
@@ -300,11 +300,11 @@ class ReceivablesService:
 
     def exchanges(self, delegation: str | None, status: str | None = None,
                   since: str | None = None) -> dict:
-        self._authorize(delegation, "VIEW")
+        actor = self._authorize(delegation, "VIEW")
 
         def read() -> dict:
             with self._rx.read() as conn:
-                return views.exchanges(self._ctx(), conn, status, since)
+                return views.exchanges(self._ctx(actor), conn, status, since)
         return self._guard(read)
 
     def pending(self, delegation: str | None, for_delivery: bool = False) -> dict:
@@ -328,11 +328,11 @@ class ReceivablesService:
         return self._guard(read)
 
     def explain(self, delegation: str | None, ref: str) -> dict:
-        self._authorize(delegation, "VIEW")
+        actor = self._authorize(delegation, "VIEW")
 
         def read() -> dict:
             with self._rx.tx() as conn:  # explaining a P-code shows its options: bind them
-                out = views.explain(self._ctx(), conn, ref)
+                out = views.explain(self._ctx(actor), conn, ref)
                 if out.get("kind") == "pending" and out["resolved_at"] is None:
                     self._rx.bind_shown(conn, self._ws, out["ref"])
                 return out
@@ -514,7 +514,7 @@ class ReceivablesService:
         actor = self._authorize(delegation, "CREATE")
 
         def run() -> dict:
-            ctx = self._ctx()
+            ctx = self._ctx(actor)
             with self._rx.read() as conn:
                 payload = proposals.held_cash(ctx, conn, counterparty, amount, currency)
             if client_key is None:

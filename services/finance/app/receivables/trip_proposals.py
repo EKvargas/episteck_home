@@ -7,8 +7,9 @@ Same rules as ``proposals``. ``free_name``, ``own_payment`` and ``own_part`` are
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
-from ..domain import Account, Movement, MovementStatus
+from ..domain import Movement, MovementStatus
 from ..money import format_minor
 from ..movements.help import help_items, own_usd
 from ..movements.model import Kind
@@ -18,14 +19,21 @@ from .commands import Ctx
 from .household_model import EXCHANGE_WORD, Trip, TripCostKind
 from .household_proposals import payment_echo
 from .ledger import ValidationError
-from .links import find_payment
+from .links import find_payment, own_accounts
 from .model import Exchange
 from .proposals import Clarify, Proposal, text
 from .text import normalize_alias
 from .trips import find_trip
 
 MAX_COSTS = 20  # that one call may mark
+MAX_NAME_CHARS, MAX_WORD_CHARS = 60, 40  # a longer one makes a tall card on the page
 _TRIP_REF = re.compile(r"T\d+", re.IGNORECASE | re.ASCII)
+
+
+def _short(said: str, field: str, limit: int) -> str:
+    if len(said) > limit:
+        raise ValidationError(field, {"reason": "too_long"})
+    return said
 
 
 # --- checked again at "yes" --------------------------------------------------------------
@@ -34,24 +42,20 @@ def free_name(ctx: Ctx, conn, name: str) -> str:
     a trip is found by both."""
     if not normalize_alias(name):
         raise ValidationError("trip")
-    if _TRIP_REF.fullmatch(name.strip()):
+    name = _short(name.strip(), "trip", MAX_NAME_CHARS)
+    if _TRIP_REF.fullmatch(name):
         raise ValidationError("trip", {"reason": "reserved"})
     if HouseholdRepository(ctx.repo).trip_by_name(conn, ctx.ws, name) is not None:
         raise ValidationError("trip", {"reason": "exists"})
-    return name.strip()
-
-
-def own_accounts(ctx: Ctx) -> list[Account]:
-    """Those that the actor alone owns, as ``find_payment`` looks: a command has no grant for
-    the accounts of others."""
-    return [a for a in ctx.repo.base.list_accounts(ctx.ws) if a.owner_person_ids == (ctx.actor,)]
+    return name
 
 
 def own_payment(ctx: Ctx, conn, root: str) -> Movement:
     """The current row of a payment that counts as the owner's own spending; refused when it
     has not posted, or with what it is instead (never whose: a refusal carries no label)."""
-    found = payment_meaning(ctx.repo, conn, ctx.ws, own_accounts(ctx), root, ctx.now.date(),
-                            description_rules=ctx.description_rules,
+    found = payment_meaning(ctx.repo, conn, ctx.ws,
+                            own_accounts(ctx.repo.base.list_accounts(ctx.ws), ctx.actor), root,
+                            ctx.now.date(), description_rules=ctx.description_rules,
                             default_help=ctx.default_help)
     if found is None:
         raise ValidationError("payment", {"reason": "not_found"})
@@ -90,39 +94,45 @@ def _existing(ctx: Ctx, conn, said: str) -> Trip:
     return trip
 
 
-def _refuse_marked(ctx: Ctx, conn, kind: TripCostKind, target_id: str, field: str) -> None:
-    held = HouseholdRepository(ctx.repo).trip_cost_ref(conn, ctx.ws, kind, target_id)
-    if held is not None:
-        raise ValidationError(field, {"reason": "in_trip", "ref": held})
-
-
-def _find(ctx: Ctx, conn, said: dict, taken: list[str]) -> str:
-    """Of several payments that read the same (two equal tickets), ``find_payment`` names the
-    first, also when a trip has it already. This names the first that no trip has, if any."""
+def _equal_payments(ctx: Ctx, conn, said: dict) -> Iterator[str]:
+    """The payment that ``said`` describes, then those that read the same (two equal tickets).
+    Never one that reads otherwise, such as the same amount of the day after."""
     def shown(root: str) -> dict:
         return payment_echo(ctx, ctx.repo.movement_current(conn, ctx.ws, root))
 
-    first = root = find_payment(ctx, conn, ctx.actor, said, -1, taken)
-    passed = list(taken)
-    while HouseholdRepository(ctx.repo).trip_cost_ref(
-            conn, ctx.ws, TripCostKind.PAYMENT, root) is not None:
+    first = root = find_payment(ctx, conn, ctx.actor, said, -1)
+    passed: list[str] = []
+    while True:
+        yield root
         passed.append(root)
         try:
             root = find_payment(ctx, conn, ctx.actor, said, -1, passed)
-        except (ValidationError, Clarify):
-            return first
+        except (ValidationError, Clarify):  # none is left, or only others
+            return
         if shown(root) != shown(first):
-            return first
-    return root
+            return
+
+
+def _find(ctx: Ctx, conn, said: dict, taken: list[str]) -> str:
+    """The first of the equal payments that no trip has and this call has not named yet
+    (``taken``). Refused when none is left: the call names one twice, or a trip has them all."""
+    household, marked = HouseholdRepository(ctx.repo), []
+    for root in _equal_payments(ctx, conn, said):
+        held = household.trip_cost_ref(conn, ctx.ws, TripCostKind.PAYMENT, root)
+        if held is None and root not in taken:
+            return root
+        marked.append(held)
+    if None in marked:  # in no trip, so this call named it
+        raise ValidationError("payment", {"reason": "repeated"})
+    raise ValidationError("payment", {"reason": "in_trip", "ref": marked[0]})
 
 
 def _payment(ctx: Ctx, conn, payment, taken: list[str]) -> tuple[str, Movement, str]:
     """(root id, current row, word) of one named payment."""
     if not isinstance(payment, dict):
         raise ValidationError("payment")
-    word = text(payment.get("word"), "payment.word")
+    word = _short(text(payment.get("word"), "payment.word"), "payment.word", MAX_WORD_CHARS)
     root = _find(ctx, conn, {k: v for k, v in payment.items() if k != "word"}, taken)
-    _refuse_marked(ctx, conn, TripCostKind.PAYMENT, root, "payment")
     return root, own_payment(ctx, conn, root), word
 
 
@@ -144,12 +154,17 @@ def _exchanges(ctx: Ctx, conn, refs: list) -> list[tuple[Exchange, int]]:
     for i, ref in enumerate(refs):
         field = f"exchanges[{i}]"
         ex = ctx.repo.exchange_by_ref(conn, ctx.ws, text(ref, field))
-        usd = own_part(ctx, conn, ex.id) if ex is not None else 0
+        if ex is None:
+            raise ValidationError(field, {"reason": "not_found"})
+        usd = own_part(ctx, conn, ex.id)
         if not usd:
             raise ValidationError(field, {"reason": "no_own_part"})
         if ex.id in [known.id for known, _usd in found]:
             raise ValidationError(field, {"reason": "repeated"})
-        _refuse_marked(ctx, conn, TripCostKind.EXCHANGE, ex.id, field)
+        held = HouseholdRepository(ctx.repo).trip_cost_ref(
+            conn, ctx.ws, TripCostKind.EXCHANGE, ex.id)
+        if held is not None:
+            raise ValidationError(field, {"reason": "in_trip", "ref": held})
         found.append((ex, usd))
     return found
 

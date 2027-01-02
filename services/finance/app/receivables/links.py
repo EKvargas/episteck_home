@@ -119,12 +119,17 @@ def _amounts(value, accounts: Sequence[Account], sign: int) -> dict[str, int]:
     return amounts
 
 
+def own_accounts(accounts: Sequence[Account], actor: str) -> list[Account]:
+    """Those that ``actor`` alone owns: a command has no grant for the accounts of others."""
+    return [a for a in accounts if a.owner_person_ids == (actor,)]
+
+
 def find_payment(ctx: Ctx, conn, actor: str, payment: dict, sign: int,
                  taken: Sequence[str] = ()) -> str:
     """The root id of the one bank movement the owner describes, still free to be tied.
 
-    ``payment`` is ``{"date", "amount", "account"?, "text"?}``. It looks only in the accounts
-    that ``actor`` alone owns, for the exact amount in the account's currency going out
+    ``payment`` is ``{"date", "amount", "account"?, "text"?}``. It looks only in
+    ``own_accounts``, for the exact amount in the account's currency going out
     (``sign`` -1) or coming in (+1), within ``DAY_WINDOW`` of the date; ``account`` and
     ``text`` narrow it. Money that came in counts only once posted: when every match is still
     PENDING it is refused as such. Several matches are narrowed (``_narrow``); if several are
@@ -144,7 +149,7 @@ def find_payment(ctx: Ctx, conn, actor: str, payment: dict, sign: int,
     words = text(payment.get("text"), "payment.text", required=False)
     accounts = ctx.repo.base.list_accounts(ctx.ws)
     labels = account_labels(accounts)
-    own = [a for a in accounts if a.owner_person_ids == (actor,)]
+    own = own_accounts(accounts, actor)
     amounts = _amounts(payment.get("amount"), own, sign)
     if bank is not None:
         own = accounts_named(own, labels, bank)

@@ -27,6 +27,7 @@ from .explain import answer_rule_target, ask_explain_incoming, incoming_key
 from .funding import ask_link_funding, try_link
 from .household_model import DebtDirection, DebtEntryKind, OtherDebt, TripCostKind
 from .ledger import Evidence, LineInput, ValidationError, record_exchange
+from .links import own_accounts
 from .matcher import close_settled_questions, reopen_explain, unhide
 from .model import (
     Counterparty, CounterpartyKind, EntryKind, MovementRoleKind, Opening, Receipt, ReceiptKind,
@@ -60,9 +61,9 @@ class Ctx:
     ws: str
     queue: PendingQueue
     now: datetime
+    actor: str  # who asks, proposes or says "yes": without it no account is their own
     description_rules: bool = False
     default_help: str | None = None
-    actor: str = ""  # who proposes, or says "yes"
 
 
 # --- refs instead of ids -------------------------------------------------------------
@@ -403,7 +404,7 @@ def _other_debt_entry(ctx: Ctx, conn, p: dict) -> dict:
 def _trip_costs(ctx: Ctx, conn, p: dict) -> dict:
     # lazy: both import ``proposals``, which imports this module
     from ..movements.trips import trip_views
-    from .trip_proposals import free_name, own_accounts, own_part, own_payment
+    from .trip_proposals import free_name, own_part, own_payment
 
     repo = ctx.repo
     if p["trip_id"] is None:
@@ -420,7 +421,8 @@ def _trip_costs(ctx: Ctx, conn, p: dict) -> dict:
         *((TripCostKind.PAYMENT, root, word) for root, _minor, word in p["payments"]),
         *((TripCostKind.EXCHANGE, exchange_id, "") for exchange_id, _usd in p["exchanges"])],
         ctx.now)
-    views = trip_views(repo, conn, ctx.ws, own_accounts(ctx), ctx.now.date(),
+    views = trip_views(repo, conn, ctx.ws,
+                       own_accounts(repo.base.list_accounts(ctx.ws), ctx.actor), ctx.now.date(),
                        rate_book(repo.base.fx_rates), description_rules=ctx.description_rules,
                        default_help=ctx.default_help)
     line = next(trip_line(view) for view in views if view.trip.id == trip.id)

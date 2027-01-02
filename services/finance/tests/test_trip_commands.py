@@ -11,6 +11,7 @@ from app.deps import build_receivables_service
 from app.movements.load import load_movements
 from app.movements.service import MovementsService
 from app.movements.trips import trip_views
+from app.receivables.commands import Ctx
 from app.receivables.corrections import correct_exchange, reverse
 from app.receivables.funding import ask_link_funding
 from app.receivables.household_model import DebtDirection, OtherDebt
@@ -117,6 +118,21 @@ def test_the_trip_is_known_or_new(env):
     assert refusal(ask(env, "Viaje B", "yes", [HOTEL]))[0] == "new_trip"
 
 
+def test_names_and_words_have_a_length(env):
+    """Counted once trimmed. A trip of the full length is found again by its name."""
+    spend(env)
+    spend(env, "m2", 9050, D15)
+    name, word = "V" * 60, "P" * 40
+    long = {"reason": "too_long"}
+    assert refusal(ask(env, name + "V", True, [FLIGHT])) == ("trip", long)
+    assert refusal(ask(env, name, True, [FLIGHT, {**HOTEL, "word": word + "P"}])) == (
+        "payments[1].word", long)
+    assert rows(env) == (0, 0) and count_rows(env.base, "pending_item") == 0
+    assert new(env, {**FLIGHT, "word": f" {word} "}, trip=f" {name} ")["trip"] == name
+    assert env.yes(ask(env, name, payments=[HOTEL]))["costs"] == ["T1-2"]
+    assert read(env, "T1")[0]["costs"][0]["word"] == word
+
+
 def test_one_call_takes_one_to_twenty_costs(env):
     for n in range(20):
         spend(env, f"m{n}", 100 + n)
@@ -142,6 +158,8 @@ def test_one_call_takes_one_to_twenty_costs(env):
     (None, "C1", "exchanges", {}),
     (None, [{"exchange": "C1", "word": "Comida"}], "exchanges[0]", {}),  # its word is fixed
     (None, ["C1", " c1"], "exchanges[1]", {"reason": "repeated"}),
+    (None, ["C1", "C99"], "exchanges[1]", {"reason": "not_found"}),
+    (None, ["bolívares"], "exchanges[0]", {"reason": "not_found"}),
 ])
 def test_what_is_wrong_is_named(env, payments, exchanges, field, detail):
     spend(env)
@@ -159,6 +177,31 @@ def test_payments_that_read_the_same_are_different_costs(env):
     assert refusal(ask(env, payments=[FLIGHT])) == (
         "payments[0]", {"reason": "in_trip", "ref": "T1-1"})
     assert read(env)[0]["total_eur"] == "600.00"
+
+
+@pytest.mark.parametrize("again", [
+    {}, {"word": "Avión"}, {"account": "Banco Uno"}, {"text": "card"}, {"date": "2026-11-13"}])
+def test_the_same_payment_named_twice_is_refused(env, again):
+    """However it is named again, and never taken for the equal one of the day after."""
+    spend(env)
+    repeated = ("payments[1]", {"reason": "repeated"})
+    payments = [FLIGHT, {**FLIGHT, **again}]
+    assert refusal(ask(env, "Viaje A", True, payments)) == repeated
+    spend(env, "m2", day=D15)
+    if "date" not in again:  # between two other days it is a question, not a repeat
+        assert refusal(ask(env, "Viaje A", True, payments)) == repeated
+    both = new(env, FLIGHT, {**FLIGHT, "date": "2026-11-15"})  # each by its own day
+    assert (both["costs"], both["total_eur"]) == (["T1-1", "T1-2"], "400.00")
+
+
+def test_equal_payments_named_more_often_than_there_are(env):
+    spend(env)
+    spend(env, "m2")
+    assert refusal(ask(env, "Viaje A", True, [FLIGHT] * 3)) == (
+        "payments[2]", {"reason": "repeated"})
+    new(env, FLIGHT)
+    assert refusal(ask(env, payments=[FLIGHT] * 2)) == ("payments[1]", {"reason": "repeated"})
+    assert env.yes(ask(env, payments=[FLIGHT]))["costs"] == ["T1-2"]
 
 
 def test_several_payments_that_fit_are_asked_about(env):
@@ -223,9 +266,9 @@ def test_an_exchange_needs_a_part_of_the_owner(env):
     exchange(env)  # C4
     with env.repo.tx() as c:
         reverse(env.repo, c, WS, "C3", "error", env.q, env.now)
-    for ref in ("C1", "C2", "C3", "C99", "nada"):
+    for ref, reason in (("C1", "no_own_part"), ("C2", "no_own_part"), ("C3", "not_found")):
         assert refusal(ask(env, "Viaje A", True, None, ["C4", ref])) == (
-            "exchanges[1]", {"reason": "no_own_part"}), ref
+            "exchanges[1]", {"reason": reason}), ref
     helped = ReceivablesService(env.base, env.authz, WS, clock=lambda: NOW,
                                 default_help="Familiar B")
     assert refusal(ask(env, "Viaje A", True, None, ["C4"], svc=helped)) == (
@@ -403,6 +446,36 @@ def test_a_gone_cost_has_no_figures(env):
         None, None, None, None, "gone"]
 
 
+def test_a_cost_without_a_rate_is_told(env):
+    env.base.add_account(make_account(aid="acc-ves", currency="VES", institution="Banco Uno"))
+    spend(env)
+    spend(env, "v1", 500000, acc="acc-ves", cur="VES")
+    new(env, FLIGHT, {**FLIGHT, "amount": "5000", "word": "Comida"})
+    [trip] = read(env, "T1")
+    assert (trip["total_eur"], trip["cost_count"], trip["missing"]) == ("200.00", 2, [
+        {"ref": "T1-2", "word": "Comida", "reason": "no_rate", "amount": "5000.00",
+         "currency": "VES", "exchange_ref": None}])
+    assert trip["costs"][1] == {
+        "ref": "T1-2", "word": "Comida", "date": "2026-11-14", "amount": "5000.00",
+        "currency": "VES", "eur": None, "counts": False, "missing": "no_rate",
+        "exchange_ref": None}
+
+
+def test_a_cost_that_is_something_else_now_is_told(env):
+    spend(env)
+    spend(env, "m2", 9050, D15)
+    new(env, FLIGHT, HOTEL)
+    lend(env, "m1")
+    [trip] = read(env, "T1")
+    assert (trip["total_eur"], trip["cost_count"], trip["missing"]) == ("90.50", 2, [
+        {"ref": "T1-1", "word": "Vuelos", "reason": "not_own", "amount": "200.00",
+         "currency": "EUR", "exchange_ref": None}])
+    assert trip["costs"][0] == {
+        "ref": "T1-1", "word": "Vuelos", "date": "2026-11-14", "amount": "200.00",
+        "currency": "EUR", "eur": None, "counts": False, "missing": "not_own",
+        "exchange_ref": None}
+
+
 def test_an_unknown_trip_names_those_there_are(env):
     spend(env)
     new(env, FLIGHT)
@@ -457,4 +530,12 @@ def test_what_another_person_has_is_not_read(env):
 def test_the_commands_take_the_default_help_of_the_reads(tmp_path):
     settings = Settings(db_path=str(tmp_path / "f.sqlite"), workspace_id=WS, pepper=b"p" * 16,
                         default_help_person="Familiar B")
-    assert build_receivables_service(settings)._ctx().default_help == "Familiar B"
+    assert build_receivables_service(settings)._ctx("PSN-1").default_help == "Familiar B"
+
+
+def test_a_command_always_says_who_acts(env):
+    """Without the actor no account would be their own: a path that forgets it must fail."""
+    with pytest.raises(TypeError, match="actor"):
+        Ctx(env.repo, WS, env.q, NOW)
+    with pytest.raises(TypeError, match="actor"):
+        env.svc._ctx()
