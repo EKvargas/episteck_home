@@ -133,9 +133,9 @@ def find_payment(ctx: Ctx, conn, actor: str, payment: dict, sign: int,
     (``sign`` -1) or coming in (+1), within ``DAY_WINDOW`` of the date; ``account`` and
     ``text`` narrow it. Money that came in counts only once posted: when every match is still
     PENDING it is refused as such. So does money that went out with ``posted``. Several matches
-    are narrowed (``_narrow``); if several are left, it asks which one. ``taken`` holds the root
-    ids that the same proposal already names: they are not looked at, so equal requests find
-    different movements."""
+    are narrowed (``_narrow``); if several are left, it asks which one. ``taken`` holds root ids
+    that are not looked at, such as those that the same proposal already names, so equal
+    requests find different movements."""
     from .proposals import (  # lazy: proposals imports pots, which imports this module
         Clarify, account_labels, accounts_named, known_keys, past_day, text,
     )

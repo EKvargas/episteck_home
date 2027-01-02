@@ -1,6 +1,7 @@
 """Trips in the chat: marking costs, undoing them and reading the total (synthetic data only)."""
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -287,6 +288,74 @@ def test_a_payment_that_waits_beside_one_that_posted_over_its_own_row(env):
     holds(env, "a0")
     assert refusal(ask(env, "Viaje A", True, [FLIGHT] * 2)) == ("payments[1]", WAITS)
     assert new(env, FLIGHT)["total_eur"] == "200.00" and marked_rows(env) == ["a1"]
+
+
+# --- the payment of the named day waits, and one like it posted on another day ---------------
+FLIGHT_15 = {**FLIGHT, "date": "2026-11-15"}
+
+
+@pytest.mark.parametrize("held", ["a1", "z1"])  # before and after the posted ids
+def test_a_payment_that_waits_is_never_taken_for_one_of_another_day(env, held):
+    sync(env, row("n1", -20000, D14))
+    sync(env, row(held, -20000, D15, status=PENDING))
+    assert refusal(ask(env, "Viaje A", True, [FLIGHT_15])) == ("payments[0]", WAITS)
+    assert refusal(ask(env, "Viaje A", True, [FLIGHT, FLIGHT_15])) == ("payments[1]", WAITS)
+
+
+@pytest.mark.parametrize("held", ["a1", "z1"])
+def test_a_payment_that_waits_is_not_in_the_trip_of_another_one(env, held):
+    sync(env, row("n1", -20000, D14))
+    new(env, FLIGHT)
+    sync(env, row(held, -20000, D15, status=PENDING))
+    assert refusal(ask(env, payments=[FLIGHT_15])) == ("payments[0]", WAITS)
+
+
+@pytest.mark.parametrize("held", ["a1", "z1"])
+def test_a_payment_that_waits_between_two_that_posted(env, held):
+    """It is no question between the other two; once it posts, over its own row, it is found."""
+    sync(env, row("n1", -20000, D14), row("n2", -20000, D16))
+    sync(env, row(held, -20000, D15, status=PENDING))
+    assert refusal(ask(env, "Viaje A", True, [FLIGHT_15])) == ("payments[0]", WAITS)
+    sync(env, row("n3", -20000, D15))
+    assert len(env.base.current_movements(WS, "acc-eur")) == 3
+    new(env, FLIGHT_15)
+    assert marked_rows(env) == [held]
+
+
+def test_a_posted_payment_answers_for_the_one_that_waited_nearest_to_its_day(env):
+    """Two that wait on different days: the one that has not posted is still told apart."""
+    sync(env, row("a1", -20000, D14, status=PENDING), row("a2", -20000, D15, status=PENDING))
+    sync(env, row("a3", -20000, D15))
+    assert refusal(ask(env, "Viaje A", True, [FLIGHT])) == ("payments[0]", WAITS)
+    new(env, FLIGHT_15)
+    assert marked_rows(env) == ["a3"]
+
+
+def test_a_payment_that_waits_with_another_text_hides_nothing(env):
+    sync(env, row("n1", -20000, D14))
+    sync(env, replace(row("h1", -20000, D15, status=PENDING), remittance="hotel"))
+    for said in ({}, {"text": "hotel"}):
+        assert refusal(ask(env, "Viaje A", True, [{**FLIGHT_15, **said}])) == ("payments[0]", WAITS)
+    new(env, {**FLIGHT_15, "text": "card"})
+    assert marked_rows(env) == ["n1"]
+
+
+def test_a_payment_that_waits_in_another_account_hides_nothing(env):
+    env.base.add_account(make_account(aid="acc-eur-2", currency="EUR"))
+    sync(env, row("h1", -20000, D15, status=PENDING))
+    env.base.ingest_movements(WS, "acc-eur-2", [row("n1", -20000, D14, acc="acc-eur-2")])
+    for said in ({}, {"account": "Banco Uno"}):
+        assert refusal(ask(env, "Viaje A", True, [{**FLIGHT_15, **said}])) == ("payments[0]", WAITS)
+    new(env, {**FLIGHT_15, "account": "Bank"})
+    assert marked_rows(env) == ["n1"]
+
+
+@pytest.mark.parametrize("day", ["2026-11-13", "2026-11-15"])
+def test_a_payment_that_posted_beside_the_named_day_is_still_found(env, day):
+    """Nothing waits on the day the owner names: the days around it count, as before."""
+    sync(env, row("n1", -20000, D14))
+    new(env, {**FLIGHT, "date": day})
+    assert marked_rows(env) == ["n1"]
 
 
 def test_a_payment_that_is_something_else_is_refused_with_what_it_is(env):

@@ -7,7 +7,8 @@ Same rules as ``proposals``. ``free_name``, ``own_payment`` and ``own_part`` are
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
+from datetime import date
 
 from ..domain import Movement, MovementStatus
 from ..money import format_minor
@@ -21,7 +22,7 @@ from .household_proposals import payment_echo
 from .ledger import ValidationError
 from .links import DAY_WINDOW, find_payment, own_accounts
 from .model import Exchange
-from .proposals import Clarify, Proposal, text
+from .proposals import Clarify, Proposal, past_day, text
 from .text import normalize_alias
 from .trips import find_trip
 
@@ -94,13 +95,55 @@ def _existing(ctx: Ctx, conn, said: str) -> Trip:
     return trip
 
 
+def _around(ctx: Ctx, conn, accounts: Sequence[str], on: date) -> list[Movement]:
+    """The current movements of these accounts near that day, as they came in."""
+    rows = ctx.repo.current_movements_between(conn, ctx.ws, accounts, on - DAY_WINDOW,
+                                              on + DAY_WINDOW)
+    return [mv for _rowid, mv in sorted(rows, key=lambda row: row[0])]
+
+
+def _waiting(rows: Sequence[Movement]) -> list[Movement]:
+    """Those of ``_around`` that have not posted yet. Several of one amount that wait at a time
+    post beside their PENDING rows, which stay (``ingest_movements``): a posted row that came
+    later and replaced none answers for one of them, that of the nearest day."""
+    waiting: list[Movement] = []
+    for mv in rows:
+        if mv.status is not MovementStatus.BOOKED:
+            waiting.append(mv)
+        elif mv.supersedes_id is None:
+            same = [w for w in waiting
+                    if (w.account_id, w.amount_minor) == (mv.account_id, mv.amount_minor)]
+            if same:
+                waiting.remove(min(same, key=lambda w: abs(movement_day(w) - movement_day(mv))))
+    return waiting
+
+
+def _described(ctx: Ctx, conn, said: dict) -> str:
+    """The posted payment that ``said`` describes: one of the day it names, else one near it.
+    While one of that day waits, and no other of that day has posted, it is refused as
+    ``pending``: the same amount of another day is never taken for it."""
+    on = past_day(ctx, said.get("date"), "payment.date")
+    if on is not None:
+        rows = _around(ctx, conn, [a.id for a in own_accounts(
+            ctx.repo.base.list_accounts(ctx.ws), ctx.actor)], on)
+        waiting = _waiting(rows)
+        others = [ctx.repo.movement_root(conn, mv.id) for mv in rows if movement_day(mv) != on
+                  or (mv.status is not MovementStatus.BOOKED and mv not in waiting)]
+        try:
+            return find_payment(ctx, conn, ctx.actor, said, -1, others, posted=True)
+        except ValidationError as exc:
+            if exc.detail.get("reason") != "not_found":
+                raise
+    return find_payment(ctx, conn, ctx.actor, said, -1, posted=True)
+
+
 def _equal_payments(ctx: Ctx, conn, said: dict) -> Iterator[str]:
     """The posted payment that ``said`` describes, then those that read the same (two equal
     tickets). Never one that reads otherwise, such as the same amount of the day after."""
     def shown(root: str) -> dict:
         return payment_echo(ctx, ctx.repo.movement_current(conn, ctx.ws, root))
 
-    first = root = find_payment(ctx, conn, ctx.actor, said, -1, posted=True)
+    first = root = _described(ctx, conn, said)
     passed: list[str] = []
     while True:
         yield root
@@ -114,21 +157,10 @@ def _equal_payments(ctx: Ctx, conn, said: dict) -> Iterator[str]:
 
 
 def _another_waits(ctx: Ctx, conn, root: str) -> bool:
-    """Whether a payment of the same amount as ``root`` has not posted yet. Several that wait
-    at a time post beside their PENDING rows, which stay (``ingest_movements``): a posted row
-    that came later and replaced none answers for one of them."""
+    """Whether a payment of the same account and amount as ``root`` has not posted yet."""
     mv = ctx.repo.movement_current(conn, ctx.ws, root)
-    day, waiting = movement_day(mv), 0
-    for _rowid, other in sorted(ctx.repo.current_movements_between(
-            conn, ctx.ws, [mv.account_id], day - DAY_WINDOW, day + DAY_WINDOW),
-            key=lambda row: row[0]):  # as they came in
-        if other.amount_minor != mv.amount_minor:
-            continue
-        if other.status is not MovementStatus.BOOKED:
-            waiting += 1
-        elif waiting and other.supersedes_id is None:
-            waiting -= 1
-    return waiting > 0
+    return any(w.amount_minor == mv.amount_minor for w in _waiting(
+        _around(ctx, conn, [mv.account_id], movement_day(mv))))
 
 
 def _find(ctx: Ctx, conn, said: dict, taken: list[str]) -> str:

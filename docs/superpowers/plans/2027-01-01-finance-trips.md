@@ -89,7 +89,7 @@
 Rules the proposal follows:
 - At least one cost, at most 20 in one call; unknown keys are refused as in `Payment`.
 - An unknown trip without `new_trip` is refused with `{"reason": "unknown", "trips": [names]}`; `new_trip` with a name in use, with `{"reason": "exists"}`.
-- A payment is found with `links.find_payment(ctx, conn, actor, payment, -1, taken, posted=True)`. Not posted yet, and no equal one that is: `{"reason": "pending"}`. Its `payment_meaning` must be `Kind.OWN`; otherwise `{"reason": "not_own", "is": <the kind in lower case>}` plus its `ref` when there is one.
+- A payment is found with `links.find_payment(ctx, conn, actor, payment, -1, taken, posted=True)`. Not posted yet, and no equal one of the named day that is: `{"reason": "pending"}`, whatever posted on other days. Its `payment_meaning` must be `Kind.OWN`; otherwise `{"reason": "not_own", "is": <the kind in lower case>}` plus its `ref` when there is one.
 - An exchange must be live and have at least one owner line that counts as own; otherwise `{"reason": "no_own_part"}`.
 - Already in a trip: `{"reason": "in_trip", "ref": "T<n>-<k>"}`.
 - The payload holds ids and the shown amounts; "yes" checks them again and refuses with `changed()` when a payment posted with another amount, or when the owner's part of an exchange is another one.
