@@ -12,14 +12,14 @@ from collections.abc import Iterator
 from ..domain import Movement, MovementStatus
 from ..money import format_minor
 from ..movements.help import help_items, own_usd
-from ..movements.model import Kind
+from ..movements.model import Kind, movement_day
 from ..movements.trips import payment_meaning
 from ..store.household_repo import HouseholdRepository
 from .commands import Ctx
 from .household_model import EXCHANGE_WORD, Trip, TripCostKind
 from .household_proposals import payment_echo
 from .ledger import ValidationError
-from .links import find_payment, own_accounts
+from .links import DAY_WINDOW, find_payment, own_accounts
 from .model import Exchange
 from .proposals import Clarify, Proposal, text
 from .text import normalize_alias
@@ -95,27 +95,46 @@ def _existing(ctx: Ctx, conn, said: str) -> Trip:
 
 
 def _equal_payments(ctx: Ctx, conn, said: dict) -> Iterator[str]:
-    """The payment that ``said`` describes, then those that read the same (two equal tickets).
-    Never one that reads otherwise, such as the same amount of the day after."""
+    """The posted payment that ``said`` describes, then those that read the same (two equal
+    tickets). Never one that reads otherwise, such as the same amount of the day after."""
     def shown(root: str) -> dict:
         return payment_echo(ctx, ctx.repo.movement_current(conn, ctx.ws, root))
 
-    first = root = find_payment(ctx, conn, ctx.actor, said, -1)
+    first = root = find_payment(ctx, conn, ctx.actor, said, -1, posted=True)
     passed: list[str] = []
     while True:
         yield root
         passed.append(root)
         try:
-            root = find_payment(ctx, conn, ctx.actor, said, -1, passed)
+            root = find_payment(ctx, conn, ctx.actor, said, -1, passed, posted=True)
         except (ValidationError, Clarify):  # none is left, or only others
             return
         if shown(root) != shown(first):
             return
 
 
+def _another_waits(ctx: Ctx, conn, root: str) -> bool:
+    """Whether a payment of the same amount as ``root`` has not posted yet. Several that wait
+    at a time post beside their PENDING rows, which stay (``ingest_movements``): a posted row
+    that came later and replaced none answers for one of them."""
+    mv = ctx.repo.movement_current(conn, ctx.ws, root)
+    day, waiting = movement_day(mv), 0
+    for _rowid, other in sorted(ctx.repo.current_movements_between(
+            conn, ctx.ws, [mv.account_id], day - DAY_WINDOW, day + DAY_WINDOW),
+            key=lambda row: row[0]):  # as they came in
+        if other.amount_minor != mv.amount_minor:
+            continue
+        if other.status is not MovementStatus.BOOKED:
+            waiting += 1
+        elif waiting and other.supersedes_id is None:
+            waiting -= 1
+    return waiting > 0
+
+
 def _find(ctx: Ctx, conn, said: dict, taken: list[str]) -> str:
     """The first of the equal payments that no trip has and this call has not named yet
-    (``taken``). Refused when none is left: the call names one twice, or a trip has them all."""
+    (``taken``). Refused when none is left: the other one has not posted, the call names one
+    twice, or a trip has them all."""
     household, marked = HouseholdRepository(ctx.repo), []
     for root in _equal_payments(ctx, conn, said):
         held = household.trip_cost_ref(conn, ctx.ws, TripCostKind.PAYMENT, root)
@@ -123,7 +142,8 @@ def _find(ctx: Ctx, conn, said: dict, taken: list[str]) -> str:
             return root
         marked.append(held)
     if None in marked:  # in no trip, so this call named it
-        raise ValidationError("payment", {"reason": "repeated"})
+        waits = _another_waits(ctx, conn, root)
+        raise ValidationError("payment", {"reason": "pending" if waits else "repeated"})
     raise ValidationError("payment", {"reason": "in_trip", "ref": marked[0]})
 
 

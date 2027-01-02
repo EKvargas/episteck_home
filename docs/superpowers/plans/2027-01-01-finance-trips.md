@@ -52,7 +52,7 @@
   - `payment_meaning(rx, conn, ws, visible, root, today, *, description_rules, default_help) -> tuple[Movement, Interpretation] | None`: loads the calendar month of the payment's day, as the spending figures do.
   - `trip_views(rx, conn, ws, visible, today, book, *, description_rules, default_help, loads=None) -> list[TripView]`; `loads` is a mapping `Period -> load_movements(...)` the caller already has, so the page does not load a month twice.
   - Frozen `TripView(trip, costs, total_eur_minor, unvalued)` and `CostView(cost, ref, day, currency, amount_minor, eur_minor, counts, missing, exchange_ref)`; `missing` is `None`, `"unpaid"` (exchange without a posted payment), `"not_own"` (the payment means something else now, or the exchange has no own line left), `"gone"` (undone, or not visible) or `"no_rate"`.
-  - Order of trips: last counted day, newest first (`created_at` when nothing counts yet), then number, newest first.
+  - Order of trips: the newest day of its counted costs; without one, the newest day of any of its costs; without a day at all, `created_at`. The newest first, then the highest number.
 
 - [ ] **Step 1: Write the failing tests** in `tests/test_trips.py`, with the `env` helpers of `tests/support.py` as `test_movement_links.py` and `test_dashboard_spending.py` use them. One test per line:
   - `test_a_payment_and_an_exchange_make_one_total`: an own EUR payment of 20000 and the owner's unnoted EUR part of a paid exchange add up in `total_eur_minor`.
@@ -89,7 +89,7 @@
 Rules the proposal follows:
 - At least one cost, at most 20 in one call; unknown keys are refused as in `Payment`.
 - An unknown trip without `new_trip` is refused with `{"reason": "unknown", "trips": [names]}`; `new_trip` with a name in use, with `{"reason": "exists"}`.
-- A payment is found with `links.find_payment(ctx, conn, actor, payment, -1, taken)`. Not posted yet: `{"reason": "pending"}`. Its `payment_meaning` must be `Kind.OWN`; otherwise `{"reason": "not_own", "is": <the kind in lower case>}` plus its `ref` when there is one.
+- A payment is found with `links.find_payment(ctx, conn, actor, payment, -1, taken, posted=True)`. Not posted yet, and no equal one that is: `{"reason": "pending"}`. Its `payment_meaning` must be `Kind.OWN`; otherwise `{"reason": "not_own", "is": <the kind in lower case>}` plus its `ref` when there is one.
 - An exchange must be live and have at least one owner line that counts as own; otherwise `{"reason": "no_own_part"}`.
 - Already in a trip: `{"reason": "in_trip", "ref": "T<n>-<k>"}`.
 - The payload holds ids and the shown amounts; "yes" checks them again and refuses with `changed()` when a payment posted with another amount, or when the owner's part of an exchange is another one.

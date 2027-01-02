@@ -378,9 +378,19 @@ def test_trip_facts_are_immutable(env):
 def test_trips_come_newest_first(env):
     mark(env, spend(env, "m1", day=D16), spend(env, "m2", day=D13))
     mark(env, spend(env, "m3", day=D14))
-    mark(env, bolivares(exchange(env)))  # nothing counts yet: the day it was created (D20)
+    mark(env, bolivares(exchange(env)))  # nothing counts yet: the day of its delivery (D13)
     mark(env, spend(env, "m4", day=D14))
-    assert [view.trip.number for view in views(env)] == [3, 1, 4, 2]
+    assert [view.trip.number for view in views(env)] == [1, 4, 2, 3]
+    mark(env, bolivares(exchange(env, day=D15)))
+    assert [view.trip.number for view in views(env)] == [1, 5, 4, 2, 3]
+    undo(env, "T3-1")  # no day at all: the one it was created (D20)
+    assert [view.trip.number for view in views(env)] == [3, 1, 5, 4, 2]
+
+
+def test_a_cost_that_does_not_count_never_dates_a_trip_that_has_one(env):
+    mark(env, spend(env, "m1", day=D13), bolivares(exchange(env, day=D16)))
+    mark(env, spend(env, "m2", day=D14))
+    assert [view.trip.number for view in views(env)] == [2, 1]
 
 
 def test_the_meaning_of_a_payment_is_that_of_its_month(env):

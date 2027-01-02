@@ -125,16 +125,17 @@ def own_accounts(accounts: Sequence[Account], actor: str) -> list[Account]:
 
 
 def find_payment(ctx: Ctx, conn, actor: str, payment: dict, sign: int,
-                 taken: Sequence[str] = ()) -> str:
+                 taken: Sequence[str] = (), *, posted: bool = False) -> str:
     """The root id of the one bank movement the owner describes, still free to be tied.
 
     ``payment`` is ``{"date", "amount", "account"?, "text"?}``. It looks only in
     ``own_accounts``, for the exact amount in the account's currency going out
     (``sign`` -1) or coming in (+1), within ``DAY_WINDOW`` of the date; ``account`` and
     ``text`` narrow it. Money that came in counts only once posted: when every match is still
-    PENDING it is refused as such. Several matches are narrowed (``_narrow``); if several are
-    left, it asks which one. ``taken`` holds the root ids that the same proposal already names: they
-    are not looked at, so equal requests find different movements."""
+    PENDING it is refused as such. So does money that went out with ``posted``. Several matches
+    are narrowed (``_narrow``); if several are left, it asks which one. ``taken`` holds the root
+    ids that the same proposal already names: they are not looked at, so equal requests find
+    different movements."""
     from .proposals import (  # lazy: proposals imports pots, which imports this module
         Clarify, account_labels, accounts_named, known_keys, past_day, text,
     )
@@ -164,7 +165,8 @@ def find_payment(ctx: Ctx, conn, actor: str, payment: dict, sign: int,
                  or matches(words, mv.counterparty_name, mv.remittance)]
     if not found:
         raise ValidationError("payment", {"reason": "not_found"})
-    found = [mv for mv in found if not _awaits_posting(mv)]
+    found = [mv for mv in found if not (
+        _awaits_posting(mv) or (posted and mv.status is not MovementStatus.BOOKED))]
     if not found:
         raise ValidationError("payment", {"reason": "pending"})
     found = _narrow(ctx.repo, conn, found, on, said)

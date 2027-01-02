@@ -21,6 +21,7 @@ from app.receivables.other_debts import record_debt
 from app.receivables.pots import keep_exchange
 from app.receivables.service import ReceivablesService
 from app.service import AccessDenied
+from app.store.household_repo import HouseholdRepository
 from tests.support import FakeAuthorizer, SpyRepo, count_rows, make_account
 from tests.test_dashboard_spending import FAMILY_IBAN, NOVEMBER, TODAY, Env
 from tests.test_receivables_service import DELEG, D14, D15, NOW, PARTNER_IBAN, WS, no_ids
@@ -218,6 +219,74 @@ def test_several_payments_that_fit_are_asked_about(env):
 def test_a_payment_not_posted_yet_is_refused(env):
     spend(env, status=PENDING)
     assert refusal(ask(env, "Viaje A", True, [FLIGHT])) == ("payments[0]", {"reason": "pending"})
+
+
+# --- equal payments that post beside their PENDING rows (``ingest_movements``) ---------------
+WAITS = {"reason": "pending"}
+HOLDS = [("a1", "a2"), ("b1", "b2"), ("a1", "b2")]  # before, after and between the posted ids
+
+
+def sync(env, *rows):
+    env.base.ingest_movements(WS, "acc-eur", list(rows))
+
+
+def holds(env, *mids):
+    sync(env, *(row(mid, -20000, status=PENDING) for mid in mids))
+
+
+def marked_rows(env):
+    with env.repo.read() as c:
+        return [cost.target_id for cost in HouseholdRepository(env.repo).trip_costs(
+            c, HouseholdRepository(env.repo).trip_by_ref(c, WS, "T1").id)]
+
+
+@pytest.mark.parametrize("days", [(D14, D14), (D14, D15), (D15, D16)])
+@pytest.mark.parametrize("held", HOLDS)
+def test_equal_payments_can_be_marked_once_they_post(env, held, days):
+    """Two that wait at a time are linked to no posted row: both stay current for good."""
+    holds(env, *held)
+    assert refusal(ask(env, "Viaje A", True, [FLIGHT])) == ("payments[0]", WAITS)
+    sync(env, *(row(mid, -20000, day) for mid, day in zip(("a3", "a4"), days)))
+    assert len(env.base.current_movements(WS, "acc-eur")) == 4
+    flights = [{**FLIGHT, "date": day.isoformat()} for day in days]
+    done = new(env, *flights)
+    assert (done["total_eur"], done["missing"]) == ("400.00", [])
+    assert sorted(marked_rows(env)) == ["a3", "a4"]
+    assert refusal(ask(env, payments=flights[:1])) == (
+        "payments[0]", {"reason": "in_trip", "ref": "T1-1"})
+
+
+@pytest.mark.parametrize("held", HOLDS)
+def test_equal_payments_that_posted_on_other_days_are_asked_about(env, held):
+    """The day of the purchase is that of the PENDING rows, which hide nothing."""
+    holds(env, *held)
+    sync(env, row("a3", -20000, D15), row("a4", -20000, D16))
+    out = ask(env, "Viaje A", True, [FLIGHT])
+    assert (out["error"], out["field"]) == ("clarification_needed", "payments[0]")
+    assert [line[:10] for line in out["candidates"]] == ["2026-11-15", "2026-11-16"]
+
+
+@pytest.mark.parametrize("held", HOLDS)
+def test_of_two_equal_payments_the_posted_one_is_marked(env, held):
+    """The second one still waits: named with the first one, it is that and not a repeat."""
+    holds(env, *held)
+    sync(env, row("a3", -20000))
+    assert refusal(ask(env, "Viaje A", True, [FLIGHT, FLIGHT])) == ("payments[1]", WAITS)
+    assert new(env, FLIGHT)["total_eur"] == "200.00" and marked_rows(env) == ["a3"]
+    sync(env, row("a4", -20000, D15))
+    assert refusal(ask(env, "Viaje B", True, [{**FLIGHT, "date": "2026-11-15"}] * 2)) == (
+        "payments[1]", {"reason": "repeated"})  # both posted, whatever their old rows say
+
+
+def test_a_payment_that_waits_beside_one_that_posted_over_its_own_row(env):
+    holds(env, "a1")
+    sync(env, row("a2", -20000))
+    assert len(env.base.current_movements(WS, "acc-eur")) == 1
+    assert refusal(ask(env, "Viaje A", True, [FLIGHT] * 2)) == (
+        "payments[1]", {"reason": "repeated"})
+    holds(env, "a0")
+    assert refusal(ask(env, "Viaje A", True, [FLIGHT] * 2)) == ("payments[1]", WAITS)
+    assert new(env, FLIGHT)["total_eur"] == "200.00" and marked_rows(env) == ["a1"]
 
 
 def test_a_payment_that_is_something_else_is_refused_with_what_it_is(env):

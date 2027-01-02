@@ -94,7 +94,7 @@ def trip_views(rx: ReceivablesRepository, conn, ws: str, visible: Sequence[domai
                today: date, book: RateBook, *, description_rules: bool,
                default_help: str | None,
                loads: Mapping[Period, tuple] | None = None) -> list[TripView]:
-    """Every live trip with its live costs, the one with the newest counted cost first.
+    """Every live trip with its live costs, the newest first (``_newest``).
     ``loads`` are the months the caller has already loaded for the same accounts."""
     household = HouseholdRepository(rx)
     trips = household.live_trips(conn, ws)
@@ -125,8 +125,11 @@ def trip_views(rx: ReceivablesRepository, conn, ws: str, visible: Sequence[domai
 
 
 def _newest(view: TripView) -> tuple[date, int]:
-    return (max((c.day for c in view.costs if c.counts), default=view.trip.created_at.date()),
-            view.trip.number)
+    """By the newest day of its counted costs. Without one, of any of its costs, so that it does
+    not go before a trip that came later; without a day at all, the one it was created."""
+    days = ([c.day for c in view.costs if c.counts]
+            or [c.day for c in view.costs if c.day is not None])
+    return max(days, default=view.trip.created_at.date()), view.trip.number
 
 
 def _gone(cost: TripCost, ref: str, exchange_ref: str | None = None) -> CostView:
