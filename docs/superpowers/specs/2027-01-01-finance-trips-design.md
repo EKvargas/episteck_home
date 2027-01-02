@@ -42,8 +42,10 @@ of an exchange counted as a trip cost; a cost counted in two trips.
 
 - **Chat:** one tool to mark costs (several at once; creates the trip when asked) and one read
   for a trip's total and costs.
-- **Page:** a card "Viajes" in the tab Gastos, under "Lo que gastaste": the latest trip with its
-  total and its costs grouped by word; older trips as one line each. No trip, no card.
+- **Page:** a card "Viajes" in the tab Gastos: the latest trip with its total and its costs grouped
+  by word; older trips as one line each. No trip, no card. Three buttons on top of the tab,
+  "Meses", "Viajes" and "Familia", show one card at a time, so there is little to scroll (owner's
+  choice, 2027-01-02; before, the cards stood one under the other).
 - `GET /dashboard` gains `trips`. The Hub accepts an answer without it, so Finance goes first.
 
 ## Left to the builder
