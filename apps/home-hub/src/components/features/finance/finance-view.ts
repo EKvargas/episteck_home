@@ -11,6 +11,7 @@ import type { Point } from './chart-geometry.ts';
 export type FinanceTab = 'resumen' | 'deudas' | 'potes' | 'gastos' | 'cuentas';
 export type Period = 'this' | 'previous' | 'three';
 export type Range = 'month' | 'all';
+export type SpendingCard = 'months' | 'trips' | 'family';
 /** A small line; `caution` gives it the caution colour. The words say the same without it. */
 export interface Line { text: string; caution: boolean }
 
@@ -309,6 +310,18 @@ export function paceLines(current: SpendingMonth, previous: SpendingMonth | null
     return places.map((day) => byDay.get(day) ?? null);
   };
   return { days: places.map((day) => `Día ${day}`), current: line(current), previous: previous && line(previous) };
+}
+
+const SPENDING_CARDS: { id: SpendingCard; label: string }[] = [
+  { id: 'months', label: 'Meses' },
+  { id: 'trips', label: 'Viajes' },
+  { id: 'family', label: 'Familia' },
+];
+
+/** The cards of Gastos that have something to show. The tab shows one at a time. */
+export function spendingCards({ trips, helpYear }: Pick<FinanceDashboard, 'trips' | 'helpYear'>) {
+  const filled: Record<SpendingCard, boolean> = { months: true, trips: trips.length > 0, family: helpYear.people.length > 0 };
+  return SPENDING_CARDS.filter(({ id }) => filled[id]);
 }
 
 // ---- trips

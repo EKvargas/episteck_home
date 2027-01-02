@@ -36,15 +36,20 @@ export const emptyDashboard = () => ({
 
 const tripGroup = (word, eur_minor, over = {}) => ({ word, eur_minor, count: 1, exchange: false, day: '2026-11-10', ...over });
 const trip = (number, name, groups, missing = []) => ({
-  ref: `T${number}`, name, total_eur_minor: groups.reduce((sum, { eur_minor }) => sum + eur_minor, 0), groups, missing, unvalued: [],
+  ref: `T${number}`, name, total_eur_minor: groups.reduce((sum, { eur_minor }) => sum + eur_minor, 0), groups, missing,
+  unvalued: [...new Set(missing.filter(({ reason }) => reason === 'no_rate').map(({ currency }) => currency))],
 });
 
-/** The full one with two trips. An exchange of the newer one is not paid yet; the older one has lost a payment. */
+/** The full one with two trips. Three costs are not in the newer one, each for its own reason, and one is not in the older one. */
 export function tripsDashboard() {
   const body = fullDashboard();
   body.trips = [
     trip(2, 'Viaje A', [tripGroup('Vuelos', 40000), tripGroup('Bolívares', 22000, { count: 3, exchange: true, day: null })],
-      [{ word: 'Bolívares', reason: 'unpaid', exchange_ref: 'C9', currency: 'USD', amount_minor: 15000 }]),
+      [
+        { word: 'Bolívares', reason: 'unpaid', exchange_ref: 'C9', currency: 'USD', amount_minor: 15000 },
+        { word: 'Comida', reason: 'not_own', exchange_ref: null, currency: 'EUR', amount_minor: 3000 },
+        { word: 'Regalos', reason: 'no_rate', exchange_ref: null, currency: 'VES', amount_minor: 500000 },
+      ]),
     trip(1, 'Viaje B', [tripGroup('Hotel', 31000)],
       [{ word: 'Taxi', reason: 'not_own', exchange_ref: null, currency: 'EUR', amount_minor: 2000 }]),
   ];

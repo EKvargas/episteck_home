@@ -46,6 +46,8 @@ createServer((request, response) => {
     case 'fin-ahead': return json(200, aheadDashboard());
     case 'fin-trips': return json(200, tripsDashboard());
     case 'fin-trips-long': return json(200, longTripsDashboard());
+    case 'fin-no-trips': return json(200, { ...fullDashboard(), trips: [] });
+    case 'fin-no-help': return json(200, { ...emptyDashboard(), trips: tripsDashboard().trips });
     case 'fin-bad': return json(200, badDashboard());
     case 'fin-denied': return json(403, { detail: 'ACCESS_DENIED' });
     case 'fin-down': return json(503, { detail: 'SERVICE_UNAVAILABLE' });

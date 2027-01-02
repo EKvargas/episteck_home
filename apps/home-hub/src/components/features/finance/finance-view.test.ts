@@ -9,7 +9,7 @@ import {
 import {
   accountState, barShares, connectionsFirst, debtLine, debtSums, firstLabelAt, hasModifier, helpAmounts, helpShares, inAccountsText,
   largestFirst, moveLine, noneOwed, noPotsText, ownAndMarket, paceLines, parseTab, peopleText, periodView, potCards, potsNote, potSums,
-  shortText, staleRateText, trendRange, tripMissingText, tripRows, unvaluedText, updatedText, wholeEuros,
+  shortText, spendingCards, staleRateText, trendRange, tripMissingText, tripRows, unvaluedText, updatedText, wholeEuros,
 } from './finance-view.ts';
 
 const NB = '\u00a0';
@@ -409,6 +409,16 @@ test('helpShares: help without a value in euros has no bar', () => {
   ];
   assert.deepEqual(helpShares(people), [100, null]);
   assert.deepEqual(helpShares([people[1]]), [null]);
+});
+
+test('spendingCards: the months always, trips and family only with something to show', () => {
+  const { trips, helpYear } = full();
+  const nobody = { ...helpYear, people: [] };
+  const names = (data: Parameters<typeof spendingCards>[0]) => spendingCards(data).map(({ label }) => label);
+  assert.deepEqual(names({ trips, helpYear }), ['Meses', 'Viajes', 'Familia']);
+  assert.deepEqual(names({ trips: [], helpYear }), ['Meses', 'Familia']);
+  assert.deepEqual(names({ trips, helpYear: nobody }), ['Meses', 'Viajes']);
+  assert.deepEqual(names({ trips: [], helpYear: nobody }), ['Meses']);
 });
 
 const tripGroup = (word: string, eurMinor: number, over: Partial<TripGroup> = {}): TripGroup =>

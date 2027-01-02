@@ -28,11 +28,7 @@ export function Trips({ trips }: { trips: Trip[] }) {
           ))}
         </ul>
       )}
-      {newest.missing.length > 0 && (
-        <div>
-          {newest.missing.map((cost, i) => <p key={i} className={`${styles.muted} ${styles.ownWords}`}>{tripMissingText(cost)}</p>)}
-        </div>
-      )}
+      {newest.missing.map((cost, i) => <p key={i} className={`${styles.muted} ${styles.ownWords}`}>{tripMissingText(cost)}</p>)}
       {older.length > 0 && (
         <ul className={styles.rows}>
           {older.map((trip) => (

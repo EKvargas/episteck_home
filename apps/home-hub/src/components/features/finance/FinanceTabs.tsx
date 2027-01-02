@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAppContext } from '@/components/providers/AppProvider';
 import type { FinanceDashboard } from '@/integration/finance/finance-contract';
@@ -9,7 +9,7 @@ import { FinanceHeader } from './FinanceStates';
 import { PotsTab } from './PotsTab';
 import { SpendingTab } from './SpendingTab';
 import { SummaryTab } from './SummaryTab';
-import { FINANCE_TABS, hasModifier, parseTab, updatedText, type FinanceTab } from './finance-view';
+import { FINANCE_TABS, hasModifier, parseTab, updatedText, type FinanceTab, type SpendingCard } from './finance-view';
 import styles from './finance.module.css';
 
 const neverChanges = () => () => {};
@@ -39,6 +39,7 @@ export function FinanceTabs({ data, initialTab, updatedAt }: {
   // The server does not know the reader's time zone, so the time appears once the page runs in the browser.
   const timeZone = useSyncExternalStore(neverChanges, readerTimeZone, () => null);
   const buttons = useRef(new Map<FinanceTab, HTMLButtonElement>());
+  const [spendingCard, setSpendingCard] = useState<SpendingCard>('months');
 
   const openTab = (tab: FinanceTab) => {
     if (tab !== open) {
@@ -48,6 +49,12 @@ export function FinanceTabs({ data, initialTab, updatedAt }: {
     }
     // Also from a card of the summary, which is about to be hidden.
     buttons.current.get(tab)?.focus();
+  };
+
+  const openFromSummary = (tab: FinanceTab) => {
+    // The summary speaks of the month, and another card may have been left open there.
+    if (tab === 'gastos') setSpendingCard('months');
+    openTab(tab);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -61,10 +68,15 @@ export function FinanceTabs({ data, initialTab, updatedAt }: {
   };
 
   const panels: Record<FinanceTab, ReactNode> = {
-    resumen: <SummaryTab data={data} openTab={openTab} />,
+    resumen: <SummaryTab data={data} openTab={openFromSummary} />,
     deudas: <DebtsTab debts={data.debts} rates={data.rates} today={data.today} />,
     potes: <PotsTab pots={data.pots} have={data.have} />,
-    gastos: <SpendingTab spending={data.spending} trips={data.trips} helpYear={data.helpYear} today={data.today} />,
+    gastos: (
+      <SpendingTab
+        spending={data.spending} trips={data.trips} helpYear={data.helpYear} today={data.today}
+        chosen={spendingCard} onChoose={setSpendingCard}
+      />
+    ),
     cuentas: <AccountsTab have={data.have} history={data.history} today={data.today} />,
   };
 

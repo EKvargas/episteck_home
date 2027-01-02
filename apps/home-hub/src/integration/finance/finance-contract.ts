@@ -124,6 +124,7 @@ export interface Trip {
   /** The largest first. */
   groups: TripGroup[];
   missing: TripMissing[];
+  /** The currencies without a rate. Read for completeness: the sentences of `missing` already say it. */
   unvalued: string[];
 }
 

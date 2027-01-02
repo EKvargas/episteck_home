@@ -4,9 +4,11 @@ import type { FinanceDashboard, SpendingMonth } from '@/integration/finance/fina
 import { paceText } from '@/integration/finance/finance-copy';
 import { approx, monthName, shortDay } from '@/integration/finance/finance-format';
 import {
-  capitalized, helpAmounts, helpShares, paceLines, periodView, shortText, wholeEuros, type Period, type PeriodView,
+  capitalized, helpAmounts, helpShares, paceLines, periodView, shortText, spendingCards, wholeEuros, type Period, type PeriodView,
+  type SpendingCard,
 } from './finance-view';
 import { Legend, LineChart, type Series } from './LineChart';
+import { Pills } from './Pills';
 import { StackedBars } from './StackedBars';
 import { Trips } from './Trips';
 import styles from './finance.module.css';
@@ -85,38 +87,49 @@ function HelpThisYear({ year, from, people }: FinanceDashboard['helpYear']) {
   );
 }
 
-export function SpendingTab({ spending, trips, helpYear, today }: {
-  spending: FinanceDashboard['spending']; trips: FinanceDashboard['trips']; helpYear: FinanceDashboard['helpYear']; today: string;
+function Months({ spending, today, period, onPeriod }: {
+  spending: FinanceDashboard['spending']; today: string; period: Period; onPeriod: (period: Period) => void;
 }) {
-  const [period, setPeriod] = useState<Period>('this');
   const view = periodView(spending, period);
   const short = shortText(view);
   return (
-    <>
-      <section className={styles.card}>
-        <h2 className={styles.title}>Lo que gastaste</h2>
-        <div className={styles.pills} role="group" aria-label="Período">
-          {PERIODS.map(({ id, label }) => (
-            <button key={id} type="button" aria-pressed={id === period} onClick={() => setPeriod(id)}>{label}</button>
-          ))}
-        </div>
-        <div>
-          <p className={styles.figure}>{approx(view.totalEurMinor)}</p>
-          <p className={styles.muted}>
-            Entraron {wholeEuros(view.incomeEurMinor)}. Te quedaron {wholeEuros(view.netEurMinor)}.
-            {' '}Ayuda a la familia: {wholeEuros(view.helpEurMinor)}.
-          </p>
-        </div>
-        {period === 'three'
-          ? <ThreeMonths view={view} />
-          : <Pace key={period} month={view.months[0]} previous={view.previous} today={today} />}
-        {short !== null && <p className={styles.muted}>{short}</p>}
+    <section className={styles.card}>
+      <h2 className={styles.title}>Lo que gastaste</h2>
+      <Pills name="Período" options={PERIODS} chosen={period} onChoose={onPeriod} />
+      <div>
+        <p className={styles.figure}>{approx(view.totalEurMinor)}</p>
         <p className={styles.muted}>
-          Los cambios de la familia no cuentan como gasto. La tarjeta de crédito aparece como un solo pago al mes.
+          Entraron {wholeEuros(view.incomeEurMinor)}. Te quedaron {wholeEuros(view.netEurMinor)}.
+          {' '}Ayuda a la familia: {wholeEuros(view.helpEurMinor)}.
         </p>
-      </section>
-      <Trips trips={trips} />
-      {helpYear.people.length > 0 && <HelpThisYear {...helpYear} />}
+      </div>
+      {period === 'three'
+        ? <ThreeMonths view={view} />
+        : <Pace key={period} month={view.months[0]} previous={view.previous} today={today} />}
+      {short !== null && <p className={styles.muted}>{short}</p>}
+      <p className={styles.muted}>
+        Los cambios de la familia no cuentan como gasto. La tarjeta de crédito aparece como un solo pago al mes.
+      </p>
+    </section>
+  );
+}
+
+/** One card at a time, so that there is little to scroll. */
+export function SpendingTab({ spending, trips, helpYear, today, chosen, onChoose }: {
+  spending: FinanceDashboard['spending']; trips: FinanceDashboard['trips']; helpYear: FinanceDashboard['helpYear']; today: string;
+  chosen: SpendingCard; onChoose: (card: SpendingCard) => void;
+}) {
+  // Here and not in the card, which goes away while another one is open.
+  const [period, setPeriod] = useState<Period>('this');
+  const cards = spendingCards({ trips, helpYear });
+  // A newer answer may no longer have the chosen card.
+  const open = cards.some(({ id }) => id === chosen) ? chosen : 'months';
+  return (
+    <>
+      {cards.length > 1 && <Pills name="Qué ver" options={cards} chosen={open} onChoose={onChoose} />}
+      {open === 'months' && <Months spending={spending} today={today} period={period} onPeriod={setPeriod} />}
+      {open === 'trips' && <Trips trips={trips} />}
+      {open === 'family' && <HelpThisYear {...helpYear} />}
     </>
   );
 }
