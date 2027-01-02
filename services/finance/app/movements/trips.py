@@ -29,13 +29,13 @@ Meaning = tuple[domain.Movement, Interpretation]
 class CostView:
     cost: TripCost
     ref: str  # T<n>-<k>
-    day: date | None  # of the payment or the keep; the delivery of an exchange not paid yet
+    day: date | None  # of the payment or the keep; else the delivery of the exchange
     currency: str | None
-    amount_minor: int | None  # positive; in USD for an exchange not paid yet
+    amount_minor: int | None  # positive; in USD for an exchange without a posted payment
     eur_minor: int | None  # None unless it counts
     counts: bool  # it is in the trip's total
-    # why not: "unpaid" (an exchange), "not_own" (something else now, or a payment not posted
-    # yet), "gone" or "no_rate"
+    # why not: "unpaid" (no posted payment of the exchange, maybe one on its way), "not_own"
+    # (something else now, or a payment not posted yet), "gone" or "no_rate"
     missing: str | None
     exchange_ref: str | None  # C<n>
 

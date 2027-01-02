@@ -128,7 +128,7 @@ Rules the proposal follows:
 What the card shows (the owner approved this mock-up):
 - Title "Viajes"; the first trip's name with its total at the right (`approx`).
 - One row per group: the word, its EUR at the right, a small line ("10 nov" for one payment, "3 pagos" for several, "Tu parte de 3 cambios" for exchanges) and a bar in proportion to the largest.
-- One muted line per missing cost: for `unpaid`, "El cambio C9 (150 $) se suma cuando lo pagues."; for the others, "«Hotel» ya no cuenta: ahora es otra cosa." or "«Hotel» no se puede pasar a euros."
+- One muted line per missing cost: for `unpaid`, "El cambio C9 (150 $) se suma cuando el pago salga de tu cuenta."; for the others, "«Hotel» ya no cuenta: ahora es otra cosa." or "«Hotel» no se puede pasar a euros."
 - Older trips: one line each, name and total. No scrolling inside, no buttons.
 
 - [ ] **Step 1: Write the failing tests**: Finance block (grouping, order, missing, a month loaded once, an empty list without trips); contract (absent key, each malformed field, unknown reason); view helpers (small lines, singular and plural, bar shares, missing sentences); one e2e test for the card at phone width without horizontal scroll and one without trips where no card is drawn.

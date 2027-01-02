@@ -351,7 +351,10 @@ export function tripRows(groups: TripGroup[]): TripRow[] {
   }];
 }
 
-/** Why a cost is not in the total. Never with «falta», which reads as money that is owed. */
+/**
+ * Why a cost is not in the total. Never with «falta», which reads as money that is owed, nor as a payment to
+ * make: `unpaid` is also an exchange whose payment the bank has not posted yet.
+ */
 export function tripMissingText({ word, reason, exchangeRef, currency, amountMinor }: TripMissing): string {
   if (exchangeRef === null) {
     switch (reason) {
@@ -364,7 +367,7 @@ export function tripMissingText({ word, reason, exchangeRef, currency, amountMin
   switch (reason) {
     case 'unpaid': {
       const part = currency === null || amountMinor === null ? '' : ` (${amount(amountMinor, currency)})`;
-      return `${exchange}${part} se suma cuando lo pagues.`;
+      return `${exchange}${part} se suma cuando el pago salga de tu cuenta.`;
     }
     case 'not_own': return `${exchange} ya no tiene una parte tuya.`;
     case 'no_rate': return `${exchange} no se puede pasar a euros.`;

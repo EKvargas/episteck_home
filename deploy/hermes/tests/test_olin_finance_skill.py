@@ -1030,7 +1030,9 @@ def test_skill_reads_a_trip_without_making_it_sound_owed():
     for field in ("total_eur", "missing", "costs", "word", "exchange_ref", "counts"):
         assert f'"{field}"' in views and f"`{field}`" in section, field
     flat = _flat(section)
-    assert "se suma cuando lo pagues" in flat
+    # also while the bank has not posted a payment that is linked already: the exchange reads PAID
+    assert flat.count("se suma cuando el pago salga de tu cuenta") == 2  # the echo and `unpaid`
+    assert "lo pagues" not in flat
     # the owner reads the word as money that they owe: only the rule itself names it
     assert re.findall(r"\bfalta\w*", flat, re.I) == ["falta"] and 'Never say "falta"' in flat
     assert "does not change any month" in flat

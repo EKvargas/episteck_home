@@ -434,6 +434,20 @@ def test_trips_are_read_with_their_totals_and_costs(env):
         assert read(env, said) == [{**older, "costs": costs}]
 
 
+def test_an_exchange_with_a_payment_on_its_way_reads_paid_and_does_not_count(env):
+    """A payment is linked before the bank posts it, so ``unpaid`` is no debt of the owner."""
+    def said():
+        [ex], [trip] = env.svc.exchanges(DELEG)["exchanges"], read(env)
+        return ex["exchange_ref"], ex["status"], trip["total_eur"], [
+            k["reason"] for k in trip["missing"]]
+
+    fund(env, "f1", 27600, exchange(env), status=PENDING)
+    new(env, exchanges=["C1"])
+    assert said() == ("C1", "PAID", "0.00", ["unpaid"])
+    env.base.insert_movement(row("f2", -27600, D16, supersedes="f1"))
+    assert said() == ("C1", "PAID", "110.40", [])
+
+
 def test_a_gone_cost_has_no_figures(env):
     exchange(env)
     new(env, exchanges=["C1"])

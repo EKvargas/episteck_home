@@ -481,7 +481,7 @@ test('Viajes: the newest trip by word, what is not in it yet, and one line per o
   const trips = card(page, 'Gastos', 'Viajes');
   await expect(trips).toHaveText([
     'Viajes', 'Viaje A', '≈ 620 €', 'Vuelos', '400 €', '10 nov', 'Bolívares', '220 €', 'Tu parte de 3 cambios',
-    'El cambio C9 (150 $) se suma cuando lo pagues.', '«Comida» ya no cuenta: ahora es otra cosa.',
+    'El cambio C9 (150 $) se suma cuando el pago salga de tu cuenta.', '«Comida» ya no cuenta: ahora es otra cosa.',
     '«Regalos» no se puede pasar a euros.', 'Viaje B', '≈ 310 €',
   ].join(''));
   // Each sentence reads on its own.

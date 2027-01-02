@@ -398,9 +398,9 @@ del mes: cada pago sigue contando en su mes." What was paid in cash cannot be ma
 
 The echo (`trip_costs`): `trip` (`new_trip` true: "viaje nuevo") and one line for each of `costs`
 with `word`, `amount`, `currency` and its `date` and `account`, or `exchange_ref` and
-`delivered_on`; `paid` false: "se suma cuando lo pagues". It has no total: never add them up. Then
-the three buttons, as in Confirmations. After the yes: "Anotado. <trip> va en <total_eur> EUR.",
-and what is in `missing`.
+`delivered_on`; `paid` false: "se suma cuando el pago salga de tu cuenta". It has no total: never
+add them up. Then the three buttons, as in Confirmations. After the yes: "Anotado. <trip> va en
+<total_eur> EUR.", and what is in `missing`.
 
 ### Reading and undoing: `finance_trips(trip)`
 
@@ -409,7 +409,8 @@ and what is in `missing`.
   `currency`, `eur`). "El viaje" without a name and there are several: ask which.
 - `missing` are the marked costs that are not in the total (`counts` false in `costs`). Say each
   one by its reason. Never say "falta": the owner hears money that they owe.
-  - `unpaid`: "El cambio <exchange_ref> (<amount> <currency>) se suma cuando lo pagues."
+  - `unpaid`: "El cambio <exchange_ref> (<amount> <currency>) se suma cuando el pago salga de tu
+    cuenta."
   - `not_own`: "«<word>» ya no cuenta: ahora es otra cosa." With an `exchange_ref`: "El cambio
     <exchange_ref> ya no tiene una parte tuya."
   - `gone`: "«<word>» ya no se suma: lo que marcaste se deshizo."
