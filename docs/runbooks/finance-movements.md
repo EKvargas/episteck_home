@@ -57,7 +57,7 @@ HSTEP install     # prints "backup OK: /var/backups/episteck/hermes-b9-<UTC>": n
 HSTEP verify
 ```
 
-**Verify (`[CLAUDE]`):** the skill is `644 root` and matches the commit, and the job `olin-finance-pending` is still listed. `finance tools listed: 22 (expect 22)` (17 for a commit without pots and other debts).
+**Verify (`[CLAUDE]`):** the skill is `644 root` and matches the commit, and the job `olin-finance-pending` is still listed. `finance tools listed: 24 (expect 24)` (22 both times for a commit without trips, 17 for one without pots and other debts).
 **Rollback:** step 7 (extract `PREV_SHA`'s `deploy/hermes`, `HSTEP install`, `HSTEP verify`). Never `HSTEP rollback` alone: it removes the job and the skill.
 
 ## 4. Timing check `[CLAUDE]`

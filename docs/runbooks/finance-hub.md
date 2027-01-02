@@ -6,6 +6,8 @@
 
 One-sentence summary: lock port 9941 to the Hub, put nginx's one-route listener behind that lock, switch the Hub image, and only then name on the node who has a Finance page.
 
+**A later release that changes both Finance and the page:** Finance goes first and the Hub last, because the page reads what Finance answers. Trips are released like that: [finance-trips.md](finance-trips.md).
+
 > **Every stage that changes the node needs the owner's OK at that moment.** An OK covers one stage. The approval of the plan, of the merge or of the stage before is not an OK. A check that does not give the expected output stops the rollout there: run that stage's rollback and send the output to the developer.
 
 ## What changes
