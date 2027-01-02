@@ -366,6 +366,65 @@ test('Resumen: the three cards and the first open item fit in 390 x 844', async 
 const card = (page: Page, name: string, title: string) =>
   panel(page, name).locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
+test('Viajes: the newest trip by word, what is not in it yet, and one line per older trip', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, 'fin-trips', '/app/finance?tab=gastos');
+  await expect(panel(page, 'Gastos').getByRole('heading')).toHaveText(['Lo que gastaste', 'Viajes', 'Ayuda a la familia este año']);
+  const trips = card(page, 'Gastos', 'Viajes');
+  await expect(trips).toHaveText([
+    'Viajes', 'Viaje A', '≈ 620 €', 'Vuelos', '400 €', '10 nov', 'Bolívares', '220 €', 'Tu parte de 3 cambios',
+    'El cambio C9 (150 $) se suma cuando lo pagues.', 'Viaje B', '≈ 310 €',
+  ].join(''));
+  await expect(trips).not.toContainText(/falta/i);
+
+  const bars = trips.locator('[aria-hidden="true"]');
+  await expect(bars).toHaveCount(2);
+  const [longest, shorter] = await bars.locator('i').evaluateAll((all) => all.map((bar) => bar.getBoundingClientRect().width));
+  expect(shorter / longest).toBeCloseTo(0.55, 2);
+
+  // Nothing to press, and nothing that scrolls on its own.
+  await expect(trips.locator('button, a, summary, [tabindex]')).toHaveCount(0);
+  expect(await trips.evaluate((el) => [el, ...el.querySelectorAll('*')].filter((one) => /auto|scroll/.test(getComputedStyle(one).overflow)).length)).toBe(0);
+  expect(await scrollsSideways(page)).toBe(false);
+});
+
+test('Viajes: five rows at most, and a long name or word pushes no amount off the screen', async ({ page }) => {
+  await open(page, 'fin-trips-long', '/app/finance?tab=gastos');
+  const trips = card(page, 'Gastos', 'Viajes');
+  const rows = trips.getByRole('list').first().getByRole('listitem');
+  await expect(rows).toHaveCount(5);
+  await expect(rows.last()).toHaveText('Lo demás600 €5 pagos y 2 cambios');
+  for (const width of [PHONE.width, 360]) {
+    await page.setViewportSize({ width, height: PHONE.height });
+    expect(await scrollsSideways(page), `${width}`).toBe(false);
+    // Every text ends inside the padding of the card, and no amount is broken or under a name.
+    const { outside, amounts } = await trips.evaluate((el) => {
+      const limit = el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight) + 0.5;
+      const texts = [...el.querySelectorAll('h2, p, b, small')].map((one) => {
+        const range = document.createRange();
+        range.selectNodeContents(one);
+        return { text: one.textContent ?? '', box: range.getBoundingClientRect(), before: one.previousElementSibling?.getBoundingClientRect() };
+      });
+      return {
+        outside: texts.filter(({ box }) => box.right > limit).map(({ text }) => text),
+        amounts: texts.filter(({ text }) => /^(≈\s)?[\d.]+\s€$/.test(text))
+          .map(({ box, before }) => ({ height: box.height, clear: before !== undefined && before.right <= box.left })),
+      };
+    });
+    expect(outside, `${width}`).toEqual([]);
+    expect(amounts, `${width}`).toHaveLength(7);
+    for (const { height, clear } of amounts) {
+      expect(clear, `${width}`).toBe(true);
+      expect(height, `${width}`).toBeLessThan(40);
+    }
+  }
+});
+
+test('without trips there is no card of trips', async ({ page }) => {
+  await open(page, 'fin-empty', '/app/finance?tab=gastos');
+  await expect(panel(page, 'Gastos').getByRole('heading')).toHaveText(['Lo que gastaste']);
+});
+
 test('Resumen says what its figures leave out: a share to fix, an incomplete month, a bank that stopped', async ({ page }) => {
   await open(page, 'fin-full');
   await expect(card(page, 'Resumen', 'Deudas').locator('p').filter({ hasText: '2 personas' }).locator('+ p')).toHaveText('Falta fijar una parte');

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyDashboard, fullDashboard, savingsPotDashboard, staleDashboard } from '../../../test-support/finance-fixtures.mjs';
+import { emptyDashboard, fullDashboard, savingsPotDashboard, staleDashboard, tripsDashboard } from '../../../test-support/finance-fixtures.mjs';
 import { exponent, parseFinanceDashboard } from './finance-contract.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the wire body is edited freely here */
@@ -92,12 +92,48 @@ test('a missing or wrong field anywhere structural is refused', () => {
     ['spending.0.incomplete_reasons', null],
     ['help_year.year', '2026'],
     ['help_year.people.0.eur_minor', null],
+    ['trips', null],
+    ['trips', {}],
+    ['trips.0', 'Viaje A'],
+    ['trips.0.ref', undefined],
+    ['trips.0.name', null],
+    ['trips.0.total_eur_minor', '17573'],
+    ['trips.0.groups', undefined],
+    ['trips.0.groups.0.word', 7],
+    ['trips.0.groups.0.eur_minor', 1.5],
+    ['trips.0.groups.0.count', -1],
+    ['trips.0.groups.0.exchange', 'false'],
+    ['trips.0.groups.0.day', undefined],
+    ['trips.0.groups.0.day', '2026-11-31'],
+    ['trips.0.missing', null],
+    ['trips.0.missing.0.word', undefined],
+    ['trips.0.missing.0.reason', null],
+    ['trips.0.missing.0.exchange_ref', undefined],
+    ['trips.0.missing.0.currency', 'dollar'],
+    ['trips.0.missing.0.amount_minor', '0'],
+    ['trips.0.unvalued', ['x']],
     ['open_items', undefined],
     ['open_items.0.kind', undefined],
     ['open_items.0.code', 2],
   ];
   for (const [path, value] of cases) assert.equal(parseFinanceDashboard(withValue(path, value)), null, path);
   for (const body of [null, undefined, 'x', [], {}]) assert.equal(parseFinanceDashboard(body), null);
+});
+
+test('a Finance that knows no trips yet has none', () => {
+  assert.deepEqual(parseFinanceDashboard(withValue('trips', undefined))?.trips, []);
+});
+
+test('the reasons of a cost that is not in its trip', () => {
+  const body: any = tripsDashboard();
+  const [cost] = body.trips[0].missing;
+  body.trips[0].missing = ['unpaid', 'not_own', 'no_rate', 'gone', 'lost_in_space'].map((reason) => ({ ...cost, reason }));
+  assert.deepEqual(parseFinanceDashboard(body)?.trips[0].missing.map(({ reason }) => reason),
+    ['unpaid', 'not_own', 'no_rate', 'other', 'other']);
+  Object.assign(cost, { exchange_ref: null, currency: null, amount_minor: null });
+  body.trips[0].missing = [cost];
+  assert.deepEqual(parseFinanceDashboard(body)?.trips[0].missing,
+    [{ word: 'Bolívares', reason: 'unpaid', exchangeRef: null, currency: null, amountMinor: null }]);
 });
 
 test('extra fields and an unknown open item survive', () => {
@@ -312,6 +348,23 @@ test('the whole payload written by Finance becomes exactly this', () => {
         { label: 'Otros', eurMinor: 1400, byCurrency: [{ currency: 'EUR', amountMinor: 1400 }] },
       ],
     },
+    trips: [
+      {
+        ref: 'T2', name: 'Viaje A', totalEurMinor: 17573,
+        groups: [
+          { word: 'Vuelos', eurMinor: 12500, count: 1, exchange: false, day: '2026-11-12' },
+          { word: 'Comida', eurMinor: 4140, count: 1, exchange: false, day: '2026-11-14' },
+          { word: 'Bolívares', eurMinor: 933, count: 1, exchange: true, day: null },
+        ],
+        missing: [{ word: 'Bolívares', reason: 'not_own', exchangeRef: 'C3', currency: 'USD', amountMinor: 0 }],
+        unvalued: [],
+      },
+      {
+        ref: 'T1', name: 'Viaje B', totalEurMinor: 12500,
+        groups: [{ word: 'Hotel', eurMinor: 12500, count: 1, exchange: false, day: '2026-10-12' }],
+        missing: [], unvalued: [],
+      },
+    ],
     openItems: [
       { kind: 'LINK_FUNDING', code: 'P2', facts: { on: '2026-11-19', amountMinor: 6000 } },
       { kind: 'CONNECTION', code: null, facts: { name: 'Banco Uno', status: 'STALE', lastSuccessOn: '2026-11-10' } },

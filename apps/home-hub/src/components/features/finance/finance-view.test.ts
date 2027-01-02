@@ -4,11 +4,12 @@ import { aheadDashboard, fullDashboard, savingsPotDashboard } from '../../../../
 import { approx } from '../../../integration/finance/finance-format.ts';
 import {
   parseFinanceDashboard, type Account, type DebtRow, type FinanceDashboard, type HeldMoney, type OpenItem, type Pot, type SpendingMonth,
+  type TripGroup, type TripMissing,
 } from '../../../integration/finance/finance-contract.ts';
 import {
   accountState, barShares, connectionsFirst, debtLine, debtSums, firstLabelAt, hasModifier, helpAmounts, helpShares, inAccountsText,
   largestFirst, moveLine, noneOwed, noPotsText, ownAndMarket, paceLines, parseTab, peopleText, periodView, potCards, potsNote, potSums,
-  shortText, staleRateText, trendRange, unvaluedText, updatedText, wholeEuros,
+  shortText, staleRateText, trendRange, tripMissingText, tripRows, unvaluedText, updatedText, wholeEuros,
 } from './finance-view.ts';
 
 const NB = '\u00a0';
@@ -408,6 +409,58 @@ test('helpShares: help without a value in euros has no bar', () => {
   ];
   assert.deepEqual(helpShares(people), [100, null]);
   assert.deepEqual(helpShares([people[1]]), [null]);
+});
+
+const tripGroup = (word: string, eurMinor: number, over: Partial<TripGroup> = {}): TripGroup =>
+  ({ word, eurMinor, count: 1, exchange: false, day: null, ...over });
+
+test('tripRows: each word with its value, the day of one payment or how many there are', () => {
+  const line = (over: Partial<TripGroup>) => tripRows([tripGroup('Vuelos', 40000, over)]);
+  assert.deepEqual(line({ day: '2026-11-10' }), [{ word: 'Vuelos', eurMinor: 40000, line: '10 nov' }]);
+  const lines = ([[3, false], [1, false], [3, true], [1, true]] as const).map(([count, exchange]) => line({ count, exchange })[0].line);
+  assert.deepEqual(lines, ['3 pagos', '1 pago', 'Tu parte de 3 cambios', 'Tu parte de 1 cambio']);
+  assert.deepEqual(tripRows([]), []);
+});
+
+test('tripRows: from six words on, the four largest and the rest in one row', () => {
+  const five = ['Vuelos', 'Hotel', 'Comida', 'Taxi', 'Regalos'].map((word, i) => tripGroup(word, 900 - i * 100, { count: 2 }));
+  assert.deepEqual(tripRows(five).map(({ word }) => word), ['Vuelos', 'Hotel', 'Comida', 'Taxi', 'Regalos']);
+
+  const rest = (...groups: TripGroup[]) => tripRows([...five, ...groups]).slice(3);
+  assert.deepEqual(rest(tripGroup('Museo', 400, { count: 4 })), [
+    { word: 'Taxi', eurMinor: 600, line: '2 pagos' }, { word: 'Lo demás', eurMinor: 900, line: '6 pagos' },
+  ]);
+  assert.deepEqual(rest(tripGroup('Bolívares', 300, { count: 2, exchange: true }), tripGroup('Museo', 100, { count: 2 }))[1],
+    { word: 'Lo demás', eurMinor: 900, line: '4 pagos y 2 cambios' });
+  const ones = [tripGroup('Museo', 10, { day: '2026-11-10' }), tripGroup('Bolívares', 5, { exchange: true })];
+  assert.deepEqual(tripRows([...five.slice(0, 4), ...ones])[4], { word: 'Lo demás', eurMinor: 15, line: '1 pago y 1 cambio' });
+});
+
+test('the bars of a trip: against the largest row shown, which can be the rest', () => {
+  const shares = (eurMinors: number[]) => barShares(tripRows(eurMinors.map((eur, i) => tripGroup(`Gasto ${i}`, eur))).map((row) => row.eurMinor));
+  assert.deepEqual(shares([40000, 10000]), [100, 25]);
+  assert.deepEqual(shares([200, 200, 100, 100, 100, 100, 100, 100]), [50, 50, 25, 25, 100]);
+});
+
+test('tripMissingText: why a cost is not in its trip, never as money that is owed', () => {
+  const text = (over: Partial<TripMissing>) =>
+    tripMissingText({ word: 'Hotel', reason: 'other', exchangeRef: null, currency: 'EUR', amountMinor: 8000, ...over });
+  const exchange = { word: 'Bolívares', exchangeRef: 'C9', currency: 'USD', amountMinor: 15000 };
+  const sentences = [
+    [text({ reason: 'not_own' }), '«Hotel» ya no cuenta: ahora es otra cosa.'],
+    [text({ reason: 'no_rate' }), '«Hotel» no se puede pasar a euros.'],
+    [text({ reason: 'other', currency: null, amountMinor: null }), '«Hotel» no está sumado.'],
+    [text({ ...exchange, reason: 'unpaid' }), `El cambio C9 (150${NB}$) se suma cuando lo pagues.`],
+    [text({ ...exchange, reason: 'unpaid', amountMinor: 15050 }), `El cambio C9 (150,50${NB}$) se suma cuando lo pagues.`],
+    [text({ ...exchange, reason: 'unpaid', currency: null, amountMinor: null }), 'El cambio C9 se suma cuando lo pagues.'],
+    [text({ ...exchange, reason: 'not_own' }), 'El cambio C9 ya no tiene una parte tuya.'],
+    [text({ ...exchange, reason: 'no_rate' }), 'El cambio C9 no se puede pasar a euros.'],
+    [text({ ...exchange, reason: 'other' }), 'El cambio C9 no está sumado.'],
+  ];
+  for (const [got, wanted] of sentences) {
+    assert.equal(got, wanted);
+    assert.doesNotMatch(got, /falta/i);
+  }
 });
 
 test('noneOwed: a share still to fix is owed too', () => {

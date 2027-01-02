@@ -8,6 +8,7 @@ import {
 } from './finance-view';
 import { Legend, LineChart, type Series } from './LineChart';
 import { StackedBars } from './StackedBars';
+import { Trips } from './Trips';
 import styles from './finance.module.css';
 
 const PERIODS: { id: Period; label: string }[] = [
@@ -84,8 +85,8 @@ function HelpThisYear({ year, from, people }: FinanceDashboard['helpYear']) {
   );
 }
 
-export function SpendingTab({ spending, helpYear, today }: {
-  spending: FinanceDashboard['spending']; helpYear: FinanceDashboard['helpYear']; today: string;
+export function SpendingTab({ spending, trips, helpYear, today }: {
+  spending: FinanceDashboard['spending']; trips: FinanceDashboard['trips']; helpYear: FinanceDashboard['helpYear']; today: string;
 }) {
   const [period, setPeriod] = useState<Period>('this');
   const view = periodView(spending, period);
@@ -114,6 +115,7 @@ export function SpendingTab({ spending, helpYear, today }: {
           Los cambios de la familia no cuentan como gasto. La tarjeta de crédito aparece como un solo pago al mes.
         </p>
       </section>
+      <Trips trips={trips} />
       {helpYear.people.length > 0 && <HelpThisYear {...helpYear} />}
     </>
   );

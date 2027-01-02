@@ -2,7 +2,7 @@
 import { exchangesText, incompleteText, inTotal } from '../../../integration/finance/finance-copy.ts';
 import {
   exponent, type Account, type DebtRow, type FinanceDashboard, type HeldMoney, type HelpPerson, type IncompleteReason,
-  type OpenItem, type Pot, type RatedExchange, type SpendingMonth,
+  type OpenItem, type Pot, type RatedExchange, type SpendingMonth, type TripGroup, type TripMissing,
 } from '../../../integration/finance/finance-contract.ts';
 import { age, amount, approx, isOld, shortDay, signed } from '../../../integration/finance/finance-format.ts';
 import { spanishList } from '../../../integration/nutrition/nutrition-format.ts';
@@ -309,6 +309,54 @@ export function paceLines(current: SpendingMonth, previous: SpendingMonth | null
     return places.map((day) => byDay.get(day) ?? null);
   };
   return { days: places.map((day) => `Día ${day}`), current: line(current), previous: previous && line(previous) };
+}
+
+// ---- trips
+
+/** With more words the smallest ones share the last row: the card stays short. */
+const TRIP_ROWS = 5;
+
+export interface TripRow { word: string; eurMinor: number; line: string }
+
+const paymentsText = (count: number) => (count === 1 ? '1 pago' : `${count} pagos`);
+
+function tripRow({ word, eurMinor, count, exchange, day }: TripGroup): TripRow {
+  if (exchange) return { word, eurMinor, line: `Tu parte de ${exchangesText(count)}` };
+  return { word, eurMinor, line: day === null ? paymentsText(count) : shortDay(day) };
+}
+
+/** What a trip cost by word, the largest first as Finance sends it. */
+export function tripRows(groups: TripGroup[]): TripRow[] {
+  if (groups.length <= TRIP_ROWS) return groups.map(tripRow);
+  const rest = groups.slice(TRIP_ROWS - 1);
+  const costs = (exchange: boolean) => rest.reduce((sum, group) => sum + (group.exchange === exchange ? group.count : 0), 0);
+  const [payments, exchanges] = [costs(false), costs(true)];
+  return [...groups.slice(0, TRIP_ROWS - 1).map(tripRow), {
+    word: 'Lo demás',
+    eurMinor: rest.reduce((sum, group) => sum + group.eurMinor, 0),
+    line: spanishList([...(payments ? [paymentsText(payments)] : []), ...(exchanges ? [exchangesText(exchanges)] : [])]),
+  }];
+}
+
+/** Why a cost is not in the total. Never with «falta», which reads as money that is owed. */
+export function tripMissingText({ word, reason, exchangeRef, currency, amountMinor }: TripMissing): string {
+  if (exchangeRef === null) {
+    switch (reason) {
+      case 'not_own': return `«${word}» ya no cuenta: ahora es otra cosa.`;
+      case 'no_rate': return `«${word}» no se puede pasar a euros.`;
+      default: return `«${word}» no está sumado.`;
+    }
+  }
+  const exchange = `El cambio ${exchangeRef}`;
+  switch (reason) {
+    case 'unpaid': {
+      const part = currency === null || amountMinor === null ? '' : ` (${amount(amountMinor, currency)})`;
+      return `${exchange}${part} se suma cuando lo pagues.`;
+    }
+    case 'not_own': return `${exchange} ya no tiene una parte tuya.`;
+    case 'no_rate': return `${exchange} no se puede pasar a euros.`;
+    default: return `${exchange} no está sumado.`;
+  }
 }
 
 // ---- rates and trend

@@ -64,7 +64,7 @@ export function FinanceTabs({ data, initialTab, updatedAt }: {
     resumen: <SummaryTab data={data} openTab={openTab} />,
     deudas: <DebtsTab debts={data.debts} rates={data.rates} today={data.today} />,
     potes: <PotsTab pots={data.pots} have={data.have} />,
-    gastos: <SpendingTab spending={data.spending} helpYear={data.helpYear} today={data.today} />,
+    gastos: <SpendingTab spending={data.spending} trips={data.trips} helpYear={data.helpYear} today={data.today} />,
     cuentas: <AccountsTab have={data.have} history={data.history} today={data.today} />,
   };
 

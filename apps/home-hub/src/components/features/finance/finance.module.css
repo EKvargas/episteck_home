@@ -77,6 +77,8 @@
 .top > :first-child { min-width: 0; }
 /* A title beside sums that may stack: on the line of the first one. */
 .titleLine { align-items: baseline; }
+/* What the owner wrote: the chat sets no limit to its length. */
+.ownWords { overflow-wrap: anywhere; }
 
 /* Closer inside than the other cards: with all their warnings the three leave room for the first open item on a phone. */
 .door { gap: 0.35rem; }

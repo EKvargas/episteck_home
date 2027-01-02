@@ -21,14 +21,18 @@ from app.api import create_app
 from app.connectors.dolarapi import CURRENCY, SOURCE
 from app.dashboard import service as dashboard_service
 from app.dashboard.service import DashboardService
+from app.money import format_minor
+from app.movements import trips as trips_module
 from app.movements.service import MovementsService
 from app.receivables.corrections import record_opening
 from app.receivables.funding import ask_link_funding, create_funding
+from app.receivables.household_model import TripCostKind
 from app.receivables.ledger import Evidence, LineInput, record_exchange
 from app.receivables.model import (
     OWNER, Counterparty, CounterpartyKind, EntryKind, LedgerEntry, Opening,
 )
 from app.receivables.pots import keep_exchange, pay_out
+from app.receivables.trips import add_costs
 from app.service import AccessDenied, FinanceService
 from app.store.receivables_repo import ReceivablesRepository
 from tests.support import (
@@ -84,6 +88,12 @@ class Household(Env):
         if place:
             self.repo.set_settles_to(c, WS, cp, place)
 
+    def trip(self, c, name, *payments, exchanges=()):
+        """``payments`` are (movement id, word)."""
+        add_costs(self.repo, c, WS, None, name, [
+            *((TripCostKind.PAYMENT, mid, word) for mid, word in payments),
+            *((TripCostKind.EXCHANGE, ex.id, "") for ex in exchanges)], self.now)
+
 
 def _day(month, day, year=2026):
     return date(year, month, day)
@@ -92,7 +102,8 @@ def _day(month, day, year=2026):
 def _populate(env):
     """Every block once. Two people owe (one also apart, one also from an opening alone), the
     owner owes the partner and one debt apart, a line is to fix, an account is stale. Of the
-    pots one is held, one advanced, one has no known place and one no known balance."""
+    pots one is held, one advanced, one has no known place and one no known balance. Two trips:
+    in the newer one an exchange counts and another does not."""
     env.base.add_account(make_account(
         aid="acc-old", institution="Banco Uno", type=domain.AccountType.SAVINGS))
     env.base.add_account(make_account(aid="acc-ves", institution="Banco Uno", currency="VES"))
@@ -124,8 +135,10 @@ def _populate(env):
         for month in (9, 10, 11):
             env.add(c, 320000, _day(month, 1), name="Empresa", text="salary")
             env.add(c, -90000, _day(month, 3), name="Casa", text="rent")
-            env.add(c, -12500, _day(month, 12))
-            env.add(c, -4500, _day(month, 14), acc="acc-usd")
+            shop = env.add(c, -12500, _day(month, 12))
+            card = env.add(c, -4500, _day(month, 14), acc="acc-usd")
+            if month == 10:
+                env.trip(c, "Viaje B", (shop, "Hotel"))
         env.add(c, -1999, _day(11, 19), status=domain.MovementStatus.PENDING)
 
         # help by Zelle, to a person Finance knows by their own payment
@@ -156,6 +169,7 @@ def _populate(env):
         unknown = env.add(c, -6000, _day(11, 19), name="Socio", text="transfer",
                           iban=PARTNER_IBAN)
         ask_link_funding(env.repo, c, WS, unknown, env.q)  # an open question
+        env.trip(c, "Viaje A", (shop, "Vuelos"), (card, "Comida"), exchanges=(first, kept))
 
     env.yes(env.svc.propose_debt(DELEG, "Familiar A", "owed_to_me", "500", "USD", "2026-09-01",
                                  monthly_amount="50", ends_on="2027-07-01", note="Cuota"))
@@ -258,6 +272,9 @@ def test_the_household_exercises_every_block(env):
     assert all(m["help_eur_minor"] for m in page["spending"][:2])
     assert [p["label"] for p in page["help_year"]["people"]][-1] == "Otros"
     assert page["help_year"]["from"] == "2026-09-01"  # where the movements start
+    assert [(t["name"], [g["word"] for g in t["groups"]], [m["reason"] for m in t["missing"]])
+            for t in page["trips"]] == [
+        ("Viaje A", ["Vuelos", "Comida", "Bolívares"], ["not_own"]), ("Viaje B", ["Hotel"], [])]
     assert [i["kind"] for i in page["open_items"]] == ["LINK_FUNDING", "CONNECTION"]
     assert page["last_sync_at"] == SYNCED.isoformat()
 
@@ -304,6 +321,41 @@ def test_the_default_help_person_counts_as_in_the_chat(env):
     env.chat = MovementsService(env.base, env.authz, WS, default_help="Familiar A",
                                 clock=lambda: NOW)
     _matches_the_chat(env, _page(env)["spending"][0])
+
+
+def test_the_trips_are_the_chat_figures(env):
+    with env.repo.tx() as c:  # a line without a note: help, once there is a person for those
+        ex = env.change(c, [LineInput(OWNER, 1000)], _day(11, 2))
+        paid = env.add(c, -900, _day(11, 2), name="Socio", text="transfer", iban=PARTNER_IBAN)
+        create_funding(env.repo, c, WS, [paid], [ex.id], env.q, env.now)
+        env.trip(c, "Viaje C", exchanges=(ex,))
+    totals = {}
+    for person in (None, "Familiar A"):
+        env.dash = DashboardService(env.base, env.authz, WS, default_help=person,
+                                    clock=lambda: NOW)
+        env.chat = MovementsService(env.base, env.authz, WS, default_help=person,
+                                    clock=lambda: NOW)
+        totals[person] = [(t["ref"], t["total_eur_minor"]) for t in _page(env)["trips"]]
+        assert [(ref, format_minor(eur, "EUR")) for ref, eur in totals[person]] == [
+            (t["ref"], t["total_eur"]) for t in env.chat.trips(DELEG)["trips"]]
+    assert dict(totals[None])["T3"] == 900 and dict(totals["Familiar A"])["T3"] == 0
+
+
+def test_a_month_of_a_trip_is_loaded_once(env, monkeypatch):
+    with env.repo.tx() as c:  # two in a month that no other block reads
+        old = [(env.add(c, -700, _day(6, on)), "Taxi") for on in (4, 5)]
+        env.trip(c, "Viaje C", *old)
+    loaded = []
+    for module in (dashboard_service, trips_module):
+        def spy(rx, conn, ws, visible, lo, hi, today, load=module.load_movements, **kw):
+            loaded.append((lo, hi))
+            return load(rx, conn, ws, visible, lo, hi, today, **kw)
+
+        monkeypatch.setattr(module, "load_movements", spy)
+    assert _page(env)["trips"][-1]["total_eur_minor"] == 1400
+    assert loaded == [(_day(11, 1), _day(11, 30)), (_day(10, 1), _day(10, 31)),
+                      (_day(9, 1), _day(9, 30)), (_day(1, 1), _day(12, 31)),
+                      (_day(6, 1), _day(6, 30))]
 
 
 def test_in_january_the_two_months_before_are_of_last_year(env):
@@ -356,7 +408,7 @@ def test_an_empty_workspace_answers(tmp_path):
     for empty_list in (page["have"]["accounts"], page["have"]["held"], page["history"],
                        page["debts"]["owed_to_me"], page["debts"]["i_owe"], page["pots"],
                        page["rates"]["exchanges"], page["help_year"]["people"],
-                       page["open_items"]):
+                       page["open_items"], page["trips"]):
         assert empty_list == []
     assert [m["total_eur_minor"] for m in page["spending"]] == [0, 0, 0]
 
